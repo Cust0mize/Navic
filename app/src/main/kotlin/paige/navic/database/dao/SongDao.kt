@@ -39,6 +39,12 @@ interface SongDao {
 	@Query("SELECT * FROM SongEntity WHERE songId = :songId LIMIT 1")
 	suspend fun getSongById(songId: String): SongEntity?
 
+	@Query("SELECT * FROM SongEntity ORDER BY artistName COLLATE NOCASE, albumTitle COLLATE NOCASE, discNumber, trackNumber, title COLLATE NOCASE LIMIT :limit OFFSET :offset")
+	suspend fun getSongsPage(limit: Int, offset: Int): List<SongEntity>
+
+	@Query("SELECT COUNT(*) FROM SongEntity")
+	suspend fun getSongCount(): Int
+
 	@Upsert
 	suspend fun insertSong(song: SongEntity)
 
@@ -106,8 +112,22 @@ interface SongDao {
 	@Query("SELECT * FROM SongEntity ORDER BY RANDOM() LIMIT :count")
 	suspend fun getRandomSongsList(count: Int): List<SongEntity>
 
+	@Query("SELECT * FROM SongEntity WHERE title LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit OFFSET :offset")
+	suspend fun searchSongsPage(query: String, limit: Int, offset: Int): List<SongEntity>
+
 	@Query("SELECT * FROM SongEntity WHERE title LIKE '%' || :query || '%' COLLATE NOCASE")
 	suspend fun searchSongsList(query: String): List<SongEntity>
+
+	@Query("SELECT COUNT(*) FROM SongEntity WHERE title LIKE '%' || :query || '%' COLLATE NOCASE")
+	suspend fun searchSongCount(query: String): Int
+
+	@Query("""
+		SELECT * FROM SongEntity
+		WHERE belongsToAlbumId = :albumId
+		ORDER BY discNumber, trackNumber, title COLLATE NOCASE
+		LIMIT :limit OFFSET :offset
+	""")
+	suspend fun getAlbumSongs(albumId: String, limit: Int, offset: Int): List<SongEntity>
 
 	@Transaction
 	suspend fun updateSongsByAlbumId(albumId: String, remoteSongs: List<SongEntity>) {

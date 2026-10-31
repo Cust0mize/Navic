@@ -32,6 +32,12 @@ interface PlaylistDao {
 	@Query("SELECT * FROM PlaylistEntity WHERE playlistId IN (:ids)")
 	suspend fun getPlaylistsByIds(ids: List<String>): List<PlaylistWithSongs>
 
+	@Query("SELECT * FROM PlaylistEntity ORDER BY name COLLATE NOCASE LIMIT :limit OFFSET :offset")
+	suspend fun getPlaylistsPage(limit: Int, offset: Int): List<PlaylistEntity>
+
+	@Query("SELECT COUNT(*) FROM PlaylistEntity")
+	suspend fun getPlaylistCount(): Int
+
 	@Insert(onConflict = OnConflictStrategy.REPLACE)
 	suspend fun insertPlaylist(playlist: PlaylistEntity)
 
@@ -44,6 +50,9 @@ interface PlaylistDao {
 	@Transaction
 	@Query("SELECT * FROM PlaylistEntity WHERE playlistId = :playlistId LIMIT 1")
 	suspend fun getPlaylistById(playlistId: String): PlaylistWithSongs?
+
+	@Query("SELECT * FROM PlaylistEntity WHERE playlistId = :playlistId LIMIT 1")
+	suspend fun getPlaylistEntityById(playlistId: String): PlaylistEntity?
 
 	@Query("DELETE FROM PlaylistEntity WHERE playlistId = :playlistId")
 	suspend fun deletePlaylist(playlistId: String)
@@ -63,9 +72,24 @@ interface PlaylistDao {
 	@Query("SELECT playlistId FROM PlaylistEntity")
 	suspend fun getAllPlaylistIds(): List<String>
 
+	@Query("SELECT * FROM PlaylistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit OFFSET :offset")
+	suspend fun searchPlaylistsPage(query: String, limit: Int, offset: Int): List<PlaylistEntity>
+
 	@Transaction
 	@Query("SELECT * FROM PlaylistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE")
 	suspend fun searchPlaylistsList(query: String): List<PlaylistWithSongs>
+
+	@Query("SELECT COUNT(*) FROM PlaylistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE")
+	suspend fun searchPlaylistCount(query: String): Int
+
+	@Query("""
+		SELECT s.* FROM SongEntity s
+		INNER JOIN PlaylistSongCrossRef ps ON s.songId = ps.songId
+		WHERE ps.playlistId = :playlistId
+		ORDER BY ps.position ASC
+		LIMIT :limit OFFSET :offset
+	""")
+	suspend fun getPlaylistSongs(playlistId: String, limit: Int, offset: Int): List<paige.navic.database.entity.SongEntity>
 
 	@Transaction
 	suspend fun deleteObsoletePlaylists(remoteIds: Set<String>) {

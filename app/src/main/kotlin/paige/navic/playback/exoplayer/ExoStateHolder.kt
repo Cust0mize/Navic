@@ -42,16 +42,23 @@ import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.ts.AdtsExtractor
 import androidx.media3.extractor.wav.WavExtractor
 import androidx.media3.session.CommandButton
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
 import coil3.ImageLoader
+import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.Callable
 import paige.navic.domain.manager.runtime.PreferenceManager
 import paige.navic.domain.manager.runtime.StorageManager
 import paige.navic.domain.manager.session.SessionManager
@@ -70,20 +77,26 @@ class ExoStateHolder(
 	private val dataSource: NavicDataSource.NavicDataSourceFactory,
 	private val sessionManager: SessionManager,
 	private val imageLoader: ImageLoader,
-	private val storageManager: StorageManager
+	private val storageManager: StorageManager,
+	private val androidAutoLibrary: AndroidAutoLibrary
 ) {
 	private val mutex = Mutex()
+	private val libraryExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
 	private var isInitialized = false
 
 	// ExoPlaybackService and AudioGainManager depends on these fields below
 	lateinit var player: ExoPlayer
-	lateinit var mediaSession: MediaSession
+	lateinit var mediaSession: MediaLibraryService.MediaLibrarySession
 
 	val gainProcessor = ExoAudioGainProcessor()
 
 
-	private class MediaSessionCallback(private val player: ExoPlayer) : MediaSession.Callback {
+	private class MediaSessionCallback(
+		private val player: ExoPlayer,
+		private val library: AndroidAutoLibrary,
+		private val libraryExecutor: ExecutorService
+	) : MediaLibraryService.MediaLibrarySession.Callback {
 		override fun onConnect(
 			session: MediaSession,
 			controller: MediaSession.ControllerInfo
@@ -146,6 +159,130 @@ class ExoStateHolder(
 				)
 			)
 		}
+
+		override fun onGetLibraryRoot(
+			session: MediaLibraryService.MediaLibrarySession,
+			browser: MediaSession.ControllerInfo,
+			params: MediaLibraryService.LibraryParams?
+		): ListenableFuture<LibraryResult<androidx.media3.common.MediaItem>> =
+			Futures.immediateFuture(
+				LibraryResult.ofItem(library.getItem(AndroidAutoLibrary.ROOT_ID)!!, params)
+			)
+
+		override fun onGetItem(
+			session: MediaLibraryService.MediaLibrarySession,
+			browser: MediaSession.ControllerInfo,
+			mediaId: String
+		): ListenableFuture<LibraryResult<androidx.media3.common.MediaItem>> =
+			library.getItem(mediaId)?.let {
+				Futures.immediateFuture(LibraryResult.ofItem(it, null))
+			} ?: Futures.immediateFuture(
+				LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+			)
+
+		override fun onGetChildren(
+			session: MediaLibraryService.MediaLibrarySession,
+			browser: MediaSession.ControllerInfo,
+			parentId: String,
+			page: Int,
+			pageSize: Int,
+			params: MediaLibraryService.LibraryParams?
+		): ListenableFuture<LibraryResult<ImmutableList<androidx.media3.common.MediaItem>>> =
+			Futures.submit(
+				Callable {
+					LibraryResult.ofItemList(
+						library.getChildren(parentId, page, pageSize),
+						params
+					)
+				},
+				libraryExecutor
+			)
+
+		override fun onAddMediaItems(
+			mediaSession: MediaSession,
+			controller: MediaSession.ControllerInfo,
+			mediaItems: List<androidx.media3.common.MediaItem>
+		): ListenableFuture<List<androidx.media3.common.MediaItem>> {
+			return if (controller.isAndroidAuto()) {
+				Futures.submit(
+					Callable {
+						mediaItems.firstOrNull()?.let { library.expand(it.mediaId) }.orEmpty()
+					},
+					libraryExecutor
+				)
+			} else {
+				super.onAddMediaItems(mediaSession, controller, mediaItems)
+			}
+		}
+
+		override fun onSetMediaItems(
+			mediaSession: MediaSession,
+			controller: MediaSession.ControllerInfo,
+			mediaItems: List<androidx.media3.common.MediaItem>,
+			startIndex: Int,
+			startPositionMs: Long
+		): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+			if (!controller.isAndroidAuto() || mediaItems.size != 1) {
+				return super.onSetMediaItems(
+					mediaSession,
+					controller,
+					mediaItems,
+					startIndex,
+					startPositionMs
+				)
+			}
+
+			return Futures.submit(
+				Callable {
+					val requestedItem = mediaItems.first()
+					val expandedItems = library.expand(requestedItem.mediaId)
+					val requestedSongId = requestedItem.mediaId.substringAfterLast(":")
+					val expandedIndex = expandedItems.indexOfFirst {
+						it.mediaId == requestedSongId
+					}
+
+					MediaSession.MediaItemsWithStartPosition(
+						expandedItems,
+						expandedIndex.takeIf { it >= 0 } ?: startIndex,
+						startPositionMs
+					)
+				},
+				libraryExecutor
+			)
+		}
+
+		override fun onSearch(
+			session: MediaLibraryService.MediaLibrarySession,
+			browser: MediaSession.ControllerInfo,
+			query: String,
+			params: MediaLibraryService.LibraryParams?
+		): ListenableFuture<LibraryResult<Void>> {
+			val count = library.searchCount(query)
+			session.notifySearchResultChanged(browser, query, count, params)
+			return Futures.immediateFuture(LibraryResult.ofVoid())
+		}
+
+		override fun onGetSearchResult(
+			session: MediaLibraryService.MediaLibrarySession,
+			browser: MediaSession.ControllerInfo,
+			query: String,
+			page: Int,
+			pageSize: Int,
+			params: MediaLibraryService.LibraryParams?
+		): ListenableFuture<LibraryResult<ImmutableList<androidx.media3.common.MediaItem>>> =
+			Futures.submit(
+				Callable {
+					LibraryResult.ofItemList(
+						library.search(query, page, pageSize),
+						params
+					)
+				},
+				libraryExecutor
+			)
+
+		private fun MediaSession.ControllerInfo.isAndroidAuto(): Boolean =
+			packageName == "com.google.android.projection.gearhead" ||
+				packageName == "com.google.android.car.media"
 
 		private fun androidx.media3.exoplayer.source.ShuffleOrder.toIntArray(): IntArray {
 			val order = IntArray(length)
@@ -323,39 +460,43 @@ class ExoStateHolder(
 		return player
 	}
 
-	private suspend fun createMediaSession(): MediaSession = mutex.withLock {
-		val bitmapLoader = ExoArtworkLoader(
-			context,
-			dataSourceFactory = dataSource,
-			imageLoader,
-			sessionManager,
-			storageManager
-		)
-		val sessionIntent = context.packageManager
-			.getLaunchIntentForPackage(context.packageName)
-			?.apply {
-				flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or
-					Intent.FLAG_ACTIVITY_CLEAR_TOP
+	private suspend fun createMediaSession(): MediaLibraryService.MediaLibrarySession =
+		mutex.withLock {
+			val bitmapLoader = ExoArtworkLoader(
+				context,
+				dataSourceFactory = dataSource,
+				imageLoader,
+				sessionManager,
+				storageManager
+			)
+			val sessionIntent = context.packageManager
+				.getLaunchIntentForPackage(context.packageName)
+				?.apply {
+					flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or
+						Intent.FLAG_ACTIVITY_CLEAR_TOP
+				}
+
+			val sessionPendingIntent = PendingIntent.getActivity(
+				context,
+				0,
+				sessionIntent,
+				PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+			)
+
+			this.player.let {
+				mediaSession = MediaLibraryService.MediaLibrarySession.Builder(
+					context,
+					it,
+					MediaSessionCallback(it, androidAutoLibrary, libraryExecutor)
+				)
+					.setSessionActivity(sessionPendingIntent)
+					.setBitmapLoader(bitmapLoader)
+					.setCustomLayout(makeButtons(it))
+					.build()
 			}
 
-		val sessionPendingIntent = PendingIntent.getActivity(
-			context,
-			0,
-			sessionIntent,
-			PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-		)
-
-		this.player.let {
-			mediaSession = MediaSession.Builder(context, it)
-				.setSessionActivity(sessionPendingIntent)
-				.setBitmapLoader(bitmapLoader)
-				.setCallback(MediaSessionCallback(it))
-				.setCustomLayout(makeButtons(it))
-				.build()
+			return mediaSession
 		}
-
-		return mediaSession
-	}
 
 	fun initState() = runBlocking {
 		if (isInitialized) return@runBlocking
@@ -373,6 +514,7 @@ class ExoStateHolder(
 			it.player.release()
 			it.release()
 		}
+		libraryExecutor.shutdownNow()
 		isInitialized = !isInitialized
 	}
 

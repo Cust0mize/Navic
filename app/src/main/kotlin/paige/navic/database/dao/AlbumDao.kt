@@ -39,6 +39,15 @@ interface AlbumDao {
 	@Query("SELECT * FROM AlbumEntity WHERE albumId = :albumId LIMIT 1")
 	suspend fun getAlbumById(albumId: String): AlbumWithSongs?
 
+	@Query("SELECT * FROM AlbumEntity WHERE albumId = :albumId LIMIT 1")
+	suspend fun getAlbumEntityById(albumId: String): AlbumEntity?
+
+	@Query("SELECT * FROM AlbumEntity ORDER BY name COLLATE NOCASE LIMIT :limit OFFSET :offset")
+	suspend fun getAlbumsPage(limit: Int, offset: Int): List<AlbumEntity>
+
+	@Query("SELECT * FROM AlbumEntity WHERE artistId = :artistId ORDER BY year DESC, name COLLATE NOCASE LIMIT :limit OFFSET :offset")
+	suspend fun getAlbumsByArtistId(artistId: String, limit: Int, offset: Int): List<AlbumEntity>
+
 	@Query("SELECT EXISTS(SELECT 1 FROM AlbumEntity WHERE albumId = :albumId AND starredAt IS NOT NULL)")
 	suspend fun isAlbumStarred(albumId: String): Boolean
 
@@ -63,9 +72,15 @@ interface AlbumDao {
 	@Query("SELECT * FROM AlbumEntity WHERE artistId = :artistId AND albumId != :albumId ORDER BY year DESC")
 	fun getAlbumsByArtistExcluding(artistId: String, albumId: String): Flow<List<AlbumWithSongs>>
 
+	@Query("SELECT * FROM AlbumEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit OFFSET :offset")
+	suspend fun searchAlbumsPage(query: String, limit: Int, offset: Int): List<AlbumEntity>
+
 	@Transaction
 	@Query("SELECT * FROM AlbumEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE")
 	suspend fun searchAlbumsList(query: String): List<AlbumWithSongs>
+
+	@Query("SELECT COUNT(*) FROM AlbumEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE")
+	suspend fun searchAlbumCount(query: String): Int
 
 	@Insert(onConflict = OnConflictStrategy.REPLACE)
 	suspend fun insertAlbum(album: AlbumEntity)

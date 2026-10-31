@@ -8,6 +8,7 @@ package paige.navic.playback.exoplayer
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.core.net.toUri
 import androidx.media3.common.C
@@ -431,7 +432,7 @@ class ExoControllerHandler(
 			val order = args.getIntArray(ExoStateHolder.SHUFFLE_ORDER_KEY)?.toList().orEmpty()
 			state.update {
 				it.copy(
-					isShuffleEnabled = args.getBoolean(ExoStateHolder.SHUFFLE_ENABLED_KEY),
+					isShuffleEnabled = args.getBoolean(SHUFFLE_ENABLED_KEY),
 					shuffleOrder = order
 				)
 			}
@@ -586,7 +587,7 @@ fun Player.effectiveDurationMs(): Long {
 		?: 0L
 }
 
-fun DomainSong.toMediaItem(): MediaItem {
+fun DomainSong.toMediaItem(prefix: String? = null, artworkUri: Uri? = null): MediaItem {
 	val displayArtist = artists.joinToString { it.name }.ifBlank { artistName }
 	val albumArtistName = albumArtists.joinToString { it.name }.ifBlank { artistName }
 
@@ -598,8 +599,10 @@ fun DomainSong.toMediaItem(): MediaItem {
 			setAlbumArtist(albumArtistName)
 			setAlbumTitle(albumTitle)
 			setDurationMs(duration.inWholeMilliseconds)
-			setArtworkUri(coverArtId?.buildCoverUri())
+			setArtworkUri(artworkUri ?: coverArtId?.buildCoverUri())
 			setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+			setIsBrowsable(false)
+			setIsPlayable(true)
 		}
 
 	val metadata = metadataBuilder.build()
@@ -611,7 +614,9 @@ fun DomainSong.toMediaItem(): MediaItem {
 
 	val builder = MediaItem.Builder()
 		.setUri(uri)
-		.setMediaId(id)
+		.setMediaId(
+			prefix?.let { "$it:$id" } ?: id
+		)
 		.setMediaMetadata(metadata)
 
 	if (id.startsWith("radio_")) {
