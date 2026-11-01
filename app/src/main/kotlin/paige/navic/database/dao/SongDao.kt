@@ -42,6 +42,9 @@ interface SongDao {
 	@Query("SELECT * FROM SongEntity ORDER BY artistName COLLATE NOCASE, albumTitle COLLATE NOCASE, discNumber, trackNumber, title COLLATE NOCASE LIMIT :limit OFFSET :offset")
 	suspend fun getSongsPage(limit: Int, offset: Int): List<SongEntity>
 
+	@Query("SELECT * FROM SongEntity WHERE starredAt IS NOT NULL ORDER BY starredAt DESC, title COLLATE NOCASE LIMIT :limit OFFSET :offset")
+	suspend fun getStarredSongsPage(limit: Int, offset: Int): List<SongEntity>
+
 	@Query("SELECT COUNT(*) FROM SongEntity")
 	suspend fun getSongCount(): Int
 

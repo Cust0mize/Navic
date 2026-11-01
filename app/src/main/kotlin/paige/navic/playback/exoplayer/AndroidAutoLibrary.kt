@@ -21,6 +21,9 @@ import paige.navic.database.dao.AlbumDao
 import paige.navic.database.dao.ArtistDao
 import paige.navic.database.dao.PlaylistDao
 import paige.navic.database.dao.SongDao
+import paige.navic.database.entity.AlbumEntity
+import paige.navic.database.entity.ArtistEntity
+import paige.navic.database.entity.SongEntity
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongCollection
@@ -36,6 +39,34 @@ class AndroidAutoLibrary(
 	fun getItem(id: String): MediaItem? = runBlocking {
 		when {
 			id == ROOT_ID -> browsable(ROOT_ID, "Navic")
+			id == NEWEST_ALBUMS_ID -> browsable(
+				NEWEST_ALBUMS_ID, application.getString(R.string.option_sort_newest)
+			)
+
+			id == RANDOM_ALBUMS_ID -> browsable(
+				RANDOM_ALBUMS_ID, application.getString(R.string.option_sort_random)
+			)
+
+			id == STARRED_ID -> browsable(
+				STARRED_ID, application.getString(R.string.option_sort_starred)
+			)
+
+			id == FREQUENT_ALBUMS_ID -> browsable(
+				FREQUENT_ALBUMS_ID, application.getString(R.string.option_sort_frequent)
+			)
+
+			id == STARRED_SONGS_ID -> browsable(
+				STARRED_SONGS_ID, application.getString(R.string.title_songs)
+			)
+
+			id == STARRED_ALBUMS_ID -> browsable(
+				STARRED_ALBUMS_ID, application.getString(R.string.title_albums)
+			)
+
+			id == STARRED_ARTISTS_ID -> browsable(
+				STARRED_ARTISTS_ID, application.getString(R.string.title_artists)
+			)
+
 			id == ARTISTS_ID -> browsable(
 				ARTISTS_ID, application.getString(R.string.title_artists)
 			)
@@ -76,34 +107,63 @@ class AndroidAutoLibrary(
 			val offset = page.coerceAtLeast(0) * limit
 			val items = when (parentId) {
 				ROOT_ID -> listOf(
+					browsable(
+						NEWEST_ALBUMS_ID,
+						title = application.getString(R.string.option_sort_newest)
+					),
+					browsable(
+						RANDOM_ALBUMS_ID,
+						title = application.getString(R.string.option_sort_random)
+					),
+					browsable(
+						STARRED_ID,
+						title = application.getString(R.string.option_sort_starred)
+					),
+					browsable(
+						FREQUENT_ALBUMS_ID,
+						title = application.getString(R.string.option_sort_frequent)
+					),
 					browsable(ARTISTS_ID, title = application.getString(R.string.title_artists)),
 					browsable(ALBUMS_ID, title = application.getString(R.string.title_albums)),
 					browsable(SONGS_ID, title = application.getString(R.string.title_songs)),
 					browsable(PLAYLISTS_ID, title = application.getString(R.string.title_playlists))
 				)
 
-				ARTISTS_ID -> artistDao.getArtistsPage(limit, offset).map {
-					browsable(
-						id = it.artistId.prefix(ARTIST_PREFIX),
-						title = it.name,
-						artworkId = it.coverArtId
-					)
-				}
+				NEWEST_ALBUMS_ID -> albumDao.getNewestAlbumsPage(limit, offset)
+					.map { it.toBrowsable() }
 
-				ALBUMS_ID -> albumDao.getAlbumsPage(limit, offset).map {
+				RANDOM_ALBUMS_ID -> albumDao.getRandomAlbumsPage(limit, offset)
+					.map { it.toBrowsable() }
+
+				FREQUENT_ALBUMS_ID -> albumDao.getFrequentAlbumsPage(limit, offset)
+					.map { it.toBrowsable() }
+
+				STARRED_ID -> listOf(
+					browsable(STARRED_SONGS_ID, title = application.getString(R.string.title_songs)),
+					browsable(STARRED_ALBUMS_ID, title = application.getString(R.string.title_albums)),
 					browsable(
-						id = it.albumId.prefix(ALBUM_PREFIX),
-						title = it.name,
-						artworkId = it.coverArtId,
-						subtitle = it.artistName
+						STARRED_ARTISTS_ID,
+						title = application.getString(R.string.title_artists)
 					)
-				}
+				)
+
+				STARRED_SONGS_ID -> songDao.getStarredSongsPage(limit, offset)
+					.map { it.toPlayable() }
+
+				STARRED_ALBUMS_ID -> albumDao.getStarredAlbumsPage(limit, offset)
+					.map { it.toBrowsable() }
+
+				STARRED_ARTISTS_ID -> artistDao.getStarredArtistsPage(limit, offset)
+					.map { it.toBrowsable() }
+
+				ARTISTS_ID -> artistDao.getArtistsPage(limit, offset)
+					.map { it.toBrowsable() }
+
+				ALBUMS_ID -> albumDao.getAlbumsPage(limit, offset)
+					.map { it.toBrowsable() }
 
 				SONGS_ID -> songDao.getSongsPage(limit, offset)
-					.map {
-						it.toDomainModel()
-							.toMediaItem(artworkUri = it.songId.contentProviderUri())
-					}
+					.map { it.toPlayable() }
 
 				PLAYLISTS_ID -> playlistDao.getPlaylistsPage(limit, offset).map {
 					browsable(
@@ -119,14 +179,7 @@ class AndroidAutoLibrary(
 						parentId.stripPrefix(ARTIST_PREFIX),
 						limit,
 						offset
-					).map {
-						browsable(
-							id = it.albumId.prefix(ALBUM_PREFIX),
-							title = it.name,
-							artworkId = it.coverArtId,
-							subtitle = it.artistName
-						)
-					}
+					).map { it.toBrowsable() }
 
 					parentId.hasPrefix(ALBUM_PREFIX) -> songDao.getAlbumSongs(
 						albumId = parentId.stripPrefix(ALBUM_PREFIX),
@@ -230,31 +283,16 @@ class AndroidAutoLibrary(
 				query,
 				limit,
 				offset
-			).map {
-				it.toDomainModel().toMediaItem()
-			} +
+			).map { it.toPlayable() } +
 				albumDao.searchAlbumsPage(
 					query,
 					limit,
 					offset
-				).map {
-					browsable(
-						id = it.albumId.prefix(ALBUM_PREFIX),
-						title = it.name,
-						artworkId = it.coverArtId,
-						subtitle = it.artistName
-					)
-				} + artistDao.searchArtistsPage(
+				).map { it.toBrowsable() } + artistDao.searchArtistsPage(
 				query,
 				limit,
 				offset
-			).map {
-				browsable(
-					id = it.artistId.prefix(ARTIST_PREFIX),
-					title = it.name,
-					artworkId = it.coverArtId
-				)
-			} + playlistDao.searchPlaylistsPage(query, limit, offset).map {
+			).map { it.toBrowsable() } + playlistDao.searchPlaylistsPage(query, limit, offset).map {
 				browsable(
 					id = it.playlistId.prefix(PLAYLIST_PREFIX),
 					title = it.name,
@@ -294,6 +332,22 @@ class AndroidAutoLibrary(
 			)
 		}.build()
 
+	private fun AlbumEntity.toBrowsable() = browsable(
+		id = albumId.prefix(ALBUM_PREFIX),
+		title = name,
+		artworkId = coverArtId,
+		subtitle = artistName
+	)
+
+	private fun ArtistEntity.toBrowsable() = browsable(
+		id = artistId.prefix(ARTIST_PREFIX),
+		title = name,
+		artworkId = coverArtId
+	)
+
+	private fun SongEntity.toPlayable() = toDomainModel()
+		.toMediaItem(artworkUri = songId.contentProviderUri())
+
 	companion object {
 		private const val MAX_PAGE_SIZE = 500
 		const val ROOT_ID = "root"
@@ -301,6 +355,13 @@ class AndroidAutoLibrary(
 		const val ALBUMS_ID = "albums"
 		const val SONGS_ID = "songs"
 		const val PLAYLISTS_ID = "playlists"
+		private const val NEWEST_ALBUMS_ID = "home_newest"
+		private const val RANDOM_ALBUMS_ID = "home_random"
+		private const val FREQUENT_ALBUMS_ID = "home_frequent"
+		private const val STARRED_ID = "home_starred"
+		private const val STARRED_SONGS_ID = "home_starred_songs"
+		private const val STARRED_ALBUMS_ID = "home_starred_albums"
+		private const val STARRED_ARTISTS_ID = "home_starred_artists"
 		private const val ARTIST_PREFIX = "artist"
 		private const val ALBUM_PREFIX = "album"
 		private const val PLAYLIST_PREFIX = "playlist"
