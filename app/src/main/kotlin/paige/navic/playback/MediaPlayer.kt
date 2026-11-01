@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import paige.navic.R
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.domain.manager.playback.AudioGainManager
@@ -923,6 +924,20 @@ class MediaPlayer(
 		controller?.addMediaItems(insertAt, items)
 		if (newOrder.isNotEmpty()) pushShuffleOrder(newOrder)
 		snackBarManager.notifyPlayNext()
+	}
+
+	fun playInstantMix(seed: DomainSong) = this@MediaPlayer.launch {
+		val similar = songRepository.getSimilarSongs(seed.id).getOrElse {
+			Logger.e("MediaPlayer", "Failed to fetch similar songs: ${it.message}")
+			snackBarManager.notify(R.string.notice_instant_mix_failed)
+			return@launch
+		}
+		val mix = similar.filter { it.id != seed.id }
+		if (mix.isEmpty()) {
+			snackBarManager.notify(R.string.notice_instant_mix_empty)
+			return@launch
+		}
+		playNowInternal(listOf(seed) + mix, 0)
 	}
 
 	fun playRadio(radio: DomainRadio) = this@MediaPlayer.launch {

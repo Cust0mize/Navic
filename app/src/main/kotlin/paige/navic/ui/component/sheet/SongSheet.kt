@@ -62,6 +62,7 @@ import paige.navic.ui.icons.outlined.Delete
 import paige.navic.ui.icons.outlined.Download
 import paige.navic.ui.icons.outlined.DownloadOff
 import paige.navic.ui.icons.outlined.Info
+import paige.navic.ui.icons.outlined.InstantMix
 import paige.navic.ui.icons.outlined.PlaylistAdd
 import paige.navic.ui.icons.outlined.PlaylistRemove
 import paige.navic.ui.icons.outlined.Queue
@@ -88,6 +89,7 @@ fun SongSheet(
 	onShare: (() -> Unit)? = null,
 	onPlayNext: (() -> Unit)? = null,
 	onAddToQueue: (() -> Unit)? = null,
+	onInstantMix: (() -> Unit)? = null,
 	onTrackInfo: (() -> Unit)? = null,
 	onViewAlbum: (() -> Unit)? = null,
 	onViewArtist: (() -> Unit)? = null,
@@ -324,6 +326,19 @@ fun SongSheet(
 						leadingContent = { Icon(Icons.Outlined.Queue, null) },
 						onClick = {
 							onAddToQueue()
+							onDismissRequest()
+						},
+						colors = colors,
+						contentPadding = contentPadding
+					)
+				}
+
+				if (onInstantMix != null) {
+					ListItem(
+						content = { Text(stringResource(R.string.action_instant_mix)) },
+						leadingContent = { Icon(Icons.Outlined.InstantMix, null) },
+						onClick = {
+							onInstantMix()
 							onDismissRequest()
 						},
 						colors = colors,
