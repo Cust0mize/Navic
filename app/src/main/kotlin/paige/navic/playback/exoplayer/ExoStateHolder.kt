@@ -49,24 +49,21 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
-import coil3.ImageLoader
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import paige.navic.R
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Callable
 import paige.navic.domain.manager.runtime.PreferenceManager
-import paige.navic.domain.manager.runtime.StorageManager
-import paige.navic.domain.manager.session.SessionManager
 import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
 import paige.navic.playback.exoplayer.impl.listeners.ExoDiscordIntegrationImpl
 import paige.navic.playback.exoplayer.impl.playback.ExoAudioGainProcessor
-import paige.navic.playback.exoplayer.impl.util.ExoArtworkLoader
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 
@@ -75,9 +72,6 @@ class ExoStateHolder(
 	private val context: Context,
 	private val preferenceManager: PreferenceManager,
 	private val dataSource: NavicDataSource.NavicDataSourceFactory,
-	private val sessionManager: SessionManager,
-	private val imageLoader: ImageLoader,
-	private val storageManager: StorageManager,
 	private val androidAutoLibrary: AndroidAutoLibrary
 ) {
 	private val mutex = Mutex()
@@ -90,7 +84,6 @@ class ExoStateHolder(
 	lateinit var mediaSession: MediaLibraryService.MediaLibrarySession
 
 	val gainProcessor = ExoAudioGainProcessor()
-
 
 	private class MediaSessionCallback(
 		private val player: ExoPlayer,
@@ -374,7 +367,7 @@ class ExoStateHolder(
 					CommandButton.ICON_SHUFFLE_OFF
 				}
 			)
-				.setDisplayName("Shuffle")
+				.setDisplayName(context.getString(R.string.action_shuffle))
 				.setSessionCommand(SessionCommand(COMMAND_SHUFFLE, Bundle.EMPTY))
 				.build()
 		)
@@ -387,7 +380,7 @@ class ExoStateHolder(
 					else -> CommandButton.ICON_REPEAT_ONE
 				}
 			)
-				.setDisplayName("Repeat")
+				.setDisplayName(context.getString(R.string.action_repeat))
 				.setSessionCommand(SessionCommand(COMMAND_REPEAT, Bundle.EMPTY))
 				.build()
 		)
@@ -462,13 +455,6 @@ class ExoStateHolder(
 
 	private suspend fun createMediaSession(): MediaLibraryService.MediaLibrarySession =
 		mutex.withLock {
-			val bitmapLoader = ExoArtworkLoader(
-				context,
-				dataSourceFactory = dataSource,
-				imageLoader,
-				sessionManager,
-				storageManager
-			)
 			val sessionIntent = context.packageManager
 				.getLaunchIntentForPackage(context.packageName)
 				?.apply {
@@ -490,7 +476,6 @@ class ExoStateHolder(
 					MediaSessionCallback(it, androidAutoLibrary, libraryExecutor)
 				)
 					.setSessionActivity(sessionPendingIntent)
-					.setBitmapLoader(bitmapLoader)
 					.setCustomLayout(makeButtons(it))
 					.build()
 			}
