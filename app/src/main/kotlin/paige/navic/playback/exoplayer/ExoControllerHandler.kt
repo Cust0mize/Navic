@@ -205,6 +205,13 @@ class ExoControllerHandler(
 
 		resolveSongs(mediaIds.filterIndexed { position, _ -> songs[position] == null })
 
+		if (controller.shuffleModeEnabled &&
+			controller.mediaItemCount > 0 &&
+			!isValidOrder(state.value.shuffleOrder, controller.mediaItemCount)
+		) {
+			startOrder(controller.mediaItemCount, controller.currentMediaItemIndex)
+		}
+
 		val derivedCollection = currentSong?.let { song ->
 			val stateCollection = state.value.currentCollection
 

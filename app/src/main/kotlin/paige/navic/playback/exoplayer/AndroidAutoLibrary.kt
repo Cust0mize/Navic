@@ -6,6 +6,7 @@
 
 package paige.navic.playback.exoplayer
 
+import android.app.ActivityManager
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.annotation.OptIn
@@ -25,8 +26,7 @@ import paige.navic.database.entity.AlbumEntity
 import paige.navic.database.entity.ArtistEntity
 import paige.navic.database.entity.SongEntity
 import paige.navic.database.mapper.toDomainModel
-import paige.navic.domain.model.DomainSong
-import paige.navic.domain.model.DomainSongCollection
+import kotlin.random.Random
 
 @OptIn(UnstableApi::class)
 class AndroidAutoLibrary(
@@ -36,6 +36,15 @@ class AndroidAutoLibrary(
 	private val playlistDao: PlaylistDao,
 	private val songDao: SongDao
 ) {
+	// android auto doesn't support pagination
+	private val maxQueueSize: Int by lazy {
+		val memoryClass = application.getSystemService(ActivityManager::class.java).memoryClass
+		(memoryClass * 2).coerceIn(500, 1000)
+	}
+
+	@Volatile
+	private var randomAlbumsSeed = Random.nextInt()
+
 	fun getItem(id: String): MediaItem? = runBlocking {
 		when {
 			id == ROOT_ID -> browsable(ROOT_ID, "Navic")
@@ -104,9 +113,11 @@ class AndroidAutoLibrary(
 	fun getChildren(parentId: String, page: Int, pageSize: Int): ImmutableList<MediaItem> =
 		runBlocking {
 			val limit = pageSize.coerceIn(1, MAX_PAGE_SIZE)
-			val offset = page.coerceAtLeast(0) * limit
+			val offset = (page.coerceAtLeast(0).toLong() * pageSize.coerceAtLeast(0))
+				.coerceAtMost(Int.MAX_VALUE.toLong())
+				.toInt()
 			val items = when (parentId) {
-				ROOT_ID -> listOf(
+				ROOT_ID -> if (offset > 0) emptyList() else listOf(
 					browsable(
 						NEWEST_ALBUMS_ID,
 						title = application.getString(R.string.option_sort_newest)
@@ -132,13 +143,16 @@ class AndroidAutoLibrary(
 				NEWEST_ALBUMS_ID -> albumDao.getNewestAlbumsPage(limit, offset)
 					.map { it.toBrowsable() }
 
-				RANDOM_ALBUMS_ID -> albumDao.getRandomAlbumsPage(limit, offset)
-					.map { it.toBrowsable() }
+				RANDOM_ALBUMS_ID -> {
+					if (offset == 0) randomAlbumsSeed = Random.nextInt()
+					albumDao.getRandomAlbumsPage(randomAlbumsSeed, limit, offset)
+						.map { it.toBrowsable() }
+				}
 
 				FREQUENT_ALBUMS_ID -> albumDao.getFrequentAlbumsPage(limit, offset)
 					.map { it.toBrowsable() }
 
-				STARRED_ID -> listOf(
+				STARRED_ID -> if (offset > 0) emptyList() else listOf(
 					browsable(STARRED_SONGS_ID, title = application.getString(R.string.title_songs)),
 					browsable(STARRED_ALBUMS_ID, title = application.getString(R.string.title_albums)),
 					browsable(
@@ -185,54 +199,32 @@ class AndroidAutoLibrary(
 						albumId = parentId.stripPrefix(ALBUM_PREFIX),
 						limit,
 						offset
-					).let { songEntities ->
-						val albumEntity = albumDao.getAlbumById(
-							parentId.stripPrefix(ALBUM_PREFIX)
-						)?.toDomainModel() ?: return@let emptyList()
+					).mapIndexed { index, songEntity ->
+						val song = songEntity.toDomainModel()
 
-
-						songEntities.map { songEntity ->
-							val song = songEntity.toDomainModel()
-
-							song.toMediaItem(
-								prefix = song.id
-									.entityIndex(
-										ALBUM_PREFIX,
-										parentEntityId = albumEntity.id,
-										index = (albumEntity as DomainSongCollection)
-											.orderByDiscTrack()
-											.indexOf(song)
-									),
-								artworkUri = song.id.contentProviderUri()
+						song.toMediaItem(
+							prefix = song.id.entityIndex(
+								ALBUM_PREFIX,
+								parentEntityId = parentId.stripPrefix(ALBUM_PREFIX),
+								index = offset + index
 							)
-						}
+						)
 					}
 
 					parentId.hasPrefix(PLAYLIST_PREFIX) -> playlistDao.getPlaylistSongs(
 						playlistId = parentId.stripPrefix(PLAYLIST_PREFIX),
 						limit,
 						offset
-					).let { songEntities ->
-						val collection = playlistDao.getPlaylistById(
-							parentId.stripPrefix(PLAYLIST_PREFIX)
-						)?.toDomainModel() ?: return@let emptyList()
+					).mapIndexed { index, songEntity ->
+						val song = songEntity.toDomainModel()
 
-
-						songEntities.map { songEntity ->
-							val song = songEntity.toDomainModel()
-
-							song.toMediaItem(
-								prefix = song.id
-									.entityIndex(
-										PLAYLIST_PREFIX,
-										parentEntityId = collection.id,
-										index = (collection as DomainSongCollection)
-											.orderByDiscTrack()
-											.indexOf(song)
-									),
-								artworkUri = song.id.contentProviderUri()
+						song.toMediaItem(
+							prefix = song.id.entityIndex(
+								PLAYLIST_PREFIX,
+								parentEntityId = parentId.stripPrefix(PLAYLIST_PREFIX),
+								index = offset + index
 							)
-						}
+						)
 					}
 
 					else -> emptyList()
@@ -245,38 +237,36 @@ class AndroidAutoLibrary(
 	fun expand(mediaId: String): List<MediaItem> = runBlocking {
 		withContext(Dispatchers.IO) {
 			val songs = if (!mediaId.startsWith("$PLAYABLE_PREFIX:")) {
-				listOfNotNull(songDao.getSongById(mediaId)?.toDomainModel())
+				listOfNotNull(songDao.getSongById(mediaId))
 			} else {
 				val parsedEntity = mediaId.parseEntityIndex()
 
 				when (parsedEntity.entityType) {
-					ALBUM_PREFIX -> albumDao.getAlbumById(
-						parsedEntity.parentEntityId
+					ALBUM_PREFIX -> songDao.getAlbumSongs(
+						albumId = parsedEntity.parentEntityId,
+						limit = maxQueueSize,
+						offset = parsedEntity.windowOffset()
 					)
-						?.toDomainModel()
-						?.orderByDiscTrack()
 
-					PLAYLIST_PREFIX -> playlistDao.getPlaylistById(
-						parsedEntity.parentEntityId
+					PLAYLIST_PREFIX -> playlistDao.getPlaylistSongs(
+						playlistId = parsedEntity.parentEntityId,
+						limit = maxQueueSize,
+						offset = parsedEntity.windowOffset()
 					)
-						?.toDomainModel()
-						?.orderByDiscTrack()
 
-					else -> listOfNotNull(
-						songDao.getSongById(
-							parsedEntity.entityId
-						)?.toDomainModel()
-					)
+					else -> listOfNotNull(songDao.getSongById(parsedEntity.entityId))
 				}
 			}
 
-			return@withContext songs?.map { it.toMediaItem() }.orEmpty()
+			songs.map { it.toDomainModel().toMediaItem() }
 		}
 	}
 
 	fun search(query: String, page: Int, pageSize: Int): ImmutableList<MediaItem> = runBlocking {
 		val limit = pageSize.coerceIn(1, MAX_PAGE_SIZE)
-		val offset = page.coerceAtLeast(0) * limit
+		val offset = (page.coerceAtLeast(0).toLong() * pageSize.coerceAtLeast(0))
+			.coerceAtMost(Int.MAX_VALUE.toLong())
+			.toInt()
 
 		val items = (
 			songDao.searchSongsPage(
@@ -345,8 +335,7 @@ class AndroidAutoLibrary(
 		artworkId = coverArtId
 	)
 
-	private fun SongEntity.toPlayable() = toDomainModel()
-		.toMediaItem(artworkUri = songId.contentProviderUri())
+	private fun SongEntity.toPlayable() = toDomainModel().toMediaItem()
 
 	companion object {
 		private const val MAX_PAGE_SIZE = 500
@@ -367,9 +356,6 @@ class AndroidAutoLibrary(
 		private const val PLAYLIST_PREFIX = "playlist"
 		private const val PLAYABLE_PREFIX = "playable"
 	}
-
-	private fun String.contentProviderUri() =
-		"content://${application.packageName}.cover-art/$this".toUri()
 
 	private fun String.prefix(prefix: String): String = "$prefix:$this"
 	private fun String.hasPrefix(prefix: String): Boolean = this.startsWith("$prefix:")
@@ -394,10 +380,6 @@ class AndroidAutoLibrary(
 		val entityId: String
 	)
 
-	private fun DomainSongCollection.orderByDiscTrack(): List<DomainSong> = this.songs.sortedWith(
-		compareBy(
-			{ it.discNumber },
-			{ it.trackNumber }
-		)
-	)
+	private fun EntityIndex.windowOffset(): Int =
+		(index.toIntOrNull() ?: 0).minus(maxQueueSize - 1).coerceAtLeast(0)
 }

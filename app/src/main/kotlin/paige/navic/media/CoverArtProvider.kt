@@ -9,39 +9,60 @@ package paige.navic.media
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import coil3.ImageLoader
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.toBitmap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.koin.android.ext.android.inject
-import paige.navic.domain.manager.runtime.PreferenceManager
-import paige.navic.domain.manager.runtime.StorageManager
 import paige.navic.domain.manager.session.SessionManager
 import java.io.File
 
 class CoverArtProvider : ContentProvider() {
-	private val storageManager: StorageManager by inject()
+	private val imageLoader: ImageLoader by inject()
 	private val sessionManager: SessionManager by inject()
-	private val preferenceManager: PreferenceManager by inject()
 
 	override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
 		require(mode == "r") { "Cover art is read-only" }
 		val coverId = uri.pathSegments.singleOrNull()
 			?: error("Invalid cover art URI")
-		val file = storageManager.getCoverArtFile(coverId) ?: downloadCoverArt(coverId)
-		return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+		val file = renderCover(coverId)
+		return try {
+			ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+		} finally {
+			file.delete()
+		}
 	}
 
-	private fun downloadCoverArt(coverId: String): File {
-		val bytes = runBlocking {
-			sessionManager.api.getCoverArt(
-				coverId,
-				size = preferenceManager.coverArtQuality.value.toString()
-			)
+	private fun renderCover(coverId: String): File = runBlocking(Dispatchers.IO) {
+		val context = requireNotNull(context)
+		val request = ImageRequest.Builder(context)
+			.data(sessionManager.getCoverArtUrl(coverId))
+			.diskCacheKey(coverId)
+			.size(AUTO_ARTWORK_SIZE)
+			.allowHardware(false)
+			.build()
+
+		val bitmap = checkNotNull(imageLoader.execute(request).image?.toBitmap()) {
+			"Could not load cover art $coverId"
 		}
-		check(storageManager.saveCoverArt(coverId, bytes)) {
-			"Could not cache cover art $coverId"
+
+		val file = File.createTempFile("cover-", ".jpg", context.cacheDir)
+		try {
+			file.outputStream().use { output ->
+				check(bitmap.compress(Bitmap.CompressFormat.JPEG, AUTO_ARTWORK_QUALITY, output)) {
+					"Could not encode cover art $coverId"
+				}
+			}
+			file
+		} catch (e: Exception) {
+			file.delete()
+			throw e
 		}
-		return requireNotNull(storageManager.getCoverArtFile(coverId))
 	}
 
 	override fun onCreate() = true
@@ -61,4 +82,9 @@ class CoverArtProvider : ContentProvider() {
 		selection: String?,
 		selectionArgs: Array<out String>?
 	) = 0
+
+	private companion object {
+		const val AUTO_ARTWORK_SIZE = 512
+		const val AUTO_ARTWORK_QUALITY = 80
+	}
 }

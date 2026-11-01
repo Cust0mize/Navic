@@ -52,6 +52,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -60,6 +61,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Callable
 import paige.navic.domain.manager.runtime.PreferenceManager
+import paige.navic.domain.repository.PlayerStateRepository
 import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
 import paige.navic.playback.exoplayer.impl.listeners.ExoDiscordIntegrationImpl
@@ -72,7 +74,8 @@ class ExoStateHolder(
 	private val context: Context,
 	private val preferenceManager: PreferenceManager,
 	private val dataSource: NavicDataSource.NavicDataSourceFactory,
-	private val androidAutoLibrary: AndroidAutoLibrary
+	private val androidAutoLibrary: AndroidAutoLibrary,
+	private val stateRepository: PlayerStateRepository
 ) {
 	private val mutex = Mutex()
 	private val libraryExecutor: ExecutorService = Executors.newSingleThreadExecutor()
@@ -489,6 +492,17 @@ class ExoStateHolder(
 
 		createPlayerInstance()
 		createMediaSession()
+
+		// the service can start without the UI, so restore the last mode here too
+		val savedState = stateRepository.state.first()
+		player.shuffleModeEnabled = savedState.isShuffleEnabled
+		player.repeatMode = savedState.repeatMode
+		// auto builds the queue before any order is pushed, so seed ours to keep the chosen song first
+		player.shuffleOrder = BetterShuffleOrder(
+			player.mediaItemCount,
+			player.currentMediaItemIndex
+		)
+
 		isInitialized = !isInitialized
 	}
 

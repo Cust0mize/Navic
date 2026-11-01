@@ -48,8 +48,23 @@ interface AlbumDao {
 	@Query("SELECT * FROM AlbumEntity ORDER BY createdAt DESC, name COLLATE NOCASE LIMIT :limit OFFSET :offset")
 	suspend fun getNewestAlbumsPage(limit: Int, offset: Int): List<AlbumEntity>
 
-	@Query("SELECT * FROM AlbumEntity ORDER BY RANDOM() LIMIT :limit OFFSET :offset")
-	suspend fun getRandomAlbumsPage(limit: Int, offset: Int): List<AlbumEntity>
+	@Query("""
+		SELECT * FROM AlbumEntity
+		ORDER BY (
+			(
+				COALESCE(unicode(substr(albumId, 1, 1)), 0) * 31 +
+				COALESCE(unicode(substr(albumId, 2, 1)), 0) * 131 +
+				COALESCE(unicode(substr(albumId, 3, 1)), 0) * 137 +
+				COALESCE(unicode(substr(albumId, 4, 1)), 0) * 149 +
+				COALESCE(unicode(substr(albumId, 5, 1)), 0) * 151 +
+				COALESCE(unicode(substr(albumId, 6, 1)), 0) * 157 +
+				COALESCE(unicode(substr(albumId, 7, 1)), 0) * 163 +
+				COALESCE(unicode(substr(albumId, 8, 1)), 0) * 167
+			) * :seed
+		) % 2147483647, albumId
+		LIMIT :limit OFFSET :offset
+	""")
+	suspend fun getRandomAlbumsPage(seed: Int, limit: Int, offset: Int): List<AlbumEntity>
 
 	@Query("SELECT * FROM AlbumEntity WHERE playCount != 0 ORDER BY playCount DESC, name COLLATE NOCASE LIMIT :limit OFFSET :offset")
 	suspend fun getFrequentAlbumsPage(limit: Int, offset: Int): List<AlbumEntity>
