@@ -46,6 +46,7 @@ import paige.navic.domain.model.DomainExplicitStatus
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.settings.ExplicitContentPlayback
 import paige.navic.domain.model.settings.ReplayGainMode
+import paige.navic.domain.repository.SongRepository
 import paige.navic.playback.exoplayer.ExoStateHolder.Companion.SHUFFLE_ENABLED_KEY
 import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
@@ -70,11 +71,13 @@ class ExoControllerHandler(
 	private val songForId: (String) -> DomainSong?,
 	private val rememberSong: (DomainSong) -> Unit,
 	private val albumDao: AlbumDao,
+	private val songRepository: SongRepository,
 	private val requestAutoFill: () -> Unit
 ) : Player.Listener, MediaController.Listener {
 	private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 	private var progressJob: Job? = null
 	private var loadingCollectionId: String? = null
+	private val resolvingSongIds = mutableSetOf<String>()
 
 	private fun startProgressLoop() {
 		progressJob?.cancel()
@@ -194,9 +197,13 @@ class ExoControllerHandler(
 
 	fun updatePlaybackState() {
 		val index = controller.currentMediaItemIndex
-		val queue = (0 until controller.mediaItemCount)
-			.mapNotNull { controller.getMediaItemAt(it).mediaId.let(songForId) }
-		val currentSong = if (index == C.INDEX_UNSET) null else queue.getOrNull(index)
+		val mediaIds = (0 until controller.mediaItemCount)
+			.map { controller.getMediaItemAt(it).mediaId }
+		val songs = mediaIds.map(songForId)
+		val queue = songs.filterNotNull()
+		val currentSong = if (index in songs.indices) songs[index] else null
+
+		resolveSongs(mediaIds.filterIndexed { position, _ -> songs[position] == null })
 
 		val derivedCollection = currentSong?.let { song ->
 			val stateCollection = state.value.currentCollection
@@ -223,6 +230,24 @@ class ExoControllerHandler(
 		}
 		applyAudioGain()
 		updateProgress()
+	}
+
+	private fun resolveSongs(mediaIds: List<String>) {
+		val unknownIds = mediaIds.filter { songForId(it) == null && resolvingSongIds.add(it) }
+		if (unknownIds.isEmpty()) return
+
+		scope.launch {
+			val songs = runCatching { songRepository.getSongsByIds(unknownIds) }
+				.onFailure { Logger.e("MediaPlayer", "failed to resolve songs", it) }
+				.getOrDefault(emptyList())
+
+			resolvingSongIds.removeAll(unknownIds.toSet())
+
+			if (songs.isNotEmpty()) {
+				songs.forEach(rememberSong)
+				updatePlaybackState()
+			}
+		}
 	}
 
 	private fun shuffledOrder(size: Int, startIndex: Int): List<Int> {

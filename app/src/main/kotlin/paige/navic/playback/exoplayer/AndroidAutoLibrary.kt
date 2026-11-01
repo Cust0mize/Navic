@@ -191,28 +191,31 @@ class AndroidAutoLibrary(
 
 	fun expand(mediaId: String): List<MediaItem> = runBlocking {
 		withContext(Dispatchers.IO) {
-			val parsedEntity = mediaId.parseEntityIndex()
+			val songs = if (!mediaId.startsWith("$PLAYABLE_PREFIX:")) {
+				listOfNotNull(songDao.getSongById(mediaId)?.toDomainModel())
+			} else {
+				val parsedEntity = mediaId.parseEntityIndex()
 
-			val songs = when (parsedEntity.entityType) {
-				ALBUM_PREFIX -> albumDao.getAlbumById(
-					parsedEntity.parentEntityId
-				)
-					?.toDomainModel()
-					?.orderByDiscTrack()
+				when (parsedEntity.entityType) {
+					ALBUM_PREFIX -> albumDao.getAlbumById(
+						parsedEntity.parentEntityId
+					)
+						?.toDomainModel()
+						?.orderByDiscTrack()
 
-				PLAYLIST_PREFIX -> playlistDao.getPlaylistById(
-					parsedEntity.parentEntityId
-				)
-					?.toDomainModel()
-					?.orderByDiscTrack()
+					PLAYLIST_PREFIX -> playlistDao.getPlaylistById(
+						parsedEntity.parentEntityId
+					)
+						?.toDomainModel()
+						?.orderByDiscTrack()
 
-				else -> listOfNotNull(
-					songDao.getSongById(
-						parsedEntity.entityId
-					)?.toDomainModel()
-				)
+					else -> listOfNotNull(
+						songDao.getSongById(
+							parsedEntity.entityId
+						)?.toDomainModel()
+					)
+				}
 			}
-
 
 			return@withContext songs?.map { it.toMediaItem() }.orEmpty()
 		}
@@ -301,6 +304,7 @@ class AndroidAutoLibrary(
 		private const val ARTIST_PREFIX = "artist"
 		private const val ALBUM_PREFIX = "album"
 		private const val PLAYLIST_PREFIX = "playlist"
+		private const val PLAYABLE_PREFIX = "playable"
 	}
 
 	private fun String.contentProviderUri() =
@@ -311,9 +315,9 @@ class AndroidAutoLibrary(
 	private fun String.stripPrefix(prefix: String): String = this.removePrefix("$prefix:")
 
 	private fun String.entityIndex(entity: String, parentEntityId: String, index: Int) =
-		"playable:$entity:$parentEntityId:$index:$this"
+		"$PLAYABLE_PREFIX:$entity:$parentEntityId:$index:$this"
 
-	private fun String.parseEntityIndex() = this.stripPrefix("playable").split(":").let {
+	private fun String.parseEntityIndex() = this.stripPrefix(PLAYABLE_PREFIX).split(":").let {
 		EntityIndex(
 			entityType = it[0],
 			parentEntityId = it[1],

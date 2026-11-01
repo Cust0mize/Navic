@@ -218,6 +218,7 @@ class MediaPlayer(
 					songForId = songsById::get,
 					rememberSong = { songsById[it.id] = it },
 					albumDao = albumDao,
+					songRepository = songRepository,
 					requestAutoFill = ::checkAndAutoFillQueue
 				).also { handler -> controllerHandler = handler }
 			)

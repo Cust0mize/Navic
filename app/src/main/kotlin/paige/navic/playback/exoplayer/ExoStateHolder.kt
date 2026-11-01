@@ -475,6 +475,7 @@ class ExoStateHolder(
 					it,
 					MediaSessionCallback(it, androidAutoLibrary, libraryExecutor)
 				)
+					.setPeriodicPositionUpdateEnabled(false) // fix android auto queue randomly jumping to the top
 					.setSessionActivity(sessionPendingIntent)
 					.setCustomLayout(makeButtons(it))
 					.build()
