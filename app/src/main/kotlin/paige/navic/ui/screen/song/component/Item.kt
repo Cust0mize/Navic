@@ -212,7 +212,7 @@ fun SongListScreenItem(
 					onShare = { onSetShareId(song.id) },
 					onPlayNext = onPlayNext,
 					onAddToQueue = onAddToQueue,
-				onInstantMix = { player.playInstantMix(song) },
+					onInstantMix = { player.playInstantMix(song) },
 					onTrackInfo = dropUnlessResumed {
 						backStack.add(Screen.SongDetailScreen(song.id, song.coverArtId))
 					},
