@@ -257,8 +257,29 @@ class DbRepository(
 							artistBatch[songEntity.artistId] = ArtistEntity(
 								artistId = songEntity.artistId,
 								name = songEntity.artistName ?: songEntity.artistId,
+								albumCount = 0,
 								coverArtId = songEntity.coverArtId
 							)
+						}
+						songEntity.artists.forEach { artist ->
+							if (artist.id.isNotBlank()) {
+								artistBatch[artist.id] = ArtistEntity(
+									artistId = artist.id,
+									name = artist.name,
+									albumCount = 0,
+									coverArtId = songEntity.coverArtId
+								)
+							}
+						}
+						songEntity.albumArtists.forEach { artist ->
+							if (artist.id.isNotBlank()) {
+								artistBatch[artist.id] = ArtistEntity(
+									artistId = artist.id,
+									name = artist.name,
+									albumCount = 0,
+									coverArtId = songEntity.coverArtId
+								)
+							}
 						}
 					}
 
