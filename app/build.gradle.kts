@@ -186,6 +186,7 @@ dependencies {
 	implementation(project(":core:server"))
 	implementation(project(":vendor:musikr"))
 	implementation(project(":core:widgets"))
+	implementation(project(":feature:imagemanip"))
 
 	// Compose
 	implementation(libs.compose.runtime)

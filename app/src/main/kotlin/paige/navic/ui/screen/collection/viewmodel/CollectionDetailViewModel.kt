@@ -6,6 +6,7 @@
 
 package paige.navic.ui.screen.collection.viewmodel
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
@@ -34,6 +35,7 @@ import paige.navic.domain.repository.CollectionRepository
 import paige.navic.domain.repository.SongRepository
 import paige.navic.ui.viewmodel.AsyncViewModel
 import paige.navic.util.Logger
+import java.io.ByteArrayOutputStream
 
 data class CollectionViewState(
 	val collection: DomainSongCollection? = null,
@@ -132,11 +134,15 @@ class CollectionDetailViewModel(
 		it.copy(selectedSong = null, selectedAlbum = null)
 	}
 
-	fun uploadPlaylistCover(bytes: ByteArray, contentType: String) {
+	fun uploadPlaylistCover(bitmap: Bitmap) {
 		val playlist = data?.collection as? DomainPlaylist ?: return
 		launch {
 			runCatching {
-				sessionManager.playlistCovers?.uploadPlaylistCover(playlist.id, bytes, contentType)
+				val stream = ByteArrayOutputStream()
+				bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+				val bytes = stream.toByteArray()
+				stream.close()
+				sessionManager.playlistCovers?.uploadPlaylistCover(playlist.id, bytes, "image/png")
 					?: error("Playlist cover upload is not supported")
 			}.onSuccess {
 				snackBarManager.notify(R.string.notice_cover_uploaded)

@@ -6,6 +6,7 @@
 
 package paige.navic.ui.screen.collection
 
+import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +30,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.decodeToImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,6 +56,10 @@ import paige.navic.domain.manager.session.supportsDownloads
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainPlaylist
 import paige.navic.domain.model.DomainSongCollection
+import paige.navic.feature.imagemanip.component.ImageCropperDialog
+import paige.navic.feature.imagemanip.controller.rememberCropController
+import paige.navic.feature.imagemanip.model.CropDefaults
+import paige.navic.feature.imagemanip.model.CropShape
 import paige.navic.playback.PlayerRepository
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.ContentUnavailable
@@ -103,6 +110,7 @@ fun CollectionDetailScreen(
 
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
+	var coverBitmap by remember { mutableStateOf<Bitmap?>(null) }
 	val coverPicker = rememberLauncherForActivityResult(
 		ActivityResultContracts.PickVisualMedia()
 	) { uri ->
@@ -113,8 +121,7 @@ fun CollectionDetailScreen(
 					context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
 				}
 			}.getOrNull() ?: return@launch
-			val contentType = context.contentResolver.getType(uri) ?: return@launch
-			viewModel.uploadPlaylistCover(bytes, contentType)
+			coverBitmap = bytes.decodeToImageBitmap().asAndroidBitmap()
 		}
 	}
 
@@ -435,5 +442,24 @@ fun CollectionDetailScreen(
 				viewModel.clearSelection()
 			}
 		)
+
+		coverBitmap?.let {
+			var cropShape by remember { mutableStateOf<CropShape>(CropShape.AspectRatio(1f)) }
+			val cropOptions = remember(cropShape) {
+				CropDefaults.cropOptions(cropShape)
+			}
+			val cropController = rememberCropController(it, cropOptions)
+			ImageCropperDialog(
+				cropController = cropController,
+				onShapeChanged = { shape -> cropShape = shape },
+				onConfirm = {
+					viewModel.uploadPlaylistCover(cropController.crop())
+					coverBitmap = null
+				},
+				onDismissRequest = {
+					coverBitmap = null
+				}
+			)
+		}
 	}
 }

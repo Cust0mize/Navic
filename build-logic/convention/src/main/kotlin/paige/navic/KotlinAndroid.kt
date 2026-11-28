@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -19,7 +19,8 @@ import paige.navic.ext.libs
 
 fun Project.configureKotlinAndroid(
 	commonExtension: CommonExtension,
-	explicitApi: Boolean = false
+	explicitApi: Boolean = false,
+	addArgs: Boolean = false
 ) {
 	commonExtension.apply {
 		val (major, minor) = libs.androidSdk
@@ -39,7 +40,7 @@ fun Project.configureKotlinAndroid(
 		}
 	}
 
-	configureKotlin<KotlinAndroidProjectExtension>(explicitApi)
+	configureKotlin<KotlinAndroidProjectExtension>(explicitApi, addArgs)
 
 	dependencies {
 		"coreLibraryDesugaring"(libs.findLibrary("desugar_jdk_libs").get())
@@ -47,16 +48,22 @@ fun Project.configureKotlinAndroid(
 }
 
 private inline fun <reified T: KotlinBaseExtension> Project.configureKotlin(
-	explicitApi: Boolean
+	explicitApi: Boolean,
+	addArgs: Boolean
 ) = configure<T> {
 	when (this) {
 		is KotlinAndroidProjectExtension -> compilerOptions
 		else -> TODO("Unsupported Kotlin project extension: $this (${this::class})")
 	}.apply {
 		jvmToolchain(21)
-		compilerOptions {
-			// sheet motion specs and expand progress have no public Material3 API yet
-			freeCompilerArgs.add("-Xwarning-level=ERROR_SUPPRESSION:disabled")
+
+		// only apply args in application plugin because if you do it again in feature plugin it complains:
+		// e: -Xwarning-level is duplicated for warning ERROR_SUPPRESSION
+		if (addArgs) {
+			compilerOptions {
+				// sheet motion specs and expand progress have no public Material3 API yet
+				freeCompilerArgs.add("-Xwarning-level=ERROR_SUPPRESSION:disabled")
+			}
 		}
 	}
 }

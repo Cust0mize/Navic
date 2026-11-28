@@ -1,0 +1,12 @@
+<!--
+  ~ Navic - https://codeberg.org/paige/Navic
+  ~ Copyright (c) 2026 paige & contributors
+  ~ SPDX-License-Identifier: GPL-3.0-only
+  -->
+
+<resources>
+	<string name="imagemanip_crop_title">Crop</string>
+	<string name="imagemanip_crop_mode_square">Square</string>
+	<string name="imagemanip_crop_mode_freeform">Freeform</string>
+	<string name="imagemanip_crop_action_reset">Reset</string>
+</resources>
