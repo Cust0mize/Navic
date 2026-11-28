@@ -27,7 +27,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
@@ -37,11 +36,9 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,10 +55,7 @@ import coil3.request.ImageRequest
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.R
-import paige.navic.designsystem.theme.positive
 import paige.navic.di.LocalNavStack
-import paige.navic.domain.manager.playback.SleepTimerManager
-import paige.navic.domain.manager.playback.SleepTimerMode
 import paige.navic.domain.manager.session.LoginManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
@@ -74,7 +68,6 @@ import paige.navic.domain.server.ServerType
 import paige.navic.icons.Icons
 import paige.navic.icons.filled.Settings
 import paige.navic.icons.outlined.Add
-import paige.navic.icons.outlined.Bedtime
 import paige.navic.icons.outlined.Delete
 import paige.navic.icons.outlined.Edit
 import paige.navic.icons.outlined.Forum
@@ -86,7 +79,6 @@ import paige.navic.ui.component.common.SegmentedListItemDefaults
 import paige.navic.ui.component.common.ServerTypeIcon
 import paige.navic.ui.component.dialog.AlertDialog
 import paige.navic.ui.navigation.Screen
-import paige.navic.ui.util.label
 import coil3.compose.LocalPlatformContext as LocalCoilPlatformContext
 
 @Composable
@@ -405,8 +397,12 @@ fun AccountSheet(
 					content = { Text(stringResource(R.string.action_add_account)) }
 				)
 			}
+			val isSharingAllowed = sessionManager.getUser()?.canShare() == true
+			val supportsChat = sessionManager.supportsFeature(ServerFeature.CHAT)
 
-			var count by remember { mutableIntStateOf(0) }
+			var count = 0
+			if (isSharingAllowed) count++
+			if (supportsChat) count++
 
 			if (count != 0) {
 				HorizontalDivider(
@@ -419,12 +415,6 @@ fun AccountSheet(
 			Column(
 				verticalArrangement = Arrangement.spacedBy(SegmentedListItemDefaults.segmentedGap())
 			) {
-				val isSharingAllowed = sessionManager.getUser()?.canShare() == true
-				val supportsChat = sessionManager.supportsFeature(ServerFeature.CHAT)
-
-				if (isSharingAllowed) count++
-				if (supportsChat) count++
-
 				if (isSharingAllowed) {
 					SegmentedListItem(
 						shapes = SegmentedListItemDefaults.segmentedShapes(
