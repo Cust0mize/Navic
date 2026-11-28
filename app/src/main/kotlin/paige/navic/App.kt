@@ -76,7 +76,6 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.NavDisplay.popTransitionSpec
 import androidx.navigation3.ui.NavDisplay.predictivePopTransitionSpec
 import androidx.navigation3.ui.NavDisplay.transitionSpec
-import androidx.navigationevent.NavigationEvent
 import androidx.savedstate.serialization.SavedStateConfiguration
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -379,9 +378,9 @@ fun App() {
 										density
 									)
 								},
-								predictivePopTransitionSpec = { edge ->
+								predictivePopTransitionSpec = {// edge ->
 									if (preferenceManager.enablePredictiveBackAnimations) {
-										val multi = if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1
+										val multi = 1 // if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1
 										val enter = unveilIn()
 											.plus(scaleIn(initialScale = 0.25f))
 											.plus(
