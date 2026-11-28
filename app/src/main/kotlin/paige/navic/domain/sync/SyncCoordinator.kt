@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -9,13 +9,12 @@ package paige.navic.domain.sync
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import paige.navic.preferences.PreferenceManager
+import paige.navic.R
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SessionState
-import paige.navic.domain.manager.session.getServerInfo
-import paige.navic.domain.server.SyncProgressMessage
-import paige.navic.R
 import paige.navic.domain.repository.DbRepository
+import paige.navic.domain.server.SyncProgressMessage
+import paige.navic.preferences.AccountSettings
 import paige.navic.util.Logger
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
@@ -24,7 +23,7 @@ import kotlin.time.Instant
 class SyncCoordinator(
 	private val repository: DbRepository,
 	private val actionProcessor: SyncActionProcessor,
-	private val preferenceManager: PreferenceManager,
+	private val accountSettings: AccountSettings,
 	private val sessionManager: SessionManager
 ) {
 	private val mutex = Mutex()
@@ -34,9 +33,9 @@ class SyncCoordinator(
 		get() = sessionManager.sessionState.value is SessionState.Authenticated
 
 	fun isFullSyncDue(force: Boolean = false): Boolean {
-		return force || preferenceManager.lastFullSyncTime <= 0L ||
+		return force || accountSettings.lastFullSyncTime <= 0L ||
 			Clock.System.now() - Instant.fromEpochMilliseconds(
-			preferenceManager.lastFullSyncTime
+			accountSettings.lastFullSyncTime
 		) > fullSyncThreshold
 	}
 
@@ -71,7 +70,7 @@ class SyncCoordinator(
 			}
 		} ?: repository.syncEverything(onProgress)
 		result.onSuccess {
-			preferenceManager.lastFullSyncTime = Clock.System.now().toEpochMilliseconds()
+			accountSettings.lastFullSyncTime = Clock.System.now().toEpochMilliseconds()
 			Logger.i("SyncCoordinator", "Full library sync complete.")
 		}.onFailure {
 			if (it is CancellationException) throw it

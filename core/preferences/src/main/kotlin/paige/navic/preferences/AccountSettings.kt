@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -20,6 +20,7 @@ class AccountSettings(
 	var customHeaders by preference(CUSTOM_HEADERS)
 	var alternateServerAddresses by jsonPreference(ALTERNATE_ADDRESSES, emptyList<ServerAddress>())
 	var allowInsecureConnections by preference(false)
+	var lastFullSyncTime by preference(0L)
 
 	fun customHeadersMap(): Map<String, String> = buildMap {
 		for (line in customHeaders.lines()) {

@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -34,13 +34,13 @@ import paige.navic.database.dao.AlbumDao
 import paige.navic.database.dao.SyncActionDao
 import paige.navic.database.entity.SyncActionEntity
 import paige.navic.database.entity.SyncActionType
-import paige.navic.preferences.PreferenceManager
-import paige.navic.ui.core.SyncUiState
-import paige.navic.util.Logger
 import paige.navic.domain.work.LibrarySyncWorker
 import paige.navic.domain.work.SyncActionWorker
 import paige.navic.domain.work.WorkKeys
 import paige.navic.domain.work.WorkNames
+import paige.navic.preferences.AccountSettings
+import paige.navic.ui.core.SyncUiState
+import paige.navic.util.Logger
 import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -56,7 +56,7 @@ class SyncManager(
 	private val syncDao: SyncActionDao,
 	private val albumDao: AlbumDao,
 	private val sessionManager: SessionManager,
-	private val preferenceManager: PreferenceManager,
+	private val accountSettings: AccountSettings,
 ) {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 	private val workManager = WorkManager.getInstance(context)
@@ -120,7 +120,7 @@ class SyncManager(
 
 		scope.launch {
 			val isLocal = sessionManager.indexer != null
-			if (isLocal || albumDao.getAlbumCount() == 0 || preferenceManager.lastFullSyncTime <= 0L) {
+			if (isLocal || albumDao.getAlbumCount() == 0 || accountSettings.lastFullSyncTime <= 0L) {
 				Logger.i("SyncManager", "Syncing now because we haven't synced before")
 				enqueueManualSync(
 					force = false,
@@ -161,7 +161,7 @@ class SyncManager(
 		if (sessionManager.sessionState.value !is SessionState.Authenticated) return
 
 		schedulePeriodicWork()
-		preferenceManager.lastFullSyncTime = 0
+		accountSettings.lastFullSyncTime = 0
 		enqueueManualSync(force = true)
 	}
 

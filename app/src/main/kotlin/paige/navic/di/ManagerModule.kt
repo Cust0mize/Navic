@@ -185,7 +185,7 @@ val managerModule = module {
 			syncDao = get(),
 			albumDao = get(),
 			sessionManager = get(),
-			preferenceManager = get()
+			accountSettings = get()
 		)
 	}
 	single<() -> DataSource.Factory> {

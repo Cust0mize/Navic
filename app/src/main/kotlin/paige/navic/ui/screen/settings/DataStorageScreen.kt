@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -68,6 +68,7 @@ import paige.navic.domain.model.settings.OfflineMode
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Offline
 import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
+import paige.navic.preferences.AccountSettings
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.HelpButton
 import paige.navic.ui.component.common.SegmentedListButton
@@ -101,6 +102,7 @@ fun SettingsDataStorageScreen() {
 	val sizeClass = LocalSizeClass.current
 	val hideBack = sizeClass.widthSizeClass >= WindowWidthSizeClass.Medium
 	val preferenceManager = koinInject<PreferenceManager>()
+	val accountSettings = koinInject<AccountSettings>()
 	val sessionManager = koinInject<SessionManager>()
 	val showDownloads = sessionManager.supportsDownloads()
 	val showStreamCache = !sessionManager.isLocal()
@@ -164,7 +166,7 @@ fun SettingsDataStorageScreen() {
 
 	@Composable
 	fun timeSinceLastSync(): String {
-		val time = preferenceManager.lastFullSyncTime
+		val time = accountSettings.lastFullSyncTime
 
 		if (time == 0L) return stringResource(R.string.info_sync_never)
 
