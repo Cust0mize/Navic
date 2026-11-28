@@ -8,6 +8,7 @@ package paige.navic.domain.repository
 
 import com.russhwolf.settings.Settings
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.accept
 import io.ktor.client.request.get
@@ -37,6 +38,7 @@ import paige.navic.domain.model.lyrics.LyricsProvider
 import paige.navic.domain.model.lyrics.LyricsResult
 import paige.navic.domain.parser.LyricsContentParser
 import paige.navic.util.Logger
+import paige.navic.util.network.createOkHttpClient
 import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsRepository(
@@ -46,11 +48,15 @@ class LyricsRepository(
 	private val sessionManager: SessionManager
 ) {
 
-	private val client = HttpClient {
+	private val client = HttpClient(OkHttp) {
 		install(HttpTimeout) {
 			requestTimeoutMillis = 40000
 			connectTimeoutMillis = 40000
 			socketTimeoutMillis = 40000
+		}
+
+		engine {
+			preconfigured = createOkHttpClient()
 		}
 	}
 	private val json = Json { ignoreUnknownKeys = true }

@@ -48,9 +48,9 @@ fun buildKtorEngine(
 
 // media3's ktor data source is bugged
 fun createOkHttpClient(
-	proxyUrl: String?,
-	trustAllCerts: Boolean,
-	cronetInterceptor: Interceptor?,
+	proxyUrl: String? = null,
+	trustAllCerts: Boolean = false,
+	cronetInterceptor: Interceptor? = null,
 	extraInterceptors: List<Interceptor>? = null,
 	enableCronet: Boolean = false,
 	dnsResolver: Dns? = null,

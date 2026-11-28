@@ -85,6 +85,16 @@ fun Modifier.backwardsCompatibleBlur(radius: Dp): Modifier  {
 	}
 }
 
+private class BlurScript(context: Context) {
+	val rs: RenderScript = RenderScript.create(context.applicationContext)
+	val blur: ScriptIntrinsicBlur = ScriptIntrinsicBlur.create(rs, Element.U8_4(rs))
+}
+
+private var cachedBlurScript: BlurScript? = null
+
+private fun blurScript(context: Context): BlurScript =
+	cachedBlurScript ?: BlurScript(context).also { cachedBlurScript = it }
+
 @Suppress("DEPRECATION")
 fun blurBitmapWithRenderShit(
 	context: Context,
@@ -101,16 +111,16 @@ fun blurBitmapWithRenderShit(
 	val scaledInput = input.scale(targetWidth, targetHeight)
 	val scaledOutput = createBitmap(targetWidth, targetHeight)
 
-	val renderShit = RenderScript.create(context)
+	val script = blurScript(context)
 	val inAlloc = Allocation.createFromBitmap(
-		renderShit,
+		script.rs,
 		scaledInput,
 		Allocation.MipmapControl.MIPMAP_NONE,
 		Allocation.USAGE_GRAPHICS_TEXTURE
 	)
-	val outAlloc = Allocation.createFromBitmap(renderShit, scaledOutput)
+	val outAlloc = Allocation.createFromBitmap(script.rs, scaledOutput)
 
-	ScriptIntrinsicBlur.create(renderShit, Element.U8_4(renderShit))
+	script.blur
 		.apply {
 			setRadius(radius.coerceIn(1f, 25f)) // android docs: Supported range 0 < radius <= 25
 			setInput(inAlloc)
@@ -118,7 +128,6 @@ fun blurBitmapWithRenderShit(
 		}
 
 	outAlloc.copyTo(scaledOutput)
-	renderShit.destroy()
 
 	val canvas = Canvas(output)
 	val paint = Paint(Paint.FILTER_BITMAP_FLAG)
