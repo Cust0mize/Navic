@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -19,7 +19,6 @@ import okhttp3.OkHttpClient
 import okhttp3.OkHttpClient.Builder
 import org.koin.android.ext.koin.androidApplication
 import org.koin.core.module.dsl.singleOf
-import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import paige.navic.discord.CoverArtUploadManager
 import paige.navic.domain.download.DownloadProcessor
@@ -92,7 +91,8 @@ val managerModule = module {
 			val dnsResolver: NavicAddressHelper = get()
 			val customHeaders = accountSettings.customHeadersMap()
 			val enableCronet = preferenceManager.cronetEnabled
-			val cronetInterceptor: Interceptor? = get<CronetSupport>().createInterceptor(androidApplication())
+			val cronetInterceptor: Interceptor? =
+				get<CronetSupport>().createInterceptor(androidApplication())
 
 			proxyUrl?.let {
 				proxy(extractProxyConfigFromUrl(it))
