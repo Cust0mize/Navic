@@ -1,0 +1,29 @@
+<animated-vector
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:name="vector"
+            android:width="24dp"
+            android:height="24dp"
+            android:viewportWidth="24"
+            android:viewportHeight="24">
+            <path
+                android:name="path"
+                android:pathData="M 4 22 Q 3.18 22 2.59 21.41 Q 2 20.82 2 20 L 2 8 Q 2 7.38 2.34 6.88 Q 2.68 6.38 3.25 6.15 L 15.08 1.32 Q 15.43 1.19 15.77 1.33 Q 16.11 1.47 16.23 1.82 Q 16.36 2.17 16.22 2.51 Q 16.08 2.85 15.73 2.97 L 8.3 6 L 20 6 Q 20.83 6 21.41 6.59 Q 22 7.18 22 8 L 22 20 Q 22 20.82 21.41 21.41 Q 20.82 22 20 22 L 4 22 Z M 9.78 18.27 Q 10.5 17.55 10.5 16.5 Q 10.5 15.45 9.78 14.73 Q 9.06 14.01 8 14 Q 6.94 13.99 6.23 14.73 Q 5.52 15.47 5.5 16.5 Q 5.48 17.53 6.23 18.27 Q 6.98 19.01 8 19 Q 9.02 18.99 9.78 18.27 Z M 4 11 L 16 11 L 16 10 Q 16 9.57 16.29 9.29 Q 16.58 9.01 17 9 Q 17.42 8.99 17.71 9.29 Q 18 9.59 18 10 L 18 11 L 20 11 L 20 8 L 4 8 L 4 11 Z M 4 20 L 20 20 L 20 13 L 4 13 L 4 20 L 4 20 M 4 20 L 4 13 L 4 20 L 4 20"
+                android:fillColor="#ffffff"
+                android:strokeWidth="1"/>
+        </vector>
+    </aapt:attr>
+    <target android:name="path">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:propertyName="pathData"
+                android:duration="300"
+                android:valueFrom="M 4 22 Q 3.18 22 2.59 21.41 Q 2 20.82 2 20 L 2 8 Q 2 7.38 2.34 6.88 Q 2.68 6.38 3.25 6.15 L 15.08 1.32 Q 15.43 1.19 15.77 1.33 Q 16.11 1.47 16.23 1.82 Q 16.36 2.17 16.22 2.51 Q 16.08 2.85 15.73 2.97 L 8.3 6 L 20 6 Q 20.83 6 21.41 6.59 Q 22 7.18 22 8 L 22 20 Q 22 20.82 21.41 21.41 Q 20.82 22 20 22 L 4 22 Z M 9.78 18.27 Q 10.5 17.55 10.5 16.5 Q 10.5 15.45 9.78 14.73 Q 9.06 14.01 8 14 Q 6.94 13.99 6.23 14.73 Q 5.52 15.47 5.5 16.5 Q 5.48 17.53 6.23 18.27 Q 6.98 19.01 8 19 Q 9.02 18.99 9.78 18.27 Z M 4 11 L 16 11 L 16 10 Q 16 9.57 16.29 9.29 Q 16.58 9.01 17 9 Q 17.42 8.99 17.71 9.29 Q 18 9.59 18 10 L 18 11 L 20 11 L 20 8 L 4 8 L 4 11 Z M 4 20 L 20 20 L 20 13 L 4 13 L 4 20 L 4 20 M 4 20 L 4 13 L 4 20 L 4 20"
+                android:valueTo="M 4 22 Q 3.18 22 2.59 21.41 Q 2 20.82 2 20 L 2 8 Q 2 7.325 2 6.65 Q 2.623 6.396 3.247 6.142 L 15.08 1.32 Q 15.43 1.19 15.77 1.33 Q 16.11 1.47 16.23 1.82 Q 16.36 2.17 16.22 2.51 Q 16.08 2.85 15.73 2.97 L 8.3 6 L 20 6 Q 20.83 6 21.41 6.59 Q 22 7.18 22 8 L 22 20 Q 22 20.82 21.41 21.41 Q 20.82 22 20 22 L 4 22 Z M 9.78 18.27 Q 10.5 17.55 10.5 16.5 Q 10.5 15.45 9.78 14.73 Q 9.06 14.01 8 14 Q 6.94 13.99 6.23 14.73 Q 5.52 15.47 5.5 16.5 Q 5.48 17.53 6.23 18.27 Q 6.98 19.01 8 19 Q 9.02 18.99 9.78 18.27 Z M 4 11 L 16 11 L 16 10 Q 16 9.57 16.29 9.29 Q 16.58 9.01 17 9 Q 17.42 8.99 17.71 9.29 Q 18 9.59 18 10 L 18 11 L 20 11 L 20 8 L 4 8 L 4 11 Z M 12 16.5 L 12 16.5 L 12 16.5 L 12 16.5 L 12 16.5 L 12 16.5 M 4 13 L 4 13 L 4 13 L 4 13"
+                android:valueType="pathType"
+                android:interpolator="@android:interpolator/fast_out_slow_in"/>
+        </aapt:attr>
+    </target>
+</animated-vector>

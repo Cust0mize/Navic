@@ -1,11 +1,15 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.component.layout
 
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.graphics.res.animatedVectorResource
+import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
+import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -13,9 +17,14 @@ import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -79,7 +88,14 @@ fun BottomBar(
 				},
 				icon = {
 					if (selected) {
-						Icon(tab.iconFilled, null)
+						val animatedIconPainter = tab.iconAnimated?.let { resId ->
+							rememberAnimatedTabIcon(resId = resId)
+						}
+						if (animatedIconPainter != null) {
+							Icon(animatedIconPainter, null)
+						} else {
+							Icon(tab.iconFilled, null)
+						}
 					} else {
 						Icon(tab.iconOutlined, null)
 					}
@@ -88,4 +104,18 @@ fun BottomBar(
 			)
 		}
 	}
+}
+
+@Composable
+private fun rememberAnimatedTabIcon(
+	@DrawableRes resId: Int
+): Painter {
+	val image = AnimatedImageVector.animatedVectorResource(resId)
+	var atEnd by rememberSaveable { mutableStateOf(false) }
+
+	LaunchedEffect(Unit) {
+		atEnd = true
+	}
+
+	return rememberAnimatedVectorPainter(image, atEnd)
 }
