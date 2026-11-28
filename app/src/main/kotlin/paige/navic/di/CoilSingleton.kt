@@ -20,28 +20,22 @@ import coil3.request.ImageResult
 import coil3.request.crossfade
 import coil3.serviceLoaderEnabled
 import coil3.size.Dimension
-import paige.navic.preferences.AccountSettings
-import paige.navic.preferences.PreferenceManager
+import okhttp3.OkHttpClient
 import paige.navic.domain.media.CoverArtCache
-import paige.navic.util.network.NavicAddressHelper
-import paige.navic.util.network.createHttpClientWithPreferences
-import okhttp3.Interceptor as OkHttpInterceptor
+import paige.navic.util.network.buildKtorClient
 import kotlin.math.abs
 
 class CoilSingleton(
     private val context: Context,
-    preferenceManager: PreferenceManager,
-    accountSettings: AccountSettings,
-    dnsResolver: NavicAddressHelper,
     private val coverArtCache: CoverArtCache,
-    cronetInterceptor: OkHttpInterceptor?
+	okHttpClient: OkHttpClient
 ) {
 	private var sharedDiskCache: DiskCache? = null
 	private var sharedMemoryCache: MemoryCache? = null
 
 	@OptIn(ExperimentalCoilApi::class)
 	private val networkFetcher = KtorNetworkFetcherFactory(
-		createHttpClientWithPreferences(preferenceManager, accountSettings, dnsResolver, cronetInterceptor)
+		httpClient = buildKtorClient(okHttpClient)
 	)
 
 	// https://slack-chats.kotlinlang.org/t/8294624/hi-i-m-using-coil-to-load-images-in-compose-and-i-need-to-se

@@ -26,6 +26,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
 import paige.navic.database.dao.LyricDao
 import paige.navic.database.dao.SongDao
 import paige.navic.database.entity.LyricEntity
@@ -38,16 +39,15 @@ import paige.navic.domain.model.lyrics.LyricsProvider
 import paige.navic.domain.model.lyrics.LyricsResult
 import paige.navic.domain.parser.LyricsContentParser
 import paige.navic.util.Logger
-import paige.navic.util.network.createOkHttpClient
 import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsRepository(
 	private val lyricDao: LyricDao,
 	private val songDao: SongDao,
 	private val settings: Settings,
-	private val sessionManager: SessionManager
+	private val sessionManager: SessionManager,
+	private val okHttpClient: OkHttpClient
 ) {
-
 	private val client = HttpClient(OkHttp) {
 		install(HttpTimeout) {
 			requestTimeoutMillis = 40000
@@ -56,7 +56,7 @@ class LyricsRepository(
 		}
 
 		engine {
-			preconfigured = createOkHttpClient()
+			preconfigured = okHttpClient
 		}
 	}
 	private val json = Json { ignoreUnknownKeys = true }

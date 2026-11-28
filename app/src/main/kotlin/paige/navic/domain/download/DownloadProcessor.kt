@@ -18,6 +18,7 @@ import io.ktor.http.HttpMethod
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import okhttp3.OkHttpClient
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.dao.DownloadDao
 import paige.navic.database.dao.LyricDao
@@ -33,12 +34,9 @@ import paige.navic.domain.media.CoverArtCache
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.repository.LyricsRepository
 import paige.navic.domain.server.ServerException
-import paige.navic.preferences.AccountSettings
 import paige.navic.preferences.PreferenceManager
 import paige.navic.util.Logger
-import paige.navic.util.network.NavicAddressHelper
-import paige.navic.util.network.createHttpClientWithPreferences
-import okhttp3.Interceptor
+import paige.navic.util.network.buildKtorClient
 
 class DownloadCancelledException : Exception("Download was cancelled")
 
@@ -52,11 +50,9 @@ class DownloadProcessor(
 	private val lyricDao: LyricDao,
 	private val sessionManager: SessionManager,
 	private val preferenceManager: PreferenceManager,
-	accountSettings: AccountSettings,
-	dnsResolver: NavicAddressHelper,
-	cronetInterceptor: Interceptor?
+	okHttpClient: OkHttpClient
 ) {
-	private val client = createHttpClientWithPreferences(preferenceManager, accountSettings, dnsResolver, cronetInterceptor).apply {
+	private val client = buildKtorClient(okHttpClient).apply {
 		config {
 			HttpResponseValidator {
 				validateResponse { response ->

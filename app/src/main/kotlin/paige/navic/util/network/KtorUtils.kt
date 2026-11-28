@@ -46,6 +46,16 @@ fun buildKtorEngine(
 	}
 }
 
+fun buildKtorClient(
+	okHttpClient: OkHttpClient
+): HttpClient {
+	return HttpClient(OkHttp) {
+		engine {
+			preconfigured = okHttpClient
+		}
+	}
+}
+
 // media3's ktor data source is bugged
 fun createOkHttpClient(
 	proxyUrl: String? = null,

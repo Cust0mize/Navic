@@ -11,23 +11,17 @@ import dev.zt64.subsonic.client.SubsonicClient
 import io.ktor.client.plugins.UserAgent
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.header
-import okhttp3.Interceptor
-import paige.navic.preferences.AccountSettings
-import paige.navic.preferences.PreferenceManager
+import okhttp3.OkHttpClient
 import paige.navic.domain.server.AuthorizationData
 import paige.navic.domain.server.MusicServer
 import paige.navic.domain.server.RemoteMusicServerFactory
 import paige.navic.domain.server.UserCredentials
-import paige.navic.util.network.NavicAddressHelper
+import paige.navic.preferences.AccountSettings
 import paige.navic.util.network.buildKtorEngine
-import paige.navic.util.network.createOkHttpClient
-import paige.navic.util.network.getProxyUrlOrNull
 
 open class SubsonicMusicServerFactory(
-	private val preferenceManager: PreferenceManager,
 	private val accountSettings: AccountSettings,
-	private val dnsResolver: NavicAddressHelper,
-	private val cronetInterceptor: Interceptor?
+	private val okHttpClient: OkHttpClient
 ) : RemoteMusicServerFactory {
 	override fun create(baseUrl: String, authorization: AuthorizationData): MusicServer {
 		val auth = when (authorization) {
@@ -73,15 +67,7 @@ open class SubsonicMusicServerFactory(
 				}
 			}
 		},
-		engine = buildKtorEngine(
-			createOkHttpClient(
-				proxyUrl = preferenceManager.proxyUrl.getProxyUrlOrNull(),
-				trustAllCerts = preferenceManager.dangerousSslNoopEnabled,
-				cronetInterceptor = cronetInterceptor,
-				enableCronet = preferenceManager.cronetEnabled,
-				dnsResolver = dnsResolver
-			)
-		)
+		engine = buildKtorEngine(okHttpClient)
 	)
 
 	private companion object {

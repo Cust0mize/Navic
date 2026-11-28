@@ -7,6 +7,7 @@
 package paige.navic.domain.server.jellyfin
 
 import android.content.Context
+import okhttp3.OkHttpClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.exception.InvalidContentException
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
@@ -21,20 +22,11 @@ import paige.navic.domain.server.MusicServer
 import paige.navic.domain.server.RemoteMusicServerFactory
 import paige.navic.domain.server.ServerException
 import paige.navic.domain.server.UserCredentials
-import paige.navic.preferences.AccountSettings
-import paige.navic.preferences.PreferenceManager
-import paige.navic.util.network.NavicAddressHelper
-import paige.navic.util.network.createOkHttpClient
-import paige.navic.util.network.getProxyUrlOrNull
-import okhttp3.Interceptor
 import java.util.UUID
 
 class JellyfinMusicServerFactory(
 	private val context: Context,
-	private val preferenceManager: PreferenceManager,
-	private val accountSettings: AccountSettings,
-	private val dnsResolver: NavicAddressHelper,
-	private val cronetInterceptor: Interceptor?
+	private val okHttpClient: OkHttpClient
 ) : RemoteMusicServerFactory {
 
 	private val jellyfin by lazy {
@@ -44,16 +36,7 @@ class JellyfinMusicServerFactory(
 				name = "Navic",
 				version = BuildConfig.VERSION_NAME.removePrefix("v")
 			)
-			apiClientFactory = OkHttpFactory(
-				createOkHttpClient(
-					proxyUrl = preferenceManager.proxyUrl.getProxyUrlOrNull(),
-					trustAllCerts = preferenceManager.dangerousSslNoopEnabled,
-					cronetInterceptor = cronetInterceptor,
-					enableCronet = preferenceManager.cronetEnabled,
-					dnsResolver = dnsResolver,
-					customHeaders = accountSettings.customHeadersMap()
-				)
-			)
+			apiClientFactory = OkHttpFactory(okHttpClient)
 		}
 	}
 

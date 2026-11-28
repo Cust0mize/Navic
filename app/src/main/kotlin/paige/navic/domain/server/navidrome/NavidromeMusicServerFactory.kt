@@ -6,27 +6,21 @@
 
 package paige.navic.domain.server.navidrome
 
-import paige.navic.preferences.AccountSettings
-import paige.navic.preferences.PreferenceManager
+import okhttp3.OkHttpClient
 import paige.navic.domain.server.AuthorizationData
 import paige.navic.domain.server.MusicServer
 import paige.navic.domain.server.ShareServer
 import paige.navic.domain.server.navidrome.api.NavidromeClient
 import paige.navic.domain.server.subsonic.SubsonicMusicServerFactory
-import paige.navic.util.network.NavicAddressHelper
-import paige.navic.util.network.buildKtorEngine
-import paige.navic.util.network.createOkHttpClient
-import paige.navic.util.network.getProxyUrlOrNull
-import okhttp3.Interceptor
+import paige.navic.preferences.AccountSettings
 import paige.navic.util.network.RateLimitInterceptor
+import paige.navic.util.network.buildKtorEngine
 
 class NavidromeMusicServerFactory(
-	private val preferenceManager: PreferenceManager,
-	private val accountSettings: AccountSettings,
-	private val dnsResolver: NavicAddressHelper,
-	private val cronetInterceptor: Interceptor?
+	accountSettings: AccountSettings,
+	private val okHttpClient: OkHttpClient
 ) : SubsonicMusicServerFactory(
-	preferenceManager, accountSettings, dnsResolver, cronetInterceptor
+	accountSettings, okHttpClient
 ) {
 	override fun create(baseUrl: String, authorization: AuthorizationData): MusicServer {
 		val server = super.create(baseUrl, authorization)
@@ -34,14 +28,9 @@ class NavidromeMusicServerFactory(
 		val shares = server as? ShareServer ?: return server
 
 		val engine = buildKtorEngine(
-			createOkHttpClient(
-				proxyUrl = preferenceManager.proxyUrl.getProxyUrlOrNull(),
-				trustAllCerts = preferenceManager.dangerousSslNoopEnabled,
-				cronetInterceptor = cronetInterceptor,
-				enableCronet = preferenceManager.cronetEnabled,
-				dnsResolver = dnsResolver,
-				extraInterceptors = listOf(RateLimitInterceptor())
-			)
+			okHttpClient.newBuilder()
+				.addInterceptor(RateLimitInterceptor())
+				.build()
 		)
 
 		return NavidromeMusicServer(
