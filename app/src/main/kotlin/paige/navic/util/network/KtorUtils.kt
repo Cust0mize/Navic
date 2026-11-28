@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -19,8 +19,6 @@ import okhttp3.Dns
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.OkHttpClient.Builder
-import paige.navic.preferences.AccountSettings
-import paige.navic.preferences.PreferenceManager
 import java.security.SecureRandom
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocketFactory
@@ -157,20 +155,4 @@ fun extractProxyConfigFromUrl(url: String): ProxyConfig? {
 		}
 	}
 	return null
-}
-
-fun createHttpClientWithPreferences(
-	preferenceManager: PreferenceManager,
-	accountSettings: AccountSettings,
-	dnsResolver: NavicAddressHelper,
-	cronetInterceptor: Interceptor?
-): HttpClient {
-	return createHttpClient(
-		trustAllCerts = preferenceManager.dangerousSslNoopEnabled,
-		customHeaders = accountSettings.customHeadersMap(),
-		cronetInterceptor = cronetInterceptor,
-		enableCronet = preferenceManager.cronetEnabled,
-		proxyUrl = preferenceManager.proxyUrl,
-		dnsResolver = dnsResolver
-	)
 }

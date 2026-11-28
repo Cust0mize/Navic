@@ -132,11 +132,11 @@ private fun AccountRow(
 	onRemove: (() -> Unit)? = null
 ) {
 	val accountName = account.username?.ifBlank { account.baseUrl } ?: account.baseUrl
-	val avatarSize = 46.dp
 	val serverType = account.serverType
+	val avatarSize = 46.dp
 
 	val leadingContent: @Composable () -> Unit = {
-		if (serverType != ServerType.LOCAL) {
+		if (!account.isLocal()) {
 			AccountAvatar(
 				url = avatarUrl,
 				name = accountName,
@@ -146,10 +146,12 @@ private fun AccountRow(
 				coilPlatformContext = coilPlatformContext
 			)
 		} else {
-			ServerTypeIcon(
-				serverType = serverType,
-				modifier = Modifier.size(36.dp)
-			)
+			if (serverType != null) {
+				ServerTypeIcon(
+					serverType = account.serverType,
+					modifier = Modifier.size(36.dp)
+				)
+			}
 		}
 	}
 
@@ -173,12 +175,12 @@ private fun AccountRow(
 						horizontalArrangement = Arrangement.spacedBy(4.dp),
 						verticalAlignment = Alignment.CenterVertically
 					) {
-						if (serverType != null && serverType != ServerType.LOCAL) {
+						if (serverType != null && !account.isLocal()) {
 							ServerTypeIcon(serverType = serverType, modifier = Modifier.size(16.dp))
 						}
 
 						Text(
-							if (serverType != ServerType.LOCAL) {
+							if (!account.isLocal()) {
 								accountName
 							} else {
 								stringResource(R.string.subtitle_local_library)
@@ -200,7 +202,7 @@ private fun AccountRow(
 						}
 					}
 					Text(
-						text = if (serverType != ServerType.LOCAL)
+						text = if (!account.isLocal())
 							account.baseUrl
 						else
 							pluralStringResource(
