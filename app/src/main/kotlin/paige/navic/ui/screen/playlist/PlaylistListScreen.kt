@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -8,21 +8,23 @@ package paige.navic.ui.screen.playlist
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonMenu
+import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.runtime.Composable
@@ -34,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -103,9 +106,10 @@ fun PlaylistListScreen(
 
 	var createDialogShown by rememberSaveable { mutableStateOf(false) }
 	var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
-	val m3uPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-		uri?.let(viewModel::importM3u)
-	}
+	val m3uPicker =
+		rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+			uri?.let(viewModel::importM3u)
+		}
 	val launchM3uPicker = {
 		m3uPicker.launch(
 			arrayOf(
@@ -159,58 +163,21 @@ fun PlaylistListScreen(
 			}
 		},
 		floatingActionButton = {
-			Box {
-				FloatingActionButton(
-					modifier = Modifier.animateFloatingActionButton(
-						visible = !scrollManager.isTriggered
-							|| preferenceManager.bottomBarCollapseMode == BottomBarCollapseMode.Never,
-						alignment = Alignment.BottomEnd
-					),
-					containerColor = MaterialTheme.colorScheme.primary,
-					onClick = { fabMenuExpanded = true }
-				) {
-					Icon(
-						imageVector = Icons.Outlined.Add,
-						contentDescription = stringResource(R.string.title_create_playlist),
-						modifier = Modifier.size(26.dp)
-					)
-				}
-				DropdownMenu(
-					expanded = fabMenuExpanded,
-					onDismissRequest = { fabMenuExpanded = false }
-				) {
-					DropdownMenuItem(
-						text = { Text(stringResource(R.string.title_create_playlist)) },
-						leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-						onClick = {
-							fabMenuExpanded = false
-							createDialogShown = true
-						}
-					)
-					if (viewModel.canImportM3u) {
-						DropdownMenuItem(
-							text = { Text(stringResource(R.string.action_import_m3u_playlist)) },
-							leadingIcon = {
-								Icon(Icons.Outlined.PlaylistAdd, contentDescription = null)
-							},
-							onClick = {
-								fabMenuExpanded = false
-								launchM3uPicker()
-							}
-						)
-					}
-				}
-			}
+			CreateFloatingActionButton(
+				onCreatePlaylist = { createDialogShown = true },
+				onLaunchM3uPicker = if (viewModel.canImportM3u) launchM3uPicker else null
+			)
 		},
 		bottomBar = { RootBottomBarSpace() }
 	) { innerPadding ->
-		val isLoading = state is UiState.Loading || lazyPagingItems?.loadState?.refresh is LoadState.Loading
+		val isLoading =
+			state is UiState.Loading || lazyPagingItems?.loadState?.refresh is LoadState.Loading
 		val itemCount = lazyPagingItems?.itemCount ?: 0
 
 		PullToRefreshBox(
 			modifier = Modifier
-                .padding(top = innerPadding.calculateTopPadding())
-                .background(MaterialTheme.colorScheme.surface),
+				.padding(top = innerPadding.calculateTopPadding())
+				.background(MaterialTheme.colorScheme.surface),
 			finished = !isLoading,
 			onRefresh = { viewModel.refreshPlaylists(true) },
 			key = state
@@ -320,6 +287,70 @@ fun PlaylistListScreen(
 		PlaylistCreateDialog(
 			onDismissRequest = { createDialogShown = false },
 			onRefresh = { viewModel.refreshPlaylists(true) }
+		)
+	}
+}
+
+@Composable
+private fun CreateFloatingActionButton(
+	onCreatePlaylist: () -> Unit,
+	onLaunchM3uPicker: (() -> Unit)?,
+) {
+	val scrollManager = LocalBottomBarScrollManager.current
+	val preferenceManager = koinInject<PreferenceManager>()
+	var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
+
+	FloatingActionButtonMenu(
+		modifier = Modifier.offset(16.dp, 16.dp), // thanks for the hardcoded padding google
+		expanded = fabMenuExpanded,
+		button = {
+			ToggleFloatingActionButton(
+				modifier = Modifier.animateFloatingActionButton(
+					visible = fabMenuExpanded
+						|| !scrollManager.isTriggered
+						|| preferenceManager.bottomBarCollapseMode == BottomBarCollapseMode.Never,
+					alignment = Alignment.BottomEnd
+				),
+				checked = fabMenuExpanded,
+				onCheckedChange = { fabMenuExpanded = it }
+			) {
+				val rotation by animateFloatAsState(
+					targetValue = if (fabMenuExpanded) 45f else 0f,
+					animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()
+				)
+				val color by animateColorAsState(
+					targetValue = if (fabMenuExpanded)
+						MaterialTheme.colorScheme.onPrimary
+					else MaterialTheme.colorScheme.onPrimaryContainer
+				)
+				Icon(
+					modifier = Modifier
+						.size(26.dp)
+						.rotate(rotation),
+					imageVector = Icons.Outlined.Add,
+					contentDescription = stringResource(R.string.title_create_playlist),
+					tint = color
+				)
+			}
+		}
+	) {
+		onLaunchM3uPicker?.let { onLaunchM3uPicker ->
+			FloatingActionButtonMenuItem(
+				onClick = {
+					fabMenuExpanded = false
+					onLaunchM3uPicker()
+				},
+				icon = { Icon(Icons.Outlined.PlaylistAdd, null) },
+				text = { Text(stringResource(R.string.action_import_m3u_playlist)) },
+			)
+		}
+		FloatingActionButtonMenuItem(
+			onClick = {
+				fabMenuExpanded = false
+				onCreatePlaylist()
+			},
+			icon = { Icon(Icons.Outlined.Add, null) },
+			text = { Text(stringResource(R.string.title_create_playlist)) },
 		)
 	}
 }
