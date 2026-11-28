@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -19,7 +19,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -41,14 +40,14 @@ import paige.navic.domain.manager.session.account.AccountStore
 import paige.navic.domain.model.DomainFilter
 import paige.navic.domain.model.settings.ListViewMode
 import paige.navic.domain.server.ServerType
-import paige.navic.ui.component.common.SegmentedListItem
-import paige.navic.ui.component.common.SegmentedListItemDefaults
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Download
 import paige.navic.icons.outlined.Grid
 import paige.navic.icons.outlined.List
 import paige.navic.icons.outlined.ListArrow
 import paige.navic.icons.outlined.Star
+import paige.navic.ui.component.common.SegmentedListItem
+import paige.navic.ui.component.common.SegmentedListItemDefaults
 import paige.navic.ui.util.label
 
 @OptIn(ExperimentalMaterial3Api::class)
