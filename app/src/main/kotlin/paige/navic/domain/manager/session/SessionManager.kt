@@ -175,7 +175,8 @@ class SessionManager(
 				baseUrl = instanceUrl,
 				serverType = when (authorization) {
 					is AuthorizationData.JellyfinToken -> ServerType.JELLYFIN
-					else -> ServerType.NAVIDROME
+					is AuthorizationData.NavidromeToken -> ServerType.NAVIDROME
+					else -> ServerType.SUBSONIC
 				},
 				authMethod = when (authorization) {
 					is AuthorizationData.SubsonicApiKey -> AuthMethod.ApiKey
@@ -183,12 +184,17 @@ class SessionManager(
 				},
 				username = when (authorization) {
 					is AuthorizationData.SubsonicUsername -> authorization.username
+					is AuthorizationData.SubsonicToken -> authorization.username
+					is AuthorizationData.NavidromeToken -> authorization.username
 					else -> user.username
 				},
 				password = (authorization as? AuthorizationData.SubsonicUsername)?.password.orEmpty(),
 				apiKey = (authorization as? AuthorizationData.SubsonicApiKey)?.apiKey.orEmpty(),
 				jellyfinToken = (authorization as? AuthorizationData.JellyfinToken)?.accessToken.orEmpty(),
-				jellyfinUserId = (authorization as? AuthorizationData.JellyfinToken)?.userId.orEmpty()
+				jellyfinUserId = (authorization as? AuthorizationData.JellyfinToken)?.userId.orEmpty(),
+				navidromeToken = (authorization as? AuthorizationData.NavidromeToken)?.token.orEmpty(),
+				navidromeSubsonicToken = (authorization as? AuthorizationData.NavidromeToken)?.subsonicToken.orEmpty(),
+				navidromeSubsonicSalt = (authorization as? AuthorizationData.NavidromeToken)?.subsonicSalt.orEmpty()
 			)
 		)
 
