@@ -88,7 +88,7 @@ class SessionManager(
 
 	private fun createProvider(account: Account?): MusicProvider = providerFactory.create(
 		baseUrl = account?.baseUrl.orEmpty(),
-		authorization = account?.authorization() ?: AuthorizationData.SubsonicToken("", "")
+		authorization = account?.authorization() ?: AuthorizationData.SubsonicUsername("", "")
 	)
 
 	var provider: MusicProvider = createProvider(accountStore.activeAccount)
@@ -156,8 +156,12 @@ class SessionManager(
 		)
 	}
 
-	suspend fun login(instanceUrl: String, credentials: UserCredentials): Account {
-		val authorization = remoteFactory.authenticate(instanceUrl, credentials)
+	suspend fun login(
+		instanceUrl: String,
+		credentials: UserCredentials,
+		serverType: ServerType
+	): Account {
+		val authorization = remoteFactory.authenticate(instanceUrl, credentials, serverType)
 		val provider = providerFactory.create(instanceUrl, authorization)
 
 		val serverInfo = provider.serverInfo()
@@ -178,10 +182,10 @@ class SessionManager(
 					else -> AuthMethod.Token
 				},
 				username = when (authorization) {
-					is AuthorizationData.SubsonicToken -> authorization.username
+					is AuthorizationData.SubsonicUsername -> authorization.username
 					else -> user.username
 				},
-				password = (authorization as? AuthorizationData.SubsonicToken)?.password.orEmpty(),
+				password = (authorization as? AuthorizationData.SubsonicUsername)?.password.orEmpty(),
 				apiKey = (authorization as? AuthorizationData.SubsonicApiKey)?.apiKey.orEmpty(),
 				jellyfinToken = (authorization as? AuthorizationData.JellyfinToken)?.accessToken.orEmpty(),
 				jellyfinUserId = (authorization as? AuthorizationData.JellyfinToken)?.userId.orEmpty()

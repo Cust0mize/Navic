@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -27,9 +27,10 @@ class MultipleMusicProviderFactory(
 
 	override suspend fun authenticate(
 		baseUrl: String,
-		credentials: UserCredentials
-	): AuthorizationData = when (credentials) {
-		is UserCredentials.Jellyfin -> jellyfinFactory.authenticate(baseUrl, credentials)
-		else -> subsonicFactory.authenticate(baseUrl, credentials)
+		credentials: UserCredentials,
+		serverType: ServerType
+	): AuthorizationData = when (serverType) {
+		ServerType.JELLYFIN -> jellyfinFactory.authenticate(baseUrl, credentials, serverType)
+		else -> subsonicFactory.authenticate(baseUrl, credentials, serverType)
 	}
 }

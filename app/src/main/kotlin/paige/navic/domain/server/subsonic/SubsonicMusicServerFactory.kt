@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -15,6 +15,7 @@ import okhttp3.OkHttpClient
 import paige.navic.domain.server.AuthorizationData
 import paige.navic.domain.server.MusicServer
 import paige.navic.domain.server.RemoteMusicServerFactory
+import paige.navic.domain.server.ServerType
 import paige.navic.domain.server.UserCredentials
 import paige.navic.preferences.AccountSettings
 import paige.navic.util.network.buildKtorEngine
@@ -25,9 +26,15 @@ open class SubsonicMusicServerFactory(
 ) : RemoteMusicServerFactory {
 	override fun create(baseUrl: String, authorization: AuthorizationData): MusicServer {
 		val auth = when (authorization) {
-			is AuthorizationData.SubsonicToken -> SubsonicAuth.Token(
+			is AuthorizationData.SubsonicUsername -> SubsonicAuth.Token(
 				username = authorization.username,
 				password = authorization.password
+			)
+
+			is AuthorizationData.SubsonicToken -> SubsonicAuth.Token(
+				username = authorization.username,
+				token = authorization.token,
+				salt = authorization.salt
 			)
 			is AuthorizationData.SubsonicApiKey -> SubsonicAuth.Key(apiKey = authorization.apiKey)
 			else -> SubsonicAuth.None
@@ -35,20 +42,20 @@ open class SubsonicMusicServerFactory(
 
 		return SubsonicMusicServer(
 			client = createClient(baseUrl, auth),
-			username = (authorization as? AuthorizationData.SubsonicToken)?.username
+			username = (authorization as? AuthorizationData.SubsonicUsername)?.username
 		)
 	}
 
 	override suspend fun authenticate(
 		baseUrl: String,
-		credentials: UserCredentials
+		credentials: UserCredentials,
+		serverType: ServerType
 	): AuthorizationData = when (credentials) {
-		is UserCredentials.Password -> AuthorizationData.SubsonicToken(
+		is UserCredentials.Password -> AuthorizationData.SubsonicUsername(
 			username = credentials.username,
 			password = credentials.password
 		)
 		is UserCredentials.ApiKey -> AuthorizationData.SubsonicApiKey(credentials.apiKey)
-		is UserCredentials.Jellyfin -> throw IllegalArgumentException("Jellyfin credentials require the Jellyfin factory")
 	}
 
 	private fun createClient(baseUrl: String, auth: SubsonicAuth) = SubsonicClient.Companion(

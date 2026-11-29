@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -13,6 +13,7 @@ interface MusicProviderFactory {
 interface RemoteMusicServerFactory : MusicProviderFactory {
 	suspend fun authenticate(
 		baseUrl: String,
-		credentials: UserCredentials
+		credentials: UserCredentials,
+		serverType: ServerType
 	): AuthorizationData
 }

@@ -21,6 +21,7 @@ import paige.navic.domain.server.InvalidCredentialsException
 import paige.navic.domain.server.MusicServer
 import paige.navic.domain.server.RemoteMusicServerFactory
 import paige.navic.domain.server.ServerException
+import paige.navic.domain.server.ServerType
 import paige.navic.domain.server.UserCredentials
 import java.util.UUID
 
@@ -61,9 +62,10 @@ class JellyfinMusicServerFactory(
 
 	override suspend fun authenticate(
 		baseUrl: String,
-		credentials: UserCredentials
+		credentials: UserCredentials,
+		serverType: ServerType
 	): AuthorizationData {
-		val jellyfinCredentials = credentials as? UserCredentials.Jellyfin
+		val jellyfinCredentials = credentials as? UserCredentials.Password
 			?: throw IllegalArgumentException("Jellyfin factory requires Jellyfin credentials")
 		val apiClient = jellyfin.createApi(baseUrl = baseUrl)
 		val authApi = AuthenticationApi(apiClient)

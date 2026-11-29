@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -8,8 +8,8 @@ package paige.navic.domain.server.navidrome.api
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.accept
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.header
@@ -18,13 +18,11 @@ import io.ktor.client.request.post
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.request.url
-import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
-import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.PartData
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
@@ -41,24 +39,15 @@ import kotlin.time.Instant
 
 class NavidromeClient(
 	baseUrl: String,
-	private val username: String,
-	private val password: String,
-	engine: HttpClientEngine
+	engine: HttpClientEngine,
+	sessionToken: String,
+	onRefreshToken: ((String) -> Unit)? = null
 ) {
 	private val baseUrl = baseUrl.removeSuffix("/")
-	private val json = Json { ignoreUnknownKeys = true }
-
-	private val client = HttpClient(engine) {
-		install(ContentNegotiation) {
-			json(json)
-		}
-	}
-
-	@Volatile
-	private var authToken: String? = null
+	private val client = createKtorClient(engine, sessionToken, onRefreshToken)
 
 	suspend fun getSongFilePath(id: String): String {
-		val response = authorizedRequest {
+		val response = client.request {
 			method = HttpMethod.Get
 			url("$baseUrl/api/song/$id")
 			accept(ContentType.Application.Json)
@@ -70,7 +59,7 @@ class NavidromeClient(
 	}
 
 	suspend fun getAlbumSongPaths(albumId: String): Map<String, String> {
-		val response = authorizedRequest {
+		val response = client.request {
 			method = HttpMethod.Get
 			url("$baseUrl/api/song")
 			parameter("_filters", """{"album_id":"$albumId"}""")
@@ -83,7 +72,7 @@ class NavidromeClient(
 	}
 
 	suspend fun getPlaylistInfo(id: String): NavidromePlaylist {
-		val response = authorizedRequest {
+		val response = client.request {
 			method = HttpMethod.Get
 			url("$baseUrl/api/playlist/$id")
 			accept(ContentType.Application.Json)
@@ -103,7 +92,7 @@ class NavidromeClient(
 			}
 		)
 
-		val response = authorizedRequest {
+		val response = client.request {
 			method = HttpMethod.Post
 			url("$baseUrl/api/playlist/$id/image")
 			setBody(MultiPartFormDataContent(listOf(part)))
@@ -115,7 +104,7 @@ class NavidromeClient(
 	}
 
 	suspend fun removePlaylistCover(id: String) {
-		val response = authorizedRequest {
+		val response = client.request {
 			method = HttpMethod.Delete
 			url("$baseUrl/api/playlist/$id/image")
 		}
@@ -138,7 +127,7 @@ class NavidromeClient(
 			expiresAt = expiresAt?.toString()
 		)
 
-		val response = authorizedRequest {
+		val response = client.request {
 			method = HttpMethod.Post
 			url("$baseUrl/api/share")
 			contentType(ContentType.Application.Json)
@@ -152,35 +141,60 @@ class NavidromeClient(
 		return json.decodeFromString<NavidromeShareResponse>(response.bodyAsText()).id
 	}
 
-	private suspend fun authorizedRequest(
-		builder: HttpRequestBuilder.() -> Unit
-	): HttpResponse {
-		suspend fun send(token: String) = client.request {
-			header("x-nd-authorization", "Bearer $token")
-			builder()
+	companion object {
+		private val json = Json { ignoreUnknownKeys = true }
+
+		fun createKtorClient(
+			engine: HttpClientEngine,
+			sessionToken: String? = null,
+			onRefreshToken: ((String) -> Unit)? = null
+		) =
+			HttpClient(engine) {
+				install(ContentNegotiation) {
+					json(json)
+				}
+
+				createClientPlugin("NavidromeAuthPlugin") {
+					var currentToken: String? = sessionToken
+
+					onResponse { response ->
+						val token = response.headers["x-nd-authorization"]
+							?.removePrefix("Bearer ")
+							?: return@onResponse
+
+						currentToken = token
+						onRefreshToken?.invoke(token)
+					}
+
+					onRequest { request, content ->
+						if (!currentToken.isNullOrBlank()) {
+							request.header("x-nd-authorization", "Bearer $currentToken")
+						}
+					}
+				}.let {
+					install(it)
+				}
+			}
+
+		suspend fun login(
+			client: HttpClient,
+			baseUrl: String,
+			username: String,
+			password: String
+		): NavidromeAuthResponse {
+			val baseUrl = baseUrl.removeSuffix("/")
+
+			val response = client.post("$baseUrl/auth/login") {
+				contentType(ContentType.Application.Json)
+				setBody(NavidromeCredentials(username = username, password = password))
+			}
+
+			if (!response.status.isSuccess()) {
+				throw InvalidCredentialsException("Failed to log in to Navidrome (${response.status})")
+			}
+
+			return json.decodeFromString<NavidromeAuthResponse>(response.bodyAsText())
 		}
-
-		var response = send(authToken ?: login())
-		if (response.status == HttpStatusCode.Unauthorized) {
-			response = send(login())
-		}
-
-		return response
-	}
-
-	private suspend fun login(): String {
-		val response = client.post("$baseUrl/auth/login") {
-			contentType(ContentType.Application.Json)
-			setBody(NavidromeCredentials(username = username, password = password))
-		}
-
-		if (!response.status.isSuccess()) {
-			throw InvalidCredentialsException("Failed to log in to Navidrome (${response.status})")
-		}
-
-		return json.decodeFromString<NavidromeAuthResponse>(response.bodyAsText())
-			.token
-			.also { authToken = it }
 	}
 }
 

@@ -83,7 +83,8 @@ class LoginManager(
 			passwordState.clearText()
 		}
 		if (type == ServerType.LOCAL) {
-			val account = accountStore.accounts.value.firstOrNull { it.serverType == ServerType.LOCAL }
+			val account =
+				accountStore.accounts.value.firstOrNull { it.serverType == ServerType.LOCAL }
 			localFolderUris = account?.localFolderUris.orEmpty()
 			syncM3uPlaylists = account?.syncM3uPlaylists ?: true
 		}
@@ -159,21 +160,21 @@ class LoginManager(
 	fun login() {
 		validationShown.value = true
 
-		val type = serverType ?: return
+		val serverType = this@LoginManager.serverType ?: return
 		val method = authMethod
 		val url = instanceState.text.toString().trim().removeSuffix("/")
 		val username = usernameState.text.toString()
 		val secret = passwordState.text.toString().let {
-			if (type != ServerType.JELLYFIN && method == AuthMethod.ApiKey) it.trim() else it
+			if (serverType != ServerType.JELLYFIN && method == AuthMethod.ApiKey) it.trim() else it
 		}
 
-		val requiresUsername = type != ServerType.LOCAL &&
-			(type == ServerType.JELLYFIN || method == AuthMethod.Token)
+		val requiresUsername = serverType != ServerType.LOCAL &&
+			(serverType == ServerType.JELLYFIN || method == AuthMethod.Token)
 		val invalidField = when {
-			type == ServerType.LOCAL && localFolderUris.isEmpty() -> LoginField.LocalFolders
-			type != ServerType.LOCAL && url.isBlank() -> LoginField.Instance
+			serverType == ServerType.LOCAL && localFolderUris.isEmpty() -> LoginField.LocalFolders
+			serverType != ServerType.LOCAL && url.isBlank() -> LoginField.Instance
 			requiresUsername && username.isBlank() -> LoginField.Username
-			type != ServerType.LOCAL && secret.isBlank() -> LoginField.Password
+			serverType != ServerType.LOCAL && secret.isBlank() -> LoginField.Password
 			else -> null
 		}
 
@@ -187,7 +188,7 @@ class LoginManager(
 
 			val account = try {
 				_events.tryEmit(LoginEvent.Loading)
-				if (type == ServerType.LOCAL) {
+				if (serverType == ServerType.LOCAL) {
 					sessionManager.login(
 						instanceUrl = "local",
 						authorization = AuthorizationData.LocalFolders(
@@ -197,18 +198,19 @@ class LoginManager(
 						serverType = ServerType.LOCAL
 					)
 				} else {
-					val normalizedUrl = normalizeUrl(url)
+					val instanceUrl = normalizeUrl(url)
 					val credentials = when {
-						type == ServerType.JELLYFIN ->
-							UserCredentials.Jellyfin(username, secret)
-
 						method == AuthMethod.ApiKey ->
 							UserCredentials.ApiKey(secret)
 
 						else ->
 							UserCredentials.Password(username, secret)
 					}
-					sessionManager.login(normalizedUrl, credentials)
+					sessionManager.login(
+						instanceUrl,
+						credentials,
+						serverType
+					)
 				}
 			} catch (_: InvalidCredentialsException) {
 				_events.tryEmit(LoginEvent.InvalidCredentials)

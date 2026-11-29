@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -12,7 +12,20 @@ enum class AuthMethod {
 }
 
 sealed interface AuthorizationData {
+	data class NavidromeToken(
+		val username: String,
+		val token: String,
+		val subsonicSalt: String,
+		val subsonicToken: String
+	) : AuthorizationData
+
 	data class SubsonicToken(
+		val username: String,
+		val token: String,
+		val salt: String
+	) : AuthorizationData
+
+	data class SubsonicUsername(
 		val username: String,
 		val password: String
 	) : AuthorizationData
@@ -36,6 +49,4 @@ sealed interface UserCredentials {
 	data class Password(val username: String, val password: String) : UserCredentials
 
 	data class ApiKey(val apiKey: String) : UserCredentials
-
-	data class Jellyfin(val username: String, val password: String) : UserCredentials
 }

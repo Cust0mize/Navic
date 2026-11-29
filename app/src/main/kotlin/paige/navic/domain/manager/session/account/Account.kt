@@ -21,6 +21,9 @@ data class Account(
 	val username: String? = null,
 	val password: String? = null,
 	val apiKey: String? = null,
+	val navidromeToken: String? = null,
+	val navidromeSubsonicToken: String? = null,
+	val navidromeSubsonicSalt: String? = null,
 	val jellyfinToken: String? = null,
 	val jellyfinUserId: String? = null,
 	val localFolderUris: List<String> = emptyList(),
@@ -31,13 +34,6 @@ data class Account(
 
 	fun credentials(): UserCredentials? = when {
 		serverType == ServerType.LOCAL -> null
-
-		serverType == ServerType.JELLYFIN -> {
-			UserCredentials.Jellyfin(
-				username ?: return null,
-				password ?: return null
-			)
-		}
 
 		authMethod == AuthMethod.ApiKey ->
 			apiKey?.takeIf(String::isNotBlank)?.let(UserCredentials::ApiKey)
@@ -57,18 +53,31 @@ data class Account(
 			}
 
 		serverType == ServerType.JELLYFIN -> {
-			val token = jellyfinToken?.takeIf(String::isNotBlank) ?: return null
-			val userId = jellyfinUserId?.takeIf(String::isNotBlank) ?: return null
-			AuthorizationData.JellyfinToken(token, userId)
+			AuthorizationData.JellyfinToken(
+				jellyfinToken?.takeIf(String::isNotBlank) ?: return null,
+				jellyfinUserId?.takeIf(String::isNotBlank) ?: return null
+			)
+		}
+
+		serverType == ServerType.NAVIDROME -> {
+			AuthorizationData.NavidromeToken(
+				this.username?.takeIf(String::isNotBlank) ?: return null,
+				this.navidromeToken?.takeIf(String::isNotBlank) ?: return null,
+				subsonicSalt = this.navidromeSubsonicSalt?.takeIf(String::isNotBlank)
+					?: return null,
+				subsonicToken = this.navidromeSubsonicToken?.takeIf(String::isNotBlank)
+					?: return null
+			)
 		}
 
 		authMethod == AuthMethod.ApiKey -> apiKey?.takeIf(String::isNotBlank)
-				?.let(AuthorizationData::SubsonicApiKey)
+			?.let(AuthorizationData::SubsonicApiKey)
 
 		else -> {
-			val user = username?.takeIf(String::isNotBlank) ?: return null
-			val pass = password?.takeIf(String::isNotBlank) ?: return null
-			AuthorizationData.SubsonicToken(user, pass)
+			AuthorizationData.SubsonicUsername(
+				username?.takeIf(String::isNotBlank) ?: return null,
+				password?.takeIf(String::isNotBlank) ?: return null
+			)
 		}
 	}
 

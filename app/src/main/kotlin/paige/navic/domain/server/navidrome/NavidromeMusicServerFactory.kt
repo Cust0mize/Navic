@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -9,7 +9,9 @@ package paige.navic.domain.server.navidrome
 import okhttp3.OkHttpClient
 import paige.navic.domain.server.AuthorizationData
 import paige.navic.domain.server.MusicServer
+import paige.navic.domain.server.ServerType
 import paige.navic.domain.server.ShareServer
+import paige.navic.domain.server.UserCredentials
 import paige.navic.domain.server.navidrome.api.NavidromeClient
 import paige.navic.domain.server.subsonic.SubsonicMusicServerFactory
 import paige.navic.preferences.AccountSettings
@@ -22,28 +24,62 @@ class NavidromeMusicServerFactory(
 ) : SubsonicMusicServerFactory(
 	accountSettings, okHttpClient
 ) {
-	override fun create(baseUrl: String, authorization: AuthorizationData): MusicServer {
-		val server = super.create(baseUrl, authorization)
-		val token = authorization as? AuthorizationData.SubsonicToken ?: return server
-		val shares = server as? ShareServer ?: return server
-
-		val engine = buildKtorEngine(
+	private val ktorEngine by lazy {
+		buildKtorEngine(
 			okHttpClient.newBuilder()
 				.addInterceptor(RateLimitInterceptor())
 				.build()
 		)
+	}
+
+	override fun create(baseUrl: String, authorization: AuthorizationData): MusicServer {
+		val navidromeToken = authorization as? AuthorizationData.NavidromeToken
+			?: return super.create(
+				baseUrl,
+				authorization
+			)
+		val server = super.create(
+			baseUrl, AuthorizationData.SubsonicToken(
+				username = authorization.username,
+				token = authorization.subsonicToken,
+				salt = authorization.subsonicSalt
+			)
+		)
+		val shares = server as? ShareServer ?: return server
 
 		return NavidromeMusicServer(
 			delegate = server,
 			subsonicShares = shares,
 			navidrome = NavidromeClient(
-				baseUrl = baseUrl,
-				username = token.username,
-				password = token.password,
-				engine = engine
+				baseUrl,
+				ktorEngine,
+				sessionToken = navidromeToken.token
 			),
 			baseUrl = baseUrl,
-			username = token.username
+			username = navidromeToken.username
 		)
+	}
+
+	override suspend fun authenticate(
+		baseUrl: String,
+		credentials: UserCredentials,
+		serverType: ServerType
+	): AuthorizationData {
+		return runCatching {
+			NavidromeClient.login(
+				client = NavidromeClient.createKtorClient(ktorEngine),
+				baseUrl = baseUrl,
+				username = (credentials as? UserCredentials.Password)?.username
+					?: error("no username provided"),
+				password = credentials.password
+			).let {
+				AuthorizationData.NavidromeToken(
+					username = it.username,
+					token = it.token,
+					subsonicSalt = it.subsonicSalt,
+					subsonicToken = it.subsonicToken
+				)
+			}
+		}.getOrNull() ?: super.authenticate(baseUrl, credentials, serverType)
 	}
 }
