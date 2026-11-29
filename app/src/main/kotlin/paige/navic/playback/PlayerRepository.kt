@@ -28,6 +28,7 @@ import paige.navic.database.dao.AlbumDao
 import paige.navic.domain.manager.playback.AudioGainManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
+import paige.navic.domain.manager.session.SessionState
 import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.model.DomainAlbum
@@ -195,6 +196,8 @@ class PlayerRepository(
 	}
 
 	private suspend fun retrievePersistedState(): PlayerUiState {
+		sessionManager.sessionState.first { it is SessionState.Authenticated }
+
 		val savedState = stateRepository.getState().copy(isPaused = true, isLoading = false)
 		savedState.queue.forEach { queueSongsById[it.id] = it }
 		savedState.currentSong?.let(::rememberCurrentSong)
