@@ -274,20 +274,6 @@ class SessionManager(
 		provider = createProvider(accountStore.activeAccount)
 	}
 
-	fun updateLocalFolders(folderUris: List<String>) {
-		val account = accountStore.activeAccount ?: return
-		if (account.serverType != ServerType.LOCAL) return
-		accountStore.updateLocalFolders(account.id, folderUris)
-		refreshClient()
-	}
-
-	fun updateLocalM3uPlaylists(enabled: Boolean) {
-		val account = accountStore.activeAccount ?: return
-		if (account.serverType != ServerType.LOCAL) return
-		accountStore.updateLocalM3uPlaylists(account.id, enabled)
-		refreshClient()
-	}
-
 	fun updateLocalLibrary(folderUris: List<String>, syncM3uPlaylists: Boolean) {
 		val account = accountStore.activeAccount ?: return
 		if (account.serverType != ServerType.LOCAL) return
@@ -322,7 +308,6 @@ class SessionManager(
 			size = "${preferenceManager.coverArtQuality.value}"
 		)
 	}
-
 }
 
 fun DomainUser.hasRole(role: String): Boolean {
