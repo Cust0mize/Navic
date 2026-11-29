@@ -1,12 +1,15 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.screen.collection.component
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,10 +17,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import kotlinx.collections.immutable.toPersistentList
 import paige.navic.R
@@ -26,6 +31,7 @@ import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainAlbumInfo
 import paige.navic.domain.model.DomainSongCollection
 import paige.navic.icons.Icons
+import paige.navic.icons.filled.Star
 import paige.navic.icons.outlined.MoreVert
 import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.TopBarButton
@@ -54,12 +60,24 @@ fun CollectionDetailScreenTopBar(
 
 	NestedTopBar(
 		title = {
-			Text(
-				text = collection?.name.orEmpty(),
-				maxLines = 1,
-				overflow = TextOverflow.Ellipsis,
+			Row(
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(4.dp),
 				modifier = Modifier.alpha(titleAlpha)
-			)
+			) {
+				Text(
+					text = collection?.name.orEmpty(),
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+				)
+				if (starred == true) {
+					Icon(
+						Icons.Filled.Star,
+						null,
+						modifier = Modifier.size(16.dp)
+					)
+				}
+			}
 		},
 		actions = {
 			Box {

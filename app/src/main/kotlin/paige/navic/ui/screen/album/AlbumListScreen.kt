@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -197,7 +197,7 @@ fun AlbumListScreen(
 											modifier = Modifier.animateItem(),
 											album = album,
 											selected = album == selectedAlbum,
-											starred = selectedAlbum?.starredAt != null,
+											starred = album.starredAt != null,
 											onSelect = {
 												viewModel.selected = album
 											},
@@ -273,7 +273,7 @@ fun AlbumListScreen(
 										modifier = Modifier.animateItem(),
 										album = album,
 										selected = album == selectedAlbum,
-										starred = selectedAlbum?.starredAt != null,
+										starred = album.starredAt != null,
 										onSelect = {
 											viewModel.selected = album
 										},
@@ -306,7 +306,7 @@ fun AlbumListScreen(
 										modifier = Modifier.animateItem(),
 										album = album,
 										selected = album == selectedAlbum,
-										starred = selectedAlbum?.starredAt != null,
+										starred = album.starredAt != null,
 										onSelect = {
 											viewModel.selected = album
 										},

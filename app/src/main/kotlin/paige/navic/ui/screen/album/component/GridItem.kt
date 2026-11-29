@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -54,7 +54,8 @@ fun AlbumListScreenGridItem(
 			onLongClick = onSelect,
 			coverArtId = album.coverArtId,
 			title = album.name ?: "[unknown album]",
-			subtitle = album.artistName
+			subtitle = album.artistName,
+			starred = starred
 		)
 		if (selected) {
 			CollectionSheet(
