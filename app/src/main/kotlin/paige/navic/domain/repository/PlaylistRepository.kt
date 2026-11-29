@@ -28,10 +28,24 @@ class PlaylistRepository(
 		filters: Set<DomainFilter> = emptySet()
 	): Flow<PagingData<DomainPlaylist>> = createPagedFlow(
 		isRandom = (listType == DomainPlaylistListType.Random),
-		getRandomIds = { playlistDao.getPlaylistIdsByQuery(listType.toSqlQuery(filters = filters, idsOnly = true)) },
+		getRandomIds = {
+			playlistDao.getPlaylistIdsByQuery(
+				listType.toSqlQuery(
+					filters = filters,
+					idsOnly = true
+				)
+			)
+		},
 		getEntityId = { it.playlist.playlistId },
 		fetchByIds = playlistDao::getPlaylistsByIds,
-		getStandardQuery = { playlistDao.getPlaylistsByQuery(listType.toSqlQuery(reversed, filters)) },
+		getStandardQuery = {
+			playlistDao.getPlaylistsByQuery(
+				listType.toSqlQuery(
+					reversed,
+					filters
+				)
+			)
+		},
 		toDomain = { it.toDomainModel() }
 	)
 

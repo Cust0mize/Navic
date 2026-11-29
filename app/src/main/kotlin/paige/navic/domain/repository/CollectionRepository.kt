@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -50,7 +50,7 @@ class CollectionRepository(
 			is DomainPlaylist -> {
 				val playlist = server.getPlaylist(collection.id)
 				playlistDao.insertPlaylist(playlist.toEntity())
-				dbRepository.syncPlaylistSongs(collection.id)
+				dbRepository.syncPlaylistSongs(collection.id).collectOrThrow()
 				playlistDao.getPlaylistById(collectionId)
 			}
 		}

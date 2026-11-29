@@ -11,7 +11,6 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.map
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import paige.navic.database.dao.RadioDao
 import paige.navic.database.mapper.toDomainModel
@@ -34,7 +33,7 @@ class RadioRepository(
 	}
 
 	private suspend fun refreshLocalData(): Flow<PagingData<DomainRadio>> {
-		if (sessionManager.server != null) dbRepository.syncRadios().first()
+		if (sessionManager.server != null) dbRepository.syncRadios().collectOrThrow()
 		return getLocalData()
 	}
 
