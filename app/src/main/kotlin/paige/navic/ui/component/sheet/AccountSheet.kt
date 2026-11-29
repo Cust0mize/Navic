@@ -6,6 +6,7 @@
 
 package paige.navic.ui.component.sheet
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -63,16 +64,19 @@ import paige.navic.domain.manager.session.account.Account
 import paige.navic.domain.manager.session.canShare
 import paige.navic.domain.manager.session.getUser
 import paige.navic.domain.manager.session.supportsFeature
+import paige.navic.domain.server.EntitySyncStatus
 import paige.navic.domain.server.ServerFeature
 import paige.navic.domain.server.ServerType
 import paige.navic.icons.Icons
 import paige.navic.icons.filled.Settings
 import paige.navic.icons.outlined.Add
+import paige.navic.icons.outlined.ChevronForward
 import paige.navic.icons.outlined.Delete
 import paige.navic.icons.outlined.Edit
 import paige.navic.icons.outlined.Forum
 import paige.navic.icons.outlined.Refresh
 import paige.navic.icons.outlined.Share
+import paige.navic.ui.component.common.MarqueeText
 import paige.navic.ui.component.common.Monogram
 import paige.navic.ui.component.common.SegmentedListItem
 import paige.navic.ui.component.common.SegmentedListItemDefaults
@@ -179,7 +183,7 @@ private fun AccountRow(
 							ServerTypeIcon(serverType = serverType, modifier = Modifier.size(16.dp))
 						}
 
-						Text(
+						MarqueeText(
 							if (!account.isLocal()) {
 								accountName
 							} else {
@@ -201,7 +205,7 @@ private fun AccountRow(
 							)
 						}
 					}
-					Text(
+					MarqueeText(
 						text = if (!account.isLocal())
 							account.baseUrl
 						else
@@ -362,43 +366,6 @@ fun AccountSheet(
 				)
 			}
 
-			Spacer(Modifier.height(8.dp))
-
-			Column(
-				verticalArrangement = Arrangement.spacedBy(SegmentedListItemDefaults.segmentedGap())
-			) {
-				val alternateAccounts =
-					accounts.filterNot { it.id == sessionManager.activeAccountId }
-
-				alternateAccounts.forEachIndexed { index, account ->
-					AccountRow(
-						account = account,
-						active = false,
-						index = index,
-						count = accounts.size + 1,
-						avatarUrl = remember(account.id) {
-							runCatching { sessionManager.getAvatarUrl(account) }.getOrNull()
-						},
-						imageLoader = imageLoader,
-						coilPlatformContext = coilPlatformContext,
-						onClick = { loginManager.switchAccount(account.id) },
-						onRemove = { accountToRemove = account }
-					)
-				}
-
-				SegmentedListItem(
-					onClick = {
-						animateToDismiss()
-						backStack.add(Screen.Login(showAccounts = false))
-					},
-					shapes = SegmentedListItemDefaults.segmentedShapes(
-						index = alternateAccounts.size,
-						count = alternateAccounts.size + 1
-					),
-					leadingContent = { Icon(Icons.Outlined.Add, null) },
-					content = { Text(stringResource(R.string.action_add_account)) }
-				)
-			}
 			val isSharingAllowed = sessionManager.getUser()?.canShare() == true
 			val supportsChat = sessionManager.supportsFeature(ServerFeature.CHAT)
 
@@ -406,21 +373,13 @@ fun AccountSheet(
 			if (isSharingAllowed) count++
 			if (supportsChat) count++
 
-			if (count != 0) {
-				HorizontalDivider(
-					modifier = Modifier.padding(vertical = 8.dp),
-					thickness = 1.dp,
-					color = MaterialTheme.colorScheme.outlineVariant
-				)
-			}
-
 			Column(
 				verticalArrangement = Arrangement.spacedBy(SegmentedListItemDefaults.segmentedGap())
 			) {
 				if (isSharingAllowed) {
 					SegmentedListItem(
 						shapes = SegmentedListItemDefaults.segmentedShapes(
-							index = 0,
+							index = count - 1,
 							count = count
 						),
 						onClick = {
@@ -435,7 +394,7 @@ fun AccountSheet(
 				if (supportsChat) {
 					SegmentedListItem(
 						shapes = SegmentedListItemDefaults.segmentedShapes(
-							index = 1,
+							index = count - 1,
 							count = count
 						),
 						onClick = {
@@ -448,11 +407,104 @@ fun AccountSheet(
 				}
 			}
 
-			HorizontalDivider(
-				modifier = Modifier.padding(vertical = 8.dp),
-				thickness = 1.dp,
-				color = MaterialTheme.colorScheme.outlineVariant
-			)
+			Spacer(Modifier.height(8.dp))
+
+			val alternateAccounts =
+				accounts.filterNot { it.id == sessionManager.activeAccountId }
+			var alternateAccountsExpanded by remember { mutableStateOf(false) }
+
+			Column(
+				verticalArrangement = Arrangement.spacedBy(SegmentedListItemDefaults.segmentedGap())
+			) {
+				if (alternateAccounts.isNotEmpty()) {
+					Surface(
+						onClick = { alternateAccountsExpanded = !alternateAccountsExpanded },
+						shape = MaterialTheme.shapes.large,
+						color = MaterialTheme.colorScheme.surfaceContainer
+					) {
+						Row(
+							modifier = Modifier
+								.fillMaxWidth()
+								.padding(horizontal = 16.dp, vertical = 14.dp),
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(12.dp)
+						) {
+							Column(modifier = Modifier.weight(1f)) {
+								Text(
+									text = pluralStringResource(
+										R.plurals.count_other_accounts,
+										alternateAccounts.size,
+										alternateAccounts.size
+									),
+									style = MaterialTheme.typography.labelMedium,
+									color = MaterialTheme.colorScheme.onSurfaceVariant
+								)
+							}
+
+							Icon(
+								imageVector = Icons.Outlined.ChevronForward,
+								contentDescription = null,
+								modifier = Modifier.rotate(
+									if (alternateAccountsExpanded) 90f else 0f
+								),
+								tint = MaterialTheme.colorScheme.onSurfaceVariant
+							)
+						}
+					}
+
+					AnimatedVisibility(visible = alternateAccountsExpanded) {
+						Column(
+							verticalArrangement = Arrangement.spacedBy(
+								SegmentedListItemDefaults.segmentedGap()
+							)
+						) {
+							alternateAccounts.forEachIndexed { index, account ->
+								AccountRow(
+									account = account,
+									active = false,
+									index = index,
+									count = alternateAccounts.size,
+									avatarUrl = remember(account.id) {
+										runCatching { sessionManager.getAvatarUrl(account) }.getOrNull()
+									},
+									imageLoader = imageLoader,
+									coilPlatformContext = coilPlatformContext,
+									onClick = { loginManager.switchAccount(account.id) },
+									onRemove = { accountToRemove = account }
+								)
+							}
+
+							SegmentedListItem(
+								onClick = {
+									animateToDismiss()
+									backStack.add(Screen.Login(showAccounts = false))
+								},
+								shapes = SegmentedListItemDefaults.segmentedShapes(
+									index = 0,
+									count = 1
+								),
+								leadingContent = { Icon(Icons.Outlined.Add, null) },
+								content = { Text(stringResource(R.string.action_add_account)) }
+							)
+						}
+					}
+				} else {
+					SegmentedListItem(
+						onClick = {
+							animateToDismiss()
+							backStack.add(Screen.Login(showAccounts = false))
+						},
+						shapes = SegmentedListItemDefaults.segmentedShapes(
+							index = 0,
+							count = 1
+						),
+						leadingContent = { Icon(Icons.Outlined.Add, null) },
+						content = { Text(stringResource(R.string.action_add_account)) }
+					)
+				}
+			}
+
+			Spacer(Modifier.height(8.dp))
 
 			Column(
 				verticalArrangement = Arrangement.spacedBy(SegmentedListItemDefaults.segmentedGap())
@@ -463,11 +515,85 @@ fun AccountSheet(
 						count = 2
 					),
 					onClick = {
-						animateToDismiss()
-						backStack.add(Screen.Settings.Root)
+						if (syncState.isSyncing) {
+							syncManager.stopPeriodicSync()
+						} else {
+							syncManager.triggerManualSync()
+						}
 					},
-					leadingContent = { Icon(Icons.Filled.Settings, null) },
-					content = { Text(stringResource(R.string.title_settings)) }
+					leadingContent = {
+						if (syncState.isSyncing) {
+							CircularProgressIndicator(
+								modifier = Modifier.size(24.dp),
+								color = MaterialTheme.colorScheme.secondary,
+								trackColor = MaterialTheme.colorScheme.surfaceVariant,
+								strokeWidth = 2.dp
+							)
+						} else {
+							Icon(Icons.Outlined.Refresh, null)
+						}
+					},
+					content = {
+						Column(
+							modifier = Modifier.fillMaxWidth(),
+							verticalArrangement = Arrangement.spacedBy(4.dp)
+						) {
+							val entityResource = when (syncState.entity) {
+								EntitySyncStatus.ALBUM -> R.plurals.count_albums
+								EntitySyncStatus.SONG -> R.plurals.count_songs
+								EntitySyncStatus.PLAYLIST -> R.plurals.count_playlists
+								EntitySyncStatus.ARTIST -> R.plurals.count_artists
+								EntitySyncStatus.GENRE -> R.plurals.count_genres
+								EntitySyncStatus.RADIO -> R.plurals.count_radios
+								else -> null
+							}
+
+							val formattedMessage = entityResource?.let {
+								buildString {
+									append(
+										pluralStringResource(
+											it,
+											syncState.amount,
+											syncState.total
+												?.let { "${syncState.amount} / $it" }
+												?: syncState.amount.toString()
+										)
+									)
+								}
+							} ?: syncState.amount.toString()
+
+							Text(
+								when {
+									syncState.isRunning -> stringResource(syncState.message)
+									syncState.isSyncing -> stringResource(R.string.info_syncing)
+									else -> stringResource(R.string.action_trigger_sync)
+								}
+							)
+
+							if (syncState.isRunning || syncState.isQueued) {
+								if (syncState.isRunning) {
+									Text(
+										stringResource(
+											R.string.subtitle_sync_processed,
+											formattedMessage
+										),
+										style = MaterialTheme.typography.labelSmall,
+										color = MaterialTheme.colorScheme.onSurfaceVariant
+									)
+								}
+							}
+
+							if (syncState.isFailed) {
+								Text(
+									text = syncState.error
+										?: stringResource(R.string.subtitle_sync_failed),
+									style = MaterialTheme.typography.labelSmall,
+									color = MaterialTheme.colorScheme.error,
+									maxLines = 2
+								)
+							}
+						}
+					}
 				)
 
 				SegmentedListItem(
@@ -476,33 +602,11 @@ fun AccountSheet(
 						count = 2
 					),
 					onClick = {
-						if (!syncState.isSyncing) {
-							syncManager.triggerManualSync()
-						} else {
-							syncManager.stopPeriodicSync()
-						}
+						animateToDismiss()
+						backStack.add(Screen.Settings.Root)
 					},
-					leadingContent = {
-						if (!syncState.isSyncing) {
-							Icon(Icons.Outlined.Refresh, null)
-						} else {
-							CircularProgressIndicator(
-								progress = { syncState.progress },
-								modifier = Modifier.size(24.dp),
-								color = MaterialTheme.colorScheme.secondary,
-								trackColor = MaterialTheme.colorScheme.surfaceVariant,
-							)
-						}
-					},
-					content = {
-						val label = if (syncState.isSyncing) {
-							stringResource(syncState.message)
-						} else {
-							stringResource(R.string.action_trigger_sync)
-						}
-
-						Text(label)
-					}
+					leadingContent = { Icon(Icons.Filled.Settings, null) },
+					content = { Text(stringResource(R.string.title_settings)) }
 				)
 			}
 		}

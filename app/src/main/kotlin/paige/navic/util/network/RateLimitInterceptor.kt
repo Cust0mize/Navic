@@ -17,12 +17,12 @@ import kotlin.math.pow
 import kotlin.random.Random
 
 class RateLimitInterceptor(
-    private val defaultCapacity: Double = 10.0,
-    private val defaultRefillRate: Double = 2.0,
-    private val maxRetries: Int = 4,
-    private val baseBackoffMs: Long = 500,
-    private val maxBackoffMs: Long = 30_000,
-    private val maxServerWaitMs: Long = 120_000,
+	private val defaultCapacity: Double = 30.0,
+	private val defaultRefillRate: Double = 5.0,
+	private val maxRetries: Int = 3,
+	private val baseBackoffMs: Long = 300,
+	private val maxBackoffMs: Long = 10_000,
+	private val maxServerWaitMs: Long = 60_000,
 ) : Interceptor {
     private class Bucket(
         var capacity: Double,

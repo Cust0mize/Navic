@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -27,4 +27,8 @@ object WorkKeys {
 	const val MESSAGE = "message"
 	const val COMPLETED = "completed"
 	const val TOTAL = "total"
+	const val ENTITY = "entity"
+	const val AMOUNT = "amount"
+
+	const val ERROR = "error"
 }

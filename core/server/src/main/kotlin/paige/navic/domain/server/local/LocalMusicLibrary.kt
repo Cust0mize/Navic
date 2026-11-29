@@ -7,9 +7,12 @@
 package paige.navic.domain.server.local
 
 import android.content.Context
-import android.net.Uri
 import android.os.Build
+import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import org.oxycblt.musikr.Config
 import org.oxycblt.musikr.IndexingProgress
@@ -24,16 +27,16 @@ import org.oxycblt.musikr.covers.embedded.EmbeddedCovers
 import org.oxycblt.musikr.covers.stored.CoverStorage
 import org.oxycblt.musikr.covers.stored.MutableStoredCovers
 import org.oxycblt.musikr.covers.stored.NoTranscoding
-import org.oxycblt.musikr.fs.Location
 import org.oxycblt.musikr.fs.CombinedFileSystem
 import org.oxycblt.musikr.fs.DirectFileSystem
-import org.oxycblt.musikr.fs.FS
+import org.oxycblt.musikr.fs.Location
 import org.oxycblt.musikr.fs.saf.SAF
 import org.oxycblt.musikr.playlist.db.StoredPlaylists
 import org.oxycblt.musikr.tag.interpret.Naming
 import org.oxycblt.musikr.tag.interpret.Separators
 import paige.navic.database.dao.SongDao
 import paige.navic.domain.model.DomainUser
+import paige.navic.domain.server.LibraryIndexProgress
 import paige.navic.domain.server.LibraryIndexer
 import paige.navic.domain.server.MusicProvider
 import paige.navic.domain.server.PlayHistoryRecorder
@@ -42,7 +45,6 @@ import paige.navic.domain.server.ServerInfo
 import paige.navic.domain.server.ServerType
 import paige.navic.domain.server.SyncProgressMessage
 import java.io.File
-import androidx.core.net.toUri
 
 class LocalMusicLibrary(
 	private val context: Context,
@@ -56,17 +58,37 @@ class LocalMusicLibrary(
 ) : MusicProvider, LibraryIndexer, PlayHistoryRecorder by playHistoryRecorder {
 	private val folderUris = folderUris.distinct()
 
-	override suspend fun index(onProgress: suspend (Float, SyncProgressMessage) -> Unit) {
-		onProgress(0.05f, SyncProgressMessage.Indexing)
+	override fun index(): Flow<LibraryIndexProgress> = flow {
+		emit(
+			LibraryIndexProgress(
+				progress = 0.05f, message = SyncProgressMessage.Indexing
+			)
+		)
+
 		Musikr.new(context, buildConfig()).run { progress ->
 			if (progress is IndexingProgress.Songs && progress.explored > 0) {
 				val fraction = (progress.loaded.toFloat() / progress.explored).coerceIn(0f, 1f)
-				onProgress(0.05f + fraction * 0.85f, SyncProgressMessage.Indexing)
+
+				emit(
+					LibraryIndexProgress(
+						progress = 0.05f + fraction * 0.85f, message = SyncProgressMessage.Indexing
+					)
+				)
 			}
 		}
-		onProgress(0.95f, SyncProgressMessage.Saved)
-		onProgress(1f, SyncProgressMessage.Finished)
-	}
+
+		emit(
+			LibraryIndexProgress(
+				progress = 0.95f, message = SyncProgressMessage.Saved
+			)
+		)
+
+		emit(
+			LibraryIndexProgress(
+				progress = 1f, message = SyncProgressMessage.Finished
+			)
+		)
+	}.flowOn(Dispatchers.IO)
 
 	private suspend fun buildConfig(): Config {
 		val directRoots = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
@@ -74,49 +96,62 @@ class LocalMusicLibrary(
 				value.toUri().takeIf { it.scheme == "file" }?.path?.let(::File)
 			}
 		} else emptyList()
+
 		val locations = folderUris.mapNotNull { value ->
 			val uri = value.toUri()
 			if (uri.scheme == "file") null
 			else Location.Unopened.from(context, uri).open(context)
 		}
-		val filesystems = buildList<FS> {
-			if (directRoots.isNotEmpty()) add(DirectFileSystem.from(directRoots))
+
+		val filesystems = buildList {
+			if (directRoots.isNotEmpty()) {
+				add(DirectFileSystem.from(directRoots))
+			}
+
 			if (locations.isNotEmpty()) {
-				add(SAF.from(
-					context,
-					SAF.Query(
-						source = locations,
-						exclude = emptyList(),
-						withHidden = false,
-						multithread = true
+				add(
+					SAF.from(
+						context, SAF.Query(
+							source = locations,
+							exclude = emptyList(),
+							withHidden = false,
+							multithread = true
+						)
 					)
-				))
+				)
 			}
 		}
-		check(filesystems.isNotEmpty()) { "No readable local music folders configured" }
+
+		check(filesystems.isNotEmpty()) {
+			"No readable local music folders configured"
+		}
 
 		withContext(Dispatchers.IO) {
 			coverDir.mkdirs()
 		}
+
 		val coverStorage = CoverStorage.at(coverDir)
 		val embeddedCovers = EmbeddedCovers(CoverIdentifier.md5())
 		val folderCovers = FolderCovers(context)
+
 		val covers = MutableStoredCovers(
 			src = MutableChainedCovers(embeddedCovers, folderCovers),
 			coverStorage = coverStorage,
 			transcoding = NoTranscoding
 		)
+
 		return Config(
-			fs = if (filesystems.size == 1) filesystems.single() else CombinedFileSystem(filesystems),
-			storage = Storage(
+			fs = if (filesystems.size == 1) {
+				filesystems.single()
+			} else {
+				CombinedFileSystem(filesystems)
+			}, storage = Storage(
 				cache = mutableCache,
 				covers = covers,
 				storedPlaylists = storedPlaylists,
 				libraryWriter = libraryWriter
-			),
-			interpretation = Interpretation(
-				naming = Naming.simple(),
-				separators = Separators.from(";/,&")
+			), interpretation = Interpretation(
+				naming = Naming.simple(), separators = Separators.from(";/,&")
 			)
 		)
 	}
@@ -128,10 +163,7 @@ class LocalMusicLibrary(
 	override suspend fun currentUser(): DomainUser = DomainUser(username = "Local library")
 
 	override suspend fun getPlaybackStreamUrl(
-		id: String,
-		bitrateKbps: Int,
-		format: String?,
-		skipTranscodeDecisions: Boolean
+		id: String, bitrateKbps: Int, format: String?, skipTranscodeDecisions: Boolean
 	): String {
 		return songDao.getSongById(id)?.filePath
 			?: throw ServerException("Local song not found: $id")
@@ -147,9 +179,13 @@ class LocalMusicLibrary(
 			} else {
 				coverDir.listFiles()?.firstOrNull { it.name.startsWith(id) }
 			}
-			val bytes = coverFile?.takeIf { it.isFile }?.readBytes() ?: return@withContext ByteArray(0)
-			val maxSize = size?.toIntOrNull()?.coerceIn(MIN_COVER_SIZE, MAX_COVER_SIZE)
-				?: DEFAULT_COVER_SIZE
+
+			val bytes =
+				coverFile?.takeIf { it.isFile }?.readBytes() ?: return@withContext ByteArray(0)
+
+			val maxSize =
+				size?.toIntOrNull()?.coerceIn(MIN_COVER_SIZE, MAX_COVER_SIZE) ?: DEFAULT_COVER_SIZE
+
 			bytes.transcodeCover(maxSize)
 		}
 

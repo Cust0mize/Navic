@@ -22,11 +22,11 @@ import androidx.work.workDataOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import paige.navic.R
@@ -34,6 +34,7 @@ import paige.navic.database.dao.AlbumDao
 import paige.navic.database.dao.SyncActionDao
 import paige.navic.database.entity.SyncActionEntity
 import paige.navic.database.entity.SyncActionType
+import paige.navic.domain.server.EntitySyncStatus
 import paige.navic.domain.work.LibrarySyncWorker
 import paige.navic.domain.work.SyncActionWorker
 import paige.navic.domain.work.WorkKeys
@@ -46,10 +47,48 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 data class SyncState(
-	val isSyncing: Boolean = false,
+	val workState: WorkInfo.State? = null,
+	val entity: EntitySyncStatus? = null,
+	@StringRes val message: Int = R.string.info_status_idle,
+	val amount: Int = 0,
+	val total: Int? = null,
 	val progress: Float = 0f,
-	@StringRes val message: Int = R.string.info_status_idle
-)
+	val error: String? = null
+) {
+	val isSyncing: Boolean
+		get() = workState in ACTIVE_STATES
+
+	val isRunning: Boolean
+		get() = workState == WorkInfo.State.RUNNING
+
+	val isQueued: Boolean
+		get() = workState in QUEUED_STATES
+
+	val isCompleted: Boolean
+		get() = workState == WorkInfo.State.SUCCEEDED
+
+	val isFailed: Boolean
+		get() = workState == WorkInfo.State.FAILED
+
+	val isCancelled: Boolean
+		get() = workState == WorkInfo.State.CANCELLED
+
+	val isIndeterminate: Boolean
+		get() = total == null || total <= 0
+
+	companion object {
+		private val ACTIVE_STATES = setOf(
+			WorkInfo.State.ENQUEUED,
+			WorkInfo.State.BLOCKED,
+			WorkInfo.State.RUNNING
+		)
+
+		private val QUEUED_STATES = setOf(
+			WorkInfo.State.ENQUEUED,
+			WorkInfo.State.BLOCKED
+		)
+	}
+}
 
 class SyncManager(
 	context: Context,
@@ -61,8 +100,68 @@ class SyncManager(
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 	private val workManager = WorkManager.getInstance(context)
 
-	val syncUiState: StateFlow<SyncUiState>
-		field = MutableStateFlow<SyncUiState>(SyncUiState.Idle)
+	private val manualSyncFlow =
+		workManager.getWorkInfosForUniqueWorkFlow(WorkNames.LIBRARY_SYNC_MANUAL)
+
+	private val periodicSyncFlow =
+		workManager.getWorkInfosForUniqueWorkFlow(WorkNames.LIBRARY_SYNC_PERIODIC)
+
+	val syncState: StateFlow<SyncState> = combine(
+		manualSyncFlow,
+		periodicSyncFlow
+	) { manual, periodic ->
+		val work = selectSyncWork(manual, periodic)
+
+		if (work == null) {
+			SyncState()
+		} else {
+			val data = work.progress
+			val output = work.outputData
+
+			SyncState(
+				workState = work.state,
+				entity = data.getString(WorkKeys.ENTITY)?.let { name ->
+					runCatching {
+						EntitySyncStatus.valueOf(name)
+					}.getOrNull()
+				},
+				message = data.getInt(
+					WorkKeys.MESSAGE,
+					R.string.info_status_idle
+				),
+				amount = data.getInt(WorkKeys.AMOUNT, 0),
+				total = data.getInt(WorkKeys.TOTAL, -1)
+					.takeIf { it >= 0 },
+				progress = data.getFloat(
+					WorkKeys.PROGRESS,
+					0f
+				).coerceIn(0f, 1f),
+				error = data.getString(WorkKeys.ERROR)
+					?: output.getString(WorkKeys.ERROR)
+			)
+		}
+	}.stateIn(
+		scope = scope,
+		started = SharingStarted.WhileSubscribed(5000),
+		initialValue = SyncState()
+	)
+
+	val syncUiState: StateFlow<SyncUiState> = syncState
+		.map { state ->
+			if (state.isSyncing) {
+				SyncUiState.Syncing(
+					state.progress,
+					state.message
+				)
+			} else {
+				SyncUiState.Idle
+			}
+		}
+		.stateIn(
+			scope = scope,
+			started = SharingStarted.WhileSubscribed(5000),
+			initialValue = SyncUiState.Idle
+		)
 
 	init {
 		scope.launch {
@@ -72,44 +171,32 @@ class SyncManager(
 					startPeriodicSync()
 					schedulePendingActions()
 				}
-
-			syncState.collect { state ->
-				if (state.isSyncing) {
-					syncUiState.value = SyncUiState.Syncing(
-						state.progress,
-						state.message
-					)
-				} else {
-					syncUiState.value = SyncUiState.Idle
-				}
-			}
 		}
 	}
 
-	val syncState: StateFlow<SyncState> = combine(
-		workManager.getWorkInfosForUniqueWorkFlow(WorkNames.LIBRARY_SYNC_MANUAL),
-		workManager.getWorkInfosForUniqueWorkFlow(WorkNames.LIBRARY_SYNC_PERIODIC)
-	) { manual, periodic ->
-		val running = (manual + periodic)
-			.firstOrNull { it.state == WorkInfo.State.RUNNING }
+	private fun selectSyncWork(
+		manual: List<WorkInfo>,
+		periodic: List<WorkInfo>
+	): WorkInfo? {
+		val all = manual + periodic
 
-		if (running == null) {
-			SyncState()
-		} else {
-			SyncState(
-				isSyncing = true,
-				progress = running.progress.getFloat(WorkKeys.PROGRESS, 0f),
-				message = running.progress.getInt(
-					WorkKeys.MESSAGE,
-					R.string.info_status_idle
-				)
-			)
+		all.firstOrNull {
+			it.state == WorkInfo.State.RUNNING
+		}?.let { return it }
+
+		manual.firstOrNull {
+			it.state == WorkInfo.State.ENQUEUED ||
+				it.state == WorkInfo.State.BLOCKED
+		}?.let { return it }
+
+		periodic.firstOrNull {
+			it.state == WorkInfo.State.BLOCKED
+		}?.let { return it }
+
+		return manual.lastOrNull {
+			it.state in TERMINAL_STATES
 		}
-	}.stateIn(
-		scope = scope,
-		started = SharingStarted.WhileSubscribed(5000),
-		initialValue = SyncState()
-	)
+	}
 
 	fun startPeriodicSync(syncImmediately: Boolean = true) {
 		if (sessionManager.sessionState.value !is SessionState.Authenticated) return
@@ -120,8 +207,17 @@ class SyncManager(
 
 		scope.launch {
 			val isLocal = sessionManager.indexer != null
-			if (isLocal || albumDao.getAlbumCount() == 0 || accountSettings.lastFullSyncTime <= 0L) {
-				Logger.i("SyncManager", "Syncing now because we haven't synced before")
+
+			if (
+				isLocal ||
+				albumDao.getAlbumCount() == 0 ||
+				accountSettings.lastFullSyncTime <= 0L
+			) {
+				Logger.i(
+					"SyncManager",
+					"Syncing now because we haven't synced before"
+				)
+
 				enqueueManualSync(
 					force = false,
 					policy = ExistingWorkPolicy.KEEP
@@ -206,6 +302,7 @@ class SyncManager(
 		content: String? = null
 	) {
 		if (sessionManager.server == null) return
+
 		scope.launch {
 			syncDao.enqueue(
 				action = SyncActionEntity(
@@ -253,4 +350,12 @@ class SyncManager(
 				.setRequiredNetworkType(NetworkType.CONNECTED)
 				.build()
 		}
+
+	private companion object {
+		val TERMINAL_STATES = setOf(
+			WorkInfo.State.SUCCEEDED,
+			WorkInfo.State.FAILED,
+			WorkInfo.State.CANCELLED
+		)
+	}
 }

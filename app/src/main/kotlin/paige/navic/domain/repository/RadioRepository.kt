@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -11,6 +11,7 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.map
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import paige.navic.database.dao.RadioDao
 import paige.navic.database.mapper.toDomainModel
@@ -33,7 +34,7 @@ class RadioRepository(
 	}
 
 	private suspend fun refreshLocalData(): Flow<PagingData<DomainRadio>> {
-		if (sessionManager.server != null) dbRepository.syncRadios().getOrThrow()
+		if (sessionManager.server != null) dbRepository.syncRadios().first()
 		return getLocalData()
 	}
 

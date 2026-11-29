@@ -601,12 +601,18 @@
 	<string name="title_delete_local_library_database">Delete local database?</string>
     <string name="info_update_failed">Update failed.</string>
 	<string name="subtitle_active_account">Active</string>
+	<string name="subtitle_sync_processed">%1$s processed</string>
 
 	<!-- Plurals -->
 
+	<plurals name="count_other_accounts">
+		<item quantity="one">%1$d other account</item>
+		<item quantity="other">%1$d other accounts</item>
+	</plurals>
+
 	<plurals name="count_songs">
-		<item quantity="one">%1$d song</item>
-		<item quantity="other">%1$d songs</item>
+		<item quantity="one">%1$s song</item>
+		<item quantity="other">%1$s songs</item>
 	</plurals>
 
 	<plurals name="count_folders">
@@ -620,13 +626,13 @@
 	</plurals>
 
 	<plurals name="count_albums">
-		<item quantity="one">%1$d album</item>
-		<item quantity="other">%1$d albums</item>
+		<item quantity="one">%1$s album</item>
+		<item quantity="other">%1$s albums</item>
 	</plurals>
 
 	<plurals name="count_artists">
-		<item quantity="one">%1$d artist</item>
-		<item quantity="other">%1$d artists</item>
+		<item quantity="one">%1$s artist</item>
+		<item quantity="other">%1$s artists</item>
 	</plurals>
 
 	<plurals name="count_minutes">
@@ -669,10 +675,26 @@
 		<item quantity="other">%1$d lines selected</item>
 	</plurals>
 
+	<plurals name="count_playlists">
+		<item quantity="one">%1$s playlist</item>
+		<item quantity="other">%1$s playlists</item>
+	</plurals>
+
+	<plurals name="count_genres">
+		<item quantity="one">%1$s genre</item>
+		<item quantity="other">%1$s genres</item>
+	</plurals>
+
+	<plurals name="count_radios">
+		<item quantity="one">%1$s radio</item>
+		<item quantity="other">%1$s radios</item>
+	</plurals>
+
 	<string name="action_import_m3u_playlist">Import M3U playlist</string>
 	<string name="notice_imported_m3u_playlist">Playlist imported</string>
 	<string name="option_sync_m3u_playlists">Sync M3U playlists</string>
 	<string name="info_sync_m3u_playlists">Keep playlists from music folders updated during library scans</string>
 	<string name="title_local_scan_settings">Scan settings</string>
+	<string name="subtitle_sync_failed">Sync failed</string>
 
 </resources>

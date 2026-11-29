@@ -7,13 +7,16 @@
 package paige.navic.domain.sync
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import paige.navic.R
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SessionState
 import paige.navic.domain.repository.DbRepository
-import paige.navic.domain.server.SyncProgressMessage
+import paige.navic.domain.server.EntitySyncProgress
+import paige.navic.domain.server.EntitySyncStatus
+import paige.navic.domain.server.SyncProgressStatus
 import paige.navic.preferences.AccountSettings
 import paige.navic.util.Logger
 import kotlin.time.Clock
@@ -33,51 +36,72 @@ class SyncCoordinator(
 		get() = sessionManager.sessionState.value is SessionState.Authenticated
 
 	fun isFullSyncDue(force: Boolean = false): Boolean {
-		return force || accountSettings.lastFullSyncTime <= 0L ||
+		return force ||
+			accountSettings.lastFullSyncTime <= 0L ||
 			Clock.System.now() - Instant.fromEpochMilliseconds(
 			accountSettings.lastFullSyncTime
 		) > fullSyncThreshold
 	}
 
-	suspend fun run(
-		force: Boolean = false,
-		onProgress: suspend (Float, Int) -> Unit = { _, _ -> }
-	): Result<Unit> = mutex.withLock {
-		if (!isLoggedIn) return@withLock Result.success(Unit)
-
-		val actionResult = actionProcessor.processPending()
-
-		val isLocal = sessionManager.indexer != null
-		if (!isLocal && !isFullSyncDue(force)) {
-			return@withLock actionResult
-		}
-
-		Logger.i("SyncCoordinator", "Starting full library pull...")
-
-		val result = sessionManager.indexer?.let { indexer ->
-			try {
-				indexer.index { progress, message ->
-					val resId = when (message) {
-						SyncProgressMessage.Indexing -> R.string.info_syncing
-						SyncProgressMessage.Saved -> R.string.info_syncing_saved
-						SyncProgressMessage.Finished -> R.string.info_syncing_finished
-					}
-					onProgress(progress, resId)
-				}
-				Result.success(Unit)
-			} catch (e: Exception) {
-				Result.failure(e)
+	fun run(force: Boolean = false): Flow<SyncProgressStatus> = flow {
+		mutex.withLock {
+			if (!isLoggedIn) {
+				emit(SyncProgressStatus.Completed)
+				return@withLock
 			}
-		} ?: repository.syncEverything(onProgress)
-		result.onSuccess {
-			accountSettings.lastFullSyncTime = Clock.System.now().toEpochMilliseconds()
-			Logger.i("SyncCoordinator", "Full library sync complete.")
-		}.onFailure {
-			if (it is CancellationException) throw it
-			Logger.e("SyncCoordinator", "couldn't sync library", it)
-		}
 
-		result
+			val actionResult = actionProcessor.processPending()
+
+			val indexer = sessionManager.indexer
+			val isLocal = indexer != null
+
+			if (!isLocal && !isFullSyncDue(force)) {
+				actionResult.fold(
+					onSuccess = {
+						emit(SyncProgressStatus.Completed)
+					},
+					onFailure = {
+						emit(SyncProgressStatus.Failed(null, it))
+					}
+				)
+				return@withLock
+			}
+
+			Logger.i("SyncCoordinator", "Starting full library pull...")
+
+			try {
+				if (indexer != null) {
+					indexer.index().collect { progress ->
+						emit(
+							SyncProgressStatus.Running(
+								entity = EntitySyncStatus.SONG,
+								message = progress.message,
+								progress = EntitySyncProgress(
+									amount = (progress.progress * 100).toInt(),
+									total = 100
+								)
+							)
+						)
+					}
+				} else {
+					repository.syncEverything().collect { status ->
+						emit(status)
+					}
+				}
+
+				accountSettings.lastFullSyncTime =
+					Clock.System.now().toEpochMilliseconds()
+
+				Logger.i("SyncCoordinator", "Full library sync complete.")
+
+				emit(SyncProgressStatus.Completed)
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				Logger.e("SyncCoordinator", "couldn't sync library", e)
+				emit(SyncProgressStatus.Failed(null, e))
+			}
+		}
 	}
 
 	suspend fun processActions(): Result<Unit> = mutex.withLock {

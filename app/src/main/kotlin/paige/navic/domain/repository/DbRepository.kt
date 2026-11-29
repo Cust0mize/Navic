@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -11,13 +11,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
-import paige.navic.R
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.dao.ArtistDao
 import paige.navic.database.dao.GenreDao
@@ -37,8 +38,12 @@ import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtist
+import paige.navic.domain.server.EntitySyncProgress
+import paige.navic.domain.server.EntitySyncStatus
 import paige.navic.domain.server.MusicServer
 import paige.navic.domain.server.ServerException
+import paige.navic.domain.server.SyncProgressMessage
+import paige.navic.domain.server.SyncProgressStatus
 import paige.navic.util.Logger
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -71,6 +76,21 @@ class DbRepository(
 		get() = sessionManager.server
 			?: throw ServerException("This operation requires a remote music server")
 
+	private fun progressFlow(
+		block: suspend (suspend (SyncProgressStatus) -> Unit) -> Unit
+	): Flow<SyncProgressStatus> = channelFlow {
+		send(SyncProgressStatus.Idle)
+
+		try {
+			block { status -> send(status) }
+			send(SyncProgressStatus.Completed)
+		} catch (e: CancellationException) {
+			throw e
+		} catch (e: Exception) {
+			send(SyncProgressStatus.Failed(entity = null, throwable = e))
+		}
+	}
+
 	private suspend fun <T> runDbOp(block: suspend () -> T): Result<T> =
 		withContext(Dispatchers.IO) {
 			try {
@@ -99,10 +119,7 @@ class DbRepository(
 			)
 		}
 
-		return LibraryAlbumData(
-			album = albumEntity,
-			songs = songEntities
-		)
+		return LibraryAlbumData(album = albumEntity, songs = songEntities)
 	}
 
 	private suspend fun fetchLibraryAlbum(summary: DomainAlbum): LibraryAlbumData? {
@@ -126,7 +143,6 @@ class DbRepository(
 				)
 				return null
 			}
-
 			throw e
 		}
 
@@ -134,23 +150,11 @@ class DbRepository(
 	}
 
 	private suspend fun syncLibraryStream(
-		onProgress: suspend (Float) -> Unit
+		onProgress: suspend (SyncProgressStatus) -> Unit
 	): Pair<Set<String>, Set<String>> = coroutineScope {
 		val input = Channel<DomainAlbum>(capacity = syncWorkerCount)
 		val output = Channel<LibraryAlbumData>(capacity = 1)
 		val completedFetches = AtomicInt(0)
-		val progressMutex = Mutex()
-		var lastReportedProgress = 0f
-
-		suspend fun reportProgress(progress: Float) {
-			progressMutex.withLock {
-				lastReportedProgress = maxOf(
-					lastReportedProgress,
-					progress.coerceIn(0f, 1f)
-				)
-				onProgress(lastReportedProgress)
-			}
-		}
 
 		val producer = launch {
 			try {
@@ -163,13 +167,9 @@ class DbRepository(
 						pageSize,
 						offset
 					)
-
 					if (page.isEmpty()) break
 
-					for (summary in page) {
-						input.send(summary)
-					}
-
+					page.forEach { input.send(it) }
 					if (page.size < pageSize) break
 					offset += pageSize
 				}
@@ -182,15 +182,16 @@ class DbRepository(
 			launch {
 				for (summary in input) {
 					val albumData = fetchLibraryAlbum(summary)
-					if (albumData != null) {
-						output.send(albumData)
-					}
+					if (albumData != null) output.send(albumData)
 
-					val done = completedFetches.incrementAndGet()
-					if (done == 1 || done % 10 == 0) {
-						val estimate = 0.1f + 0.8f * (done.toFloat() / (done.toFloat() + 500f))
-						reportProgress(estimate)
-					}
+					val completed = completedFetches.incrementAndGet()
+					onProgress(
+						SyncProgressStatus.Running(
+							entity = EntitySyncStatus.ALBUM,
+							message = SyncProgressMessage.Indexing,
+							progress = EntitySyncProgress(amount = completed)
+						)
+					)
 				}
 			}
 		}
@@ -209,34 +210,44 @@ class DbRepository(
 		val albumBatch = ArrayList<AlbumEntity>(dbChunkSize)
 		val songBatch = ArrayList<SongEntity>(songChunkSize)
 		val artistBatch = LinkedHashMap<String, ArtistEntity>()
-
 		var persistedAlbumCount = 0
 		var persistedSongCount = 0L
 
 		fun addArtist(artist: ArtistEntity) {
-			if (artist.artistId.isNotBlank()) {
-				artistBatch[artist.artistId] = artist
-			}
+			if (artist.artistId.isNotBlank()) artistBatch[artist.artistId] = artist
 		}
 
 		suspend fun flushBatches() {
-			if (albumBatch.isEmpty() && songBatch.isEmpty() && artistBatch.isEmpty()) {
-				return
-			}
+			if (albumBatch.isEmpty() && songBatch.isEmpty() && artistBatch.isEmpty()) return
 
-			if (albumBatch.isNotEmpty()) {
-				albumDao.insertAlbums(albumBatch)
-			}
-
-			if (songBatch.isNotEmpty()) {
-				songDao.insertSongs(songBatch)
-			}
-
+			if (albumBatch.isNotEmpty()) albumDao.insertAlbums(albumBatch)
+			if (songBatch.isNotEmpty()) songDao.insertSongs(songBatch)
 			if (artistBatch.isNotEmpty()) {
 				artistDao.insertArtistsIgnoringConflicts(artistBatch.values.toList())
 			}
 
 			persistedSongCount += songBatch.size
+			if (albumBatch.isNotEmpty()) {
+				onProgress(
+					SyncProgressStatus.Running(
+						entity = EntitySyncStatus.ALBUM,
+						message = SyncProgressMessage.Saved,
+						progress = EntitySyncProgress(amount = persistedAlbumCount)
+					)
+				)
+			}
+			if (songBatch.isNotEmpty()) {
+				onProgress(
+					SyncProgressStatus.Running(
+						entity = EntitySyncStatus.SONG,
+						message = SyncProgressMessage.Saved,
+						progress = EntitySyncProgress(
+							amount = persistedSongCount.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+						)
+					)
+				)
+			}
+
 			albumBatch.clear()
 			songBatch.clear()
 			artistBatch.clear()
@@ -272,7 +283,7 @@ class DbRepository(
 					)
 				}
 
-				for ((id, name) in song.artists) {
+				for ((id, name) in song.artists + song.albumArtists) {
 					if (id.isNotBlank()) {
 						addArtist(
 							ArtistEntity(
@@ -285,35 +296,10 @@ class DbRepository(
 					}
 				}
 
-				for ((id, name) in song.albumArtists) {
-					if (id.isNotBlank()) {
-						addArtist(
-							ArtistEntity(
-								artistId = id,
-								name = name,
-								albumCount = 0,
-								coverArtId = song.coverArtId
-							)
-						)
-					}
-				}
-
-				if (songBatch.size >= songChunkSize) {
-					flushBatches()
-				}
+				if (songBatch.size >= songChunkSize) flushBatches()
 			}
 
-			if (albumBatch.size >= dbChunkSize) {
-				flushBatches()
-			}
-
-			if (persistedAlbumCount == 1 || persistedAlbumCount % 10 == 0) {
-				val estimate = 0.1f + 0.8f * (
-					persistedAlbumCount.toFloat() /
-						(persistedAlbumCount.toFloat() + 500f)
-					)
-				reportProgress(estimate)
-			}
+			if (albumBatch.size >= dbChunkSize) flushBatches()
 		}
 
 		closer.join()
@@ -323,8 +309,23 @@ class DbRepository(
 			"DbRepository",
 			"- Sync result: $persistedAlbumCount albums, $persistedSongCount songs"
 		)
+		onProgress(
+			SyncProgressStatus.Running(
+				entity = EntitySyncStatus.ALBUM,
+				message = SyncProgressMessage.Finished,
+				progress = EntitySyncProgress(amount = persistedAlbumCount)
+			)
+		)
+		onProgress(
+			SyncProgressStatus.Running(
+				entity = EntitySyncStatus.SONG,
+				message = SyncProgressMessage.Finished,
+				progress = EntitySyncProgress(
+					amount = persistedSongCount.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+				)
+			)
+		)
 
-		reportProgress(1f)
 		validAlbumIds to validSongIds
 	}
 
@@ -334,11 +335,7 @@ class DbRepository(
 		} catch (e: CancellationException) {
 			throw e
 		} catch (e: SerializationException) {
-			Logger.e(
-				"DbRepository",
-				"Could not deserialize playlist $playlistId; skipping it",
-				e
-			)
+			Logger.e("DbRepository", "Could not deserialize playlist $playlistId; skipping it", e)
 			return null
 		}
 
@@ -349,9 +346,7 @@ class DbRepository(
 	}
 
 	private suspend fun persistPlaylist(data: PlaylistSyncData) {
-		data.songs.chunked(dbChunkSize).forEach { chunk ->
-			songDao.insertSongs(chunk)
-		}
+		data.songs.chunked(dbChunkSize).forEach { chunk -> songDao.insertSongs(chunk) }
 
 		val crossRefs = data.songs.mapIndexed { index, song ->
 			PlaylistSongCrossRef(
@@ -370,10 +365,16 @@ class DbRepository(
 
 	private suspend fun syncAllPlaylistSongs(
 		playlists: List<PlaylistEntity>,
-		onProgress: suspend (Float) -> Unit
+		onProgress: suspend (SyncProgressStatus) -> Unit
 	): Set<String> = coroutineScope {
 		if (playlists.isEmpty()) {
-			onProgress(1f)
+			onProgress(
+				SyncProgressStatus.Running(
+					entity = EntitySyncStatus.PLAYLIST,
+					message = SyncProgressMessage.Finished,
+					progress = EntitySyncProgress(0, 0)
+				)
+			)
 			return@coroutineScope emptySet()
 		}
 
@@ -381,12 +382,16 @@ class DbRepository(
 		val output = Channel<PlaylistSyncData>(capacity = 1)
 		val fetchedCount = AtomicInt(0)
 		val progressMutex = Mutex()
-		var reportedProgress = 0f
 
-		suspend fun reportProgress(progress: Float) {
+		suspend fun reportProgress(message: SyncProgressMessage, amount: Int) {
 			progressMutex.withLock {
-				reportedProgress = maxOf(reportedProgress, progress.coerceIn(0f, 1f))
-				onProgress(reportedProgress)
+				onProgress(
+					SyncProgressStatus.Running(
+						entity = EntitySyncStatus.PLAYLIST,
+						message = message,
+						progress = EntitySyncProgress(amount, playlists.size)
+					)
+				)
 			}
 		}
 
@@ -400,14 +405,11 @@ class DbRepository(
 
 		val workers = List(minOf(syncWorkerCount, playlists.size)) {
 			launch {
-				for ((playlistId) in input) {
-					val data = fetchPlaylistData(playlistId)
+				for (playlist in input) {
+					val data = fetchPlaylistData(playlist.playlistId)
 					val done = fetchedCount.incrementAndGet()
-					reportProgress(0.5f * done.toFloat() / playlists.size)
-
-					if (data != null) {
-						output.send(data)
-					}
+					reportProgress(SyncProgressMessage.Indexing, done)
+					if (data != null) output.send(data)
 				}
 			}
 		}
@@ -423,22 +425,19 @@ class DbRepository(
 
 		val validSongIds = mutableSetOf<String>()
 		var persistedCount = 0
-
 		for (data in output) {
 			persistPlaylist(data)
 			data.songs.forEach { validSongIds.add(it.songId) }
 			persistedCount++
-			reportProgress(
-				0.5f + 0.5f * persistedCount.toFloat() / playlists.size
-			)
+			reportProgress(SyncProgressMessage.Saved, persistedCount)
 		}
 
 		closer.join()
-		reportProgress(1f)
+		reportProgress(SyncProgressMessage.Finished, playlists.size)
 		validSongIds
 	}
 
-	suspend fun removeEverything(): Result<Unit> = runDbOp {
+	private suspend fun removeEverythingInternal() {
 		albumDao.clearAllAlbums()
 		playlistDao.clearAllPlaylists()
 		songDao.clearAllSongs()
@@ -450,195 +449,175 @@ class DbRepository(
 		Logger.i("DbRepository", "Database wiped completely.")
 	}
 
-	suspend fun syncEverything(
-		onProgress: suspend (Float, Int) -> Unit = { _, _ -> }
-	): Result<Unit> = runDbOp {
-		coroutineScope {
-			val callbackMutex = Mutex()
-			var lastReportedProgress = 0f
+	fun removeEverything(): Flow<SyncProgressStatus> = progressFlow {
+		removeEverythingInternal()
+	}
 
-			val progressCallback: suspend (Float, Int) -> Unit = { progress, message ->
-				callbackMutex.withLock {
-					lastReportedProgress = maxOf(
-						lastReportedProgress,
-						progress.coerceIn(0f, 1f)
-					)
-					Logger.i(
-						"DbRepository",
-						"$lastReportedProgress message=$message"
-					)
-					onProgress(lastReportedProgress, message)
-				}
-			}
-
-			progressCallback(0f, R.string.info_syncing)
-
-			progressCallback(0.01f, R.string.info_syncing_genres)
-			progressCallback(0.02f, R.string.info_syncing_radios)
-			progressCallback(0.04f, R.string.info_syncing_artists)
-			progressCallback(0.07f, R.string.info_syncing_playlists)
-
-			val playlists = coroutineScope {
-				val genresDeferred = async { syncGenres().getOrThrow() }
-
-				val radiosDeferred = async {
-					try {
-						syncRadios().getOrThrow()
-					} catch (e: ServerException) {
-						Logger.e(
-							tag = "DbRepository",
-							msg = "Could not sync radio stations; this server may not support radios",
-							tr = e
-						)
+	fun syncEverything(): Flow<SyncProgressStatus> = progressFlow { onProgress ->
+		withContext(Dispatchers.IO) {
+			coroutineScope {
+				val playlists = coroutineScope {
+					val genresDeferred = async { syncGenresInternal(onProgress) }
+					val radiosDeferred = async {
+						try {
+							syncRadiosInternal(onProgress)
+						} catch (e: ServerException) {
+							Logger.e(
+								tag = "DbRepository",
+								msg = "Could not sync radio stations; this server may not support radios",
+								tr = e
+							)
+						}
 					}
+					val artistsDeferred = async { syncArtistsInternal(onProgress) }
+					val playlistsDeferred = async { syncPlaylistsInternal(onProgress) }
+
+					genresDeferred.await()
+					radiosDeferred.await()
+					artistsDeferred.await()
+					playlistsDeferred.await()
 				}
 
-				val artistsDeferred = async { syncArtists().getOrThrow() }
-				val playlistsDeferred = async { syncPlaylists().getOrThrow() }
-
-				genresDeferred.await()
-				radiosDeferred.await()
-				artistsDeferred.await()
-				playlistsDeferred.await()
-			}
-
-			progressCallback(0.10f, R.string.info_syncing_albums)
-
-			val contentProgressMutex = Mutex()
-			var libraryProgress = 0f
-			var playlistProgress = 0f
-
-			suspend fun reportContentProgress(
-				isLibrary: Boolean,
-				progress: Float,
-				message: Int
-			) {
-				contentProgressMutex.withLock {
-					if (isLibrary) {
-						libraryProgress = maxOf(libraryProgress, progress)
-					} else {
-						playlistProgress = maxOf(playlistProgress, progress)
+				val (libraryResult, playlistSongIds) = coroutineScope {
+					val libraryDeferred = async { syncLibraryStream(onProgress) }
+					val playlistSongsDeferred = async {
+						syncAllPlaylistSongs(playlists, onProgress)
 					}
-
-					val combinedProgress =
-						(libraryProgress * 0.65f) + (playlistProgress * 0.35f)
-
-					progressCallback(
-						0.10f + combinedProgress * 0.90f,
-						message
-					)
+					libraryDeferred.await() to playlistSongsDeferred.await()
 				}
+
+				albumDao.deleteObsoleteAlbums(libraryResult.first)
+				songDao.deleteObsoleteSongs(libraryResult.second + playlistSongIds)
 			}
-
-			val (libraryResult, playlistSongIds) = coroutineScope {
-				val libraryDeferred = async {
-					syncLibrarySongs { progress, message ->
-						reportContentProgress(
-							isLibrary = true,
-							progress = progress,
-							message = message
-						)
-					}.getOrThrow()
-				}
-
-				val playlistSongsDeferred = async {
-					syncAllPlaylistSongs(playlists) { progress ->
-						reportContentProgress(
-							isLibrary = false,
-							progress = progress,
-							message = R.string.info_syncing_playlists
-						)
-					}
-				}
-
-				libraryDeferred.await() to playlistSongsDeferred.await()
-			}
-
-			val validAlbumIds = libraryResult.first
-			val validSongIds = libraryResult.second + playlistSongIds
-
-			albumDao.deleteObsoleteAlbums(validAlbumIds)
-			songDao.deleteObsoleteSongs(validSongIds)
-
-			progressCallback(1f, R.string.info_syncing_finished)
 		}
 	}
 
-	suspend fun syncLibrarySongs(
-		onProgress: suspend (Float, Int) -> Unit = { _, _ -> }
-	): Result<Pair<Set<String>, Set<String>>> = runDbOp {
-		onProgress(0f, R.string.info_syncing_albums)
-
-		val (validAlbumIds, validSongIds) = syncLibraryStream { progress ->
-			onProgress(progress, R.string.info_syncing_albums)
-		}
-
-		onProgress(1f, R.string.info_syncing_saved)
-		validAlbumIds to validSongIds
+	fun syncLibrarySongs(): Flow<SyncProgressStatus> = progressFlow { onProgress ->
+		withContext(Dispatchers.IO) { syncLibraryStream(onProgress) }
 	}
 
-	suspend fun syncPlaylists(): Result<List<PlaylistEntity>> = runDbOp {
+	private suspend fun syncPlaylistsInternal(
+		onProgress: suspend (SyncProgressStatus) -> Unit
+	): List<PlaylistEntity> {
+		onProgress(
+			SyncProgressStatus.Running(
+				EntitySyncStatus.PLAYLIST,
+				SyncProgressMessage.Indexing
+			)
+		)
 		val remotePlaylists = server.getPlaylists()
 		val playlistEntities = remotePlaylists.map { it.toEntity() }
 		val validPlaylistIds = playlistEntities.map { it.playlistId }.toSet()
 
-		playlistEntities.chunked(dbChunkSize).forEach { chunk ->
-			playlistDao.insertPlaylists(chunk)
-		}
+		playlistEntities.chunked(dbChunkSize)
+			.forEach { chunk -> playlistDao.insertPlaylists(chunk) }
 		playlistDao.deleteObsoletePlaylists(validPlaylistIds)
 
-		Logger.i(
-			"DbRepository",
-			"- Playlist sync result: ${playlistEntities.size} playlists found"
+		Logger.i("DbRepository", "- Playlist sync result: ${playlistEntities.size} playlists found")
+		onProgress(
+			SyncProgressStatus.Running(
+				entity = EntitySyncStatus.PLAYLIST,
+				message = SyncProgressMessage.Finished,
+				progress = EntitySyncProgress(playlistEntities.size, playlistEntities.size)
+			)
 		)
-
-		playlistEntities
+		return playlistEntities
 	}
 
-	suspend fun syncPlaylistSongs(playlistId: String): Result<Set<String>> = runDbOp {
+	fun syncPlaylists(): Flow<SyncProgressStatus> = progressFlow { onProgress ->
+		withContext(Dispatchers.IO) { syncPlaylistsInternal(onProgress) }
+	}
+
+	private suspend fun syncPlaylistSongsInternal(
+		playlistId: String,
+		onProgress: suspend (SyncProgressStatus) -> Unit
+	) {
+		onProgress(
+			SyncProgressStatus.Running(
+				EntitySyncStatus.PLAYLIST,
+				SyncProgressMessage.Indexing
+			)
+		)
 		val data = fetchPlaylistData(playlistId)
-			?: return@runDbOp emptySet()
+			?: return
 		persistPlaylist(data)
 
-		Logger.i(
-			"DbRepository",
-			"- Playlist [${data.playlistId}] synced: ${data.songs.size} songs"
+		Logger.i("DbRepository", "- Playlist [${data.playlistId}] synced: ${data.songs.size} songs")
+		onProgress(
+			SyncProgressStatus.Running(
+				entity = EntitySyncStatus.PLAYLIST,
+				message = SyncProgressMessage.Finished,
+				progress = EntitySyncProgress(1, 1)
+			)
 		)
-
-		data.songs.mapTo(mutableSetOf()) { it.songId }
 	}
 
-	suspend fun syncGenres(): Result<Unit> = runDbOp {
-		val remoteGenres = server.getGenres()
-		val entities = remoteGenres.map { it.toEntity() }
-
-		entities.chunked(dbChunkSize).forEach { chunk ->
-			genreDao.insertGenres(chunk)
+	fun syncPlaylistSongs(playlistId: String): Flow<SyncProgressStatus> =
+		progressFlow { onProgress ->
+			withContext(Dispatchers.IO) { syncPlaylistSongsInternal(playlistId, onProgress) }
 		}
+
+	private suspend fun syncGenresInternal(onProgress: suspend (SyncProgressStatus) -> Unit) {
+		onProgress(SyncProgressStatus.Running(EntitySyncStatus.GENRE, SyncProgressMessage.Indexing))
+		val entities = server.getGenres().map { it.toEntity() }
+		entities.chunked(dbChunkSize).forEach { genreDao.insertGenres(it) }
 		genreDao.deleteObsoleteGenres(entities.map { it.genreName }.toSet())
 		Logger.i("DbRepository", "- Genres Synced: ${entities.size} genres found")
+		onProgress(
+			SyncProgressStatus.Running(
+				EntitySyncStatus.GENRE,
+				SyncProgressMessage.Finished,
+				EntitySyncProgress(entities.size, entities.size)
+			)
+		)
 	}
 
-	suspend fun syncArtists(): Result<Unit> = runDbOp {
-		val artists = server.getArtists().map { it.toEntity() }
+	fun syncGenres(): Flow<SyncProgressStatus> = progressFlow { onProgress ->
+		withContext(Dispatchers.IO) { syncGenresInternal(onProgress) }
+	}
 
-		artists.chunked(dbChunkSize).forEach { chunk ->
-			artistDao.insertArtists(chunk)
-		}
+	private suspend fun syncArtistsInternal(onProgress: suspend (SyncProgressStatus) -> Unit) {
+		onProgress(
+			SyncProgressStatus.Running(
+				EntitySyncStatus.ARTIST,
+				SyncProgressMessage.Indexing
+			)
+		)
+		val artists = server.getArtists().map { it.toEntity() }
+		artists.chunked(dbChunkSize).forEach { artistDao.insertArtists(it) }
 		artistDao.deleteObsoleteArtists(artists.map { it.artistId }.toSet())
 		Logger.i("DbRepository", "- Artists Synced: ${artists.size} artists found")
+		onProgress(
+			SyncProgressStatus.Running(
+				EntitySyncStatus.ARTIST,
+				SyncProgressMessage.Finished,
+				EntitySyncProgress(artists.size, artists.size)
+			)
+		)
 	}
 
-	suspend fun syncRadios(): Result<Unit> = runDbOp {
-		val radioServer = sessionManager.radio ?: return@runDbOp
-		val remoteRadios = radioServer.getRadioStations()
-		val entities = remoteRadios.map { it.toEntity() }
+	fun syncArtists(): Flow<SyncProgressStatus> = progressFlow { onProgress ->
+		withContext(Dispatchers.IO) { syncArtistsInternal(onProgress) }
+	}
 
-		entities.chunked(dbChunkSize).forEach { chunk ->
-			radioDao.insertRadios(chunk)
-		}
+	private suspend fun syncRadiosInternal(onProgress: suspend (SyncProgressStatus) -> Unit) {
+		val radioServer = sessionManager.radio ?: return
+		onProgress(SyncProgressStatus.Running(EntitySyncStatus.RADIO, SyncProgressMessage.Indexing))
+		val entities = radioServer.getRadioStations().map { it.toEntity() }
+		entities.chunked(dbChunkSize).forEach { radioDao.insertRadios(it) }
 		radioDao.deleteObsoleteRadios(entities.map { it.radioId }.toSet())
 		Logger.i("DbRepository", "- Radios Synced: ${entities.size} stations found")
+		onProgress(
+			SyncProgressStatus.Running(
+				EntitySyncStatus.RADIO,
+				SyncProgressMessage.Finished,
+				EntitySyncProgress(entities.size, entities.size)
+			)
+		)
+	}
+
+	fun syncRadios(): Flow<SyncProgressStatus> = progressFlow { onProgress ->
+		withContext(Dispatchers.IO) { syncRadiosInternal(onProgress) }
 	}
 
 	suspend fun fetchArtistMetadata(artistId: String): Result<DomainArtist> = runDbOp {
@@ -647,16 +626,31 @@ class DbRepository(
 		if (sessionManager.server == null) return@runDbOp currentEntity.toDomainModel()
 
 		val artistInfo = server.getArtistInfo(artistId)
-		val simIds = artistInfo.similarArtists.map { it.id }
-
 		val updatedEntity = currentEntity.copy(
 			biography = artistInfo.biography,
-			similarArtistIds = simIds,
+			similarArtistIds = artistInfo.similarArtists.map { it.id },
 			lastFmUrl = artistInfo.lastFmUrl
 		)
 
 		artistDao.insertArtist(updatedEntity)
-
 		updatedEntity.toDomainModel()
+	}
+}
+
+suspend fun Flow<SyncProgressStatus>.collectOrThrow(
+	onProgress: suspend (SyncProgressStatus) -> Unit = {}
+) {
+	var completed = false
+
+	collect { status ->
+		when (status) {
+			is SyncProgressStatus.Failed -> throw status.throwable
+			SyncProgressStatus.Completed -> completed = true
+			else -> onProgress(status)
+		}
+	}
+
+	check(completed) {
+		"Sync flow completed without a completion event"
 	}
 }

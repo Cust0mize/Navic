@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -52,7 +52,7 @@ class ArtistRepository(
 		listType: DomainArtistListType,
 		filters: Set<DomainFilter> = emptySet()
 	): Flow<PagingData<DomainArtist>> {
-		if (sessionManager.server != null) dbRepository.syncArtists().getOrThrow()
+		if (sessionManager.server != null) dbRepository.syncArtists().collectOrThrow()
 		return getLocalData(listType, filters)
 	}
 

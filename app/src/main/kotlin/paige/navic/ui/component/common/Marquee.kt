@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -38,23 +38,24 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.compose.koinInject
-import paige.navic.preferences.PreferenceManager
 import paige.navic.domain.model.settings.MarqueeSpeed
+import paige.navic.preferences.PreferenceManager
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
 fun MarqueeText(
 	text: String,
 	style: TextStyle = LocalTextStyle.current,
-	modifier: Modifier = Modifier
+	modifier: Modifier = Modifier,
+	color: Color = Color.Unspecified
 ) {
 	val preferenceManager = koinInject<PreferenceManager>()
 	if (preferenceManager.marqueeSpeed != MarqueeSpeed.Disabled) {
 		Marquee(modifier) {
-			Text(text, maxLines = 1, style = style)
+			Text(text, maxLines = 1, style = style, color = color)
 		}
 	} else {
-		Text(text, maxLines = 1, style = style, overflow = TextOverflow.Ellipsis)
+		Text(text, maxLines = 1, style = style, overflow = TextOverflow.Ellipsis, color = color)
 	}
 }
 
