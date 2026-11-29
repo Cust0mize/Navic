@@ -31,6 +31,6 @@ class MultipleMusicProviderFactory(
 		serverType: ServerType
 	): AuthorizationData = when (serverType) {
 		ServerType.JELLYFIN -> jellyfinFactory.authenticate(baseUrl, credentials, serverType)
-		else -> subsonicFactory.authenticate(baseUrl, credentials, serverType)
+		else -> navidromeFactory.authenticate(baseUrl, credentials, serverType)
 	}
 }

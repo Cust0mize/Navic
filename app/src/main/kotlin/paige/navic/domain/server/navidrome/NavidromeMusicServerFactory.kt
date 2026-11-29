@@ -7,6 +7,7 @@
 package paige.navic.domain.server.navidrome
 
 import okhttp3.OkHttpClient
+import paige.navic.domain.manager.session.account.AccountStore
 import paige.navic.domain.server.AuthorizationData
 import paige.navic.domain.server.MusicServer
 import paige.navic.domain.server.ServerType
@@ -20,6 +21,7 @@ import paige.navic.util.network.buildKtorEngine
 
 class NavidromeMusicServerFactory(
 	accountSettings: AccountSettings,
+	private val accountStore: AccountStore,
 	private val okHttpClient: OkHttpClient
 ) : SubsonicMusicServerFactory(
 	accountSettings, okHttpClient
@@ -53,7 +55,12 @@ class NavidromeMusicServerFactory(
 			navidrome = NavidromeClient(
 				baseUrl,
 				ktorEngine,
-				sessionToken = navidromeToken.token
+				sessionToken = navidromeToken.token,
+				onRefreshToken = { navidromeToken ->
+					val id = accountStore.activeAccountId ?: return@NavidromeClient
+
+					accountStore.updateNavidromeAuthorization(id, navidromeToken)
+				}
 			),
 			baseUrl = baseUrl,
 			username = navidromeToken.username

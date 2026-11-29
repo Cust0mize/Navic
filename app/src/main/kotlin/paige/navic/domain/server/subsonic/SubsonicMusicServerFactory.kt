@@ -36,6 +36,7 @@ open class SubsonicMusicServerFactory(
 				token = authorization.token,
 				salt = authorization.salt
 			)
+
 			is AuthorizationData.SubsonicApiKey -> SubsonicAuth.Key(apiKey = authorization.apiKey)
 			else -> SubsonicAuth.None
 		}
@@ -43,6 +44,7 @@ open class SubsonicMusicServerFactory(
 		return SubsonicMusicServer(
 			client = createClient(baseUrl, auth),
 			username = (authorization as? AuthorizationData.SubsonicUsername)?.username
+				?: (authorization as? AuthorizationData.SubsonicToken)?.username
 		)
 	}
 
@@ -55,6 +57,7 @@ open class SubsonicMusicServerFactory(
 			username = credentials.username,
 			password = credentials.password
 		)
+
 		is UserCredentials.ApiKey -> AuthorizationData.SubsonicApiKey(credentials.apiKey)
 	}
 

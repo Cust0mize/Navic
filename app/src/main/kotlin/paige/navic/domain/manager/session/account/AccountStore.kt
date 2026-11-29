@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -82,6 +82,12 @@ class AccountStore(
 		}
 	}
 
+	fun updateNavidromeAuthorization(id: String, navidromeToken: String) {
+		writeAccounts(_accounts.value.map {
+			if (it.id == id) it.copy(navidromeToken = navidromeToken) else it
+		})
+	}
+
 	fun updateBaseUrl(id: String, baseUrl: String) {
 		writeAccounts(_accounts.value.map {
 			if (it.id == id) it.copy(baseUrl = baseUrl) else it
@@ -130,9 +136,6 @@ class AccountStore(
 		settings.getString(PENDING_DELETIONS, "")
 			.split(",")
 			.filter { it.isNotBlank() }
-
-	private fun Account.isLocal() =
-		serverType == ServerType.LOCAL || (serverType == null && baseUrl == "local")
 
 	private fun readAccounts(): List<Account> {
 		val raw = settings.getEncryptedString(ACCOUNTS, "")
