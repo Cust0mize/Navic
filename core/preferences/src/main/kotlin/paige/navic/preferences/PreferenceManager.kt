@@ -91,6 +91,9 @@ class PreferenceManager(
 	var customMaxBitrate by preference(0)
 	var customFormat by preference("")
 
+	var streamCacheMaxMb by preference(5120)
+	var transcodeCacheMaxMb by preference(64)
+
 	var downloadStorage by preference(DownloadStorage.Internal)
 	var downloadQuality by preference(StreamingQuality.Lossless)
 	var isAdvancedDownloadTranscodingActive by preference(false)

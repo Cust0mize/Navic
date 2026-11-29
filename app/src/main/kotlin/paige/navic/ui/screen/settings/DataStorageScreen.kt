@@ -94,6 +94,11 @@ import paige.navic.util.toFileSize
 import kotlin.time.Clock
 import kotlin.time.Instant
 
+private val streamCacheLimits = listOf(512, 1024, 2048, 5120, 10240, 20480)
+private val transcodeCacheLimits = listOf(64, 128, 256, 512, 1024)
+
+private fun Int.cacheLimitLabel() = if (this >= 1024) "${this / 1024} GB" else "$this MB"
+
 @Composable
 fun SettingsDataStorageScreen() {
 	val viewModel = koinViewModel<SettingsDataStorageViewModel>()
@@ -536,6 +541,42 @@ fun SettingsDataStorageScreen() {
 								index = storageUsageIndex,
 								count = storageUsageCount
 							)
+						)
+					}
+				}
+
+				if (showStreamCache) {
+					SettingsGroup(title = { Text(stringResource(R.string.title_cache)) }) {
+						SettingsChoiceItem(
+							choices = streamCacheLimits.toImmutableList(),
+							selectedChoice = preferenceManager.streamCacheMaxMb,
+							onChoiceSelected = { mb ->
+								preferenceManager.streamCacheMaxMb = mb
+								scope.launch(Dispatchers.IO) {
+									streamCacheManager.trim()
+									streamCacheSize = streamCacheManager.size.toFileSize()
+								}
+							},
+							closeOnChoiceSelected = true,
+							content = { Text(stringResource(R.string.option_streaming_cache_limit)) },
+							label = { it.cacheLimitLabel() },
+							shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 2)
+						)
+
+						SettingsChoiceItem(
+							choices = transcodeCacheLimits.toImmutableList(),
+							selectedChoice = preferenceManager.transcodeCacheMaxMb,
+							onChoiceSelected = { mb ->
+								preferenceManager.transcodeCacheMaxMb = mb
+								scope.launch(Dispatchers.IO) {
+									streamCacheManager.trim()
+									streamCacheSize = streamCacheManager.size.toFileSize()
+								}
+							},
+							closeOnChoiceSelected = true,
+							content = { Text(stringResource(R.string.option_transcode_cache_limit)) },
+							label = { it.cacheLimitLabel() },
+							shapes = SegmentedListItemDefaults.segmentedShapes(index = 1, count = 2)
 						)
 					}
 				}

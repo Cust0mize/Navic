@@ -11,25 +11,28 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.cache.Cache
+import androidx.media3.datasource.cache.CacheEvictor
+import androidx.media3.datasource.cache.CacheSpan
 import androidx.media3.datasource.cache.ContentMetadata
-import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import paige.navic.domain.manager.session.SessionManager
+import paige.navic.preferences.PreferenceManager
 import paige.navic.util.Logger
 import paige.navic.util.xxHash32
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
+import java.util.TreeSet
 
 @OptIn(UnstableApi::class)
 class StreamCacheManager(
 	private val context: Context,
-	private val sessionManager: SessionManager
+	private val sessionManager: SessionManager,
+	private val preferenceManager: PreferenceManager
 ) {
 	private companion object {
-		const val MAX_CACHE_BYTES = (1024L * 5) * 1024 * 1024
-		const val MAX_TRANSCODE_BYTES = 64L * 1024 * 1024
 		const val CACHE_KEY_VERSION = "v2"
 		const val PART_SUFFIX = ".part"
 		const val TAG = "StreamCacheManager"
@@ -41,10 +44,14 @@ class StreamCacheManager(
 	// whole files are written here instead and served back as plain local files
 	private val transcodeDirectory = File(context.cacheDir, "transcode_cache")
 
+	private val cacheEvictor = DynamicLruEvictor {
+		preferenceManager.streamCacheMaxMb * 1024L * 1024
+	}
+
 	private val cacheInstance by lazy {
 		SimpleCache(
 			cacheDirectory,
-			LeastRecentlyUsedCacheEvictor(MAX_CACHE_BYTES),
+			cacheEvictor,
 			StandaloneDatabaseProvider(context)
 		)
 	}
@@ -104,17 +111,70 @@ class StreamCacheManager(
 		transcodeDirectory.deleteRecursively()
 	}
 
+	/** evicts both caches down to their current limits, for when a limit was lowered */
+	fun trim() {
+		val cache = cacheInstance
+		// SimpleCache locks itself for evictor callbacks, so mirror that here
+		synchronized(cache) { cacheEvictor.evict(cache) }
+		evictTranscodeFiles()
+	}
+
 	private fun partOf(file: File) = File(file.parentFile, file.name + PART_SUFFIX)
 
 	private fun evictTranscodeFiles() {
+		val maxBytes = preferenceManager.transcodeCacheMaxMb * 1024L * 1024
 		val files = transcodeDirectory.listFiles() ?: return
 		var total = files.sumOf { it.length() }
-		if (total <= MAX_TRANSCODE_BYTES) return
+		if (total <= maxBytes) return
 
 		for (old in files.sortedBy { it.lastModified() }) {
-			if (total <= MAX_TRANSCODE_BYTES) break
+			if (total <= maxBytes) break
 			val length = old.length()
 			if (old.delete()) total -= length
+		}
+	}
+}
+
+/**
+ * same as media3's LeastRecentlyUsedCacheEvictor, except the max size is read
+ * on every eviction so the setting can change without recreating the cache
+ */
+@OptIn(UnstableApi::class)
+private class DynamicLruEvictor(
+	private val maxBytes: () -> Long
+) : CacheEvictor {
+	private val leastRecentlyUsed = TreeSet<CacheSpan>(compareBy({ it.lastTouchTimestamp }, { it }))
+	private var currentSize = 0L
+
+	override fun requiresCacheSpanTouches() = true
+
+	override fun onCacheInitialized() = Unit
+
+	override fun onStartFile(cache: Cache, key: String, position: Long, length: Long) {
+		if (length != C.LENGTH_UNSET.toLong()) evict(cache, length)
+	}
+
+	override fun onSpanAdded(cache: Cache, span: CacheSpan) {
+		leastRecentlyUsed.add(span)
+		currentSize += span.length
+		evict(cache, 0)
+	}
+
+	override fun onSpanRemoved(cache: Cache, span: CacheSpan) {
+		leastRecentlyUsed.remove(span)
+		currentSize -= span.length
+	}
+
+	override fun onSpanTouched(cache: Cache, oldSpan: CacheSpan, newSpan: CacheSpan) {
+		onSpanRemoved(cache, oldSpan)
+		onSpanAdded(cache, newSpan)
+	}
+
+	fun evict(cache: Cache) = evict(cache, 0)
+
+	private fun evict(cache: Cache, requiredSpace: Long) {
+		while (currentSize + requiredSpace > maxBytes() && leastRecentlyUsed.isNotEmpty()) {
+			cache.removeSpan(leastRecentlyUsed.first())
 		}
 	}
 }
