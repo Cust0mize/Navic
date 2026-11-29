@@ -28,7 +28,9 @@ import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.preferences.PreferenceManager
 import paige.navic.util.Logger
+import paige.navic.util.withQueryParameter
 import java.io.File
+import java.io.OutputStream
 
 @OptIn(UnstableApi::class)
 class NavicDataSource(
@@ -74,6 +76,7 @@ class NavicDataSource(
 		const val HQ_ARTWORK_SIZE = 1024
 		const val PARAM_TRANSCODE = "transcode"
 		const val PARAM_TIME_OFFSET = "timeOffset"
+		const val PARAM_OFFSET = "offset"
 		private const val TAG = "NavicDataSource"
 
 		fun String.buildSongUri(): Uri {
@@ -114,6 +117,10 @@ class NavicDataSource(
 	private var songId: String? = null
 	private var isTransferStarted = false
 
+	// set while a transcoded stream is being written to the whole-file cache
+	private var transcodeFile: File? = null
+	private var transcodeWriter: OutputStream? = null
+
 	override fun open(dataSpec: DataSpec): Long {
 		transferInitializing(dataSpec)
 		val uri = dataSpec.uri
@@ -141,10 +148,26 @@ class NavicDataSource(
 						Uri.fromFile(File(localPath))
 					} else {
 						val (bitrateKbps, format) = getCurrentQuality(preferenceManager, connectivityManager)
-						if (!isTranscode) {
-							cacheKey = streamCacheManager.keyFor(it, bitrateKbps, format)
+						val cachedTranscode =
+							if (isTranscode && timeOffsetSeconds == 0) {
+								streamCacheManager.transcodeFileFor(it, bitrateKbps, format)
+							} else {
+								null
+							}
+
+						when {
+							cachedTranscode?.exists() == true -> Uri.fromFile(cachedTranscode)
+							!isTranscode -> {
+								cacheKey = streamCacheManager.keyFor(it, bitrateKbps, format)
+								resolveStreamUrl(it).withSeekOffset(timeOffsetSeconds)
+							}
+							else -> {
+								// a stream from the start gets written to a whole file so
+								// later plays can be served locally instead of transcoded
+								if (cachedTranscode != null) transcodeFile = cachedTranscode
+								resolveStreamUrl(it).withSeekOffset(timeOffsetSeconds)
+							}
 						}
-						resolveStreamUrl(it).withTimeOffset(timeOffsetSeconds)
 					}
 				}
 			}
@@ -167,6 +190,9 @@ class NavicDataSource(
 
 		wrappedDataSource = source as DataSource?
 		val length = source.open(resolvedDataSpec)
+		transcodeFile?.let { file ->
+			transcodeWriter = streamCacheManager.openTranscodeWriter(file)
+		}
 		transferStarted(dataSpec)
 		isTransferStarted = true
 		return length
@@ -176,6 +202,18 @@ class NavicDataSource(
 		val bytesRead = wrappedDataSource?.read(buffer, offset, length) ?: C.RESULT_END_OF_INPUT
 		if (bytesRead > 0) {
 			bytesTransferred(bytesRead)
+			val writer = transcodeWriter
+			if (writer != null) {
+				try {
+					writer.write(buffer, offset, bytesRead)
+				} catch (e: Exception) {
+					// caching is a nicety, never let it break playback
+					Logger.w(TAG, "unable to write transcode cache file", e)
+					abandonTranscode()
+				}
+			}
+		} else if (bytesRead == C.RESULT_END_OF_INPUT) {
+			finishTranscode()
 		}
 		return bytesRead
 	}
@@ -189,6 +227,7 @@ class NavicDataSource(
 	}
 
 	override fun close() {
+		abandonTranscode()
 		wrappedDataSource?.close()
 		wrappedDataSource = null
 		currentUri = null
@@ -220,11 +259,30 @@ class NavicDataSource(
 		return streamUrl.toUri()
 	}
 
-	private fun Uri.withTimeOffset(seconds: Int?): Uri {
-		return if (seconds == null || seconds <= 0) {
-			this
+	private fun Uri.withSeekOffset(seconds: Int?): Uri {
+		if (seconds == null || seconds <= 0) return this
+		// the transcoding extension seeks with `offset`, the transcodeOffset one with `timeOffset`
+		val param = if (path?.contains("getTranscodeStream") == true) {
+			PARAM_OFFSET
 		} else {
-			buildUpon().appendQueryParameter(PARAM_TIME_OFFSET, seconds.toString()).build()
+			PARAM_TIME_OFFSET
 		}
+		return toString().withQueryParameter(param, seconds.toString()).toUri()
+	}
+
+	private fun finishTranscode() {
+		val file = transcodeFile ?: return
+		val writer = transcodeWriter ?: return
+		transcodeFile = null
+		transcodeWriter = null
+		streamCacheManager.finishTranscode(file, writer)
+	}
+
+	private fun abandonTranscode() {
+		val file = transcodeFile ?: return
+		val writer = transcodeWriter
+		transcodeFile = null
+		transcodeWriter = null
+		streamCacheManager.abandonTranscode(file, writer)
 	}
 }

@@ -73,6 +73,7 @@ import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.repository.PlayerStateRepository
 import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
+import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
 import paige.navic.playback.exoplayer.impl.library.AndroidAutoLibrary
 import paige.navic.playback.exoplayer.impl.library.MediaSessionCallback
 import paige.navic.playback.exoplayer.impl.listeners.ExoDiscordIntegration
@@ -96,7 +97,8 @@ class ExoStateHolder(
 	private val syncManager: SyncManager,
 	private val sessionManager: SessionManager,
 	private val connectivityManager: ConnectivityManager,
-	private val downloadManager: DownloadManager
+	private val downloadManager: DownloadManager,
+	private val streamCacheManager: StreamCacheManager
 ) {
 	private val mutex = Mutex()
 	private val listenerScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -301,7 +303,8 @@ class ExoStateHolder(
 				preferenceManager = preferenceManager,
 				connectivityManager = connectivityManager,
 				downloadManager = downloadManager,
-				sessionManager = sessionManager
+				sessionManager = sessionManager,
+				streamCacheManager = streamCacheManager
 			)
 
 		player = ExoPlayer.Builder(

@@ -6,6 +6,7 @@
 
 package paige.navic.playback.exoplayer.impl.source
 
+import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.ExperimentalApi
@@ -24,6 +25,8 @@ import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.manager.session.supportsFeature
 import paige.navic.domain.server.ServerFeature
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
+import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
+import java.io.File
 
 /**
  * this uses [TimeOffsetMediaSource] for OpenSubsonic transcode streams
@@ -39,7 +42,8 @@ internal class NavicMediaSourceFactory(
 	private val preferenceManager: PreferenceManager,
 	private val connectivityManager: ConnectivityManager,
 	private val downloadManager: DownloadManager,
-	private val sessionManager: SessionManager
+	private val sessionManager: SessionManager,
+	private val streamCacheManager: StreamCacheManager
 ) : MediaSource.Factory {
 	override fun createMediaSource(mediaItem: MediaItem): MediaSource {
 		val uri = mediaItem.localConfiguration?.uri
@@ -60,9 +64,19 @@ internal class NavicMediaSourceFactory(
 			?.takeIf { downloadable && !downloaded }
 			?.let { sessionManager.provider.getHlsStreamUrl(it, bitrateKbps, format) }
 
+		// a fully written transcode is just a local file, so play it like one
+		val cachedTranscode = songId
+			?.takeIf { downloadable && !downloaded && (bitrateKbps > 0 || format != null) }
+			?.let { streamCacheManager.transcodeFileFor(it, bitrateKbps, format) }
+			?.takeIf(File::exists)
+
 		return when {
 			hlsUrl != null -> delegate.createMediaSource(
 				mediaItem.buildUpon().setUri(hlsUrl).build()
+			)
+
+			cachedTranscode != null -> delegate.createMediaSource(
+				mediaItem.buildUpon().setUri(Uri.fromFile(cachedTranscode)).build()
 			)
 
 			songId != null &&

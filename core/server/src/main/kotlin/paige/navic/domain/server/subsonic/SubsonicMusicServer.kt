@@ -302,10 +302,12 @@ class SubsonicMusicServer(
 			maxBitRate = bitrateKbps,
 			format
 		)
+		// only worth asking the server when we actually asked for a transcode, this
+		// mirrors the condition NavicMediaSourceFactory uses to pick its seeking strategy
+		if (skipTranscodeDecisions || (bitrateKbps <= 0 && format == null)) return directUrl
+
 		val supportedFeatures = features ?: serverInfo().features
-		if (ServerFeature.TRANSCODE_DECISION !in supportedFeatures || skipTranscodeDecisions) {
-			return directUrl
-		}
+		if (ServerFeature.TRANSCODE_DECISION !in supportedFeatures) return directUrl
 
 		val decision = call {
 			client.getTranscodeDecision(
@@ -317,17 +319,16 @@ class SubsonicMusicServer(
 		val shouldTranscode = !decision.canDirectPlay &&
 			decision.canTranscode &&
 			decision.transcodeParams != null
-		if (shouldTranscode) {
-			call {
-				client.getTranscodeStreamUrl(
-					id,
-					MediaType.SONG,
-					0,
-					decision.transcodeParams!!
-				)
-			}
+		return if (shouldTranscode) {
+			client.getTranscodeStreamUrl(
+				id,
+				MediaType.SONG,
+				0,
+				decision.transcodeParams!!
+			)
+		} else {
+			directUrl
 		}
-		return directUrl
 	}
 
 	override fun getCoverArtUrl(id: String, size: String?): String =

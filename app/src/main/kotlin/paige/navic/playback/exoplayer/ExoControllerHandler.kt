@@ -45,6 +45,7 @@ import paige.navic.domain.model.DomainSongArtist
 import paige.navic.domain.model.settings.ExplicitContentPlayback
 import paige.navic.domain.model.settings.ReplayGainMode
 import paige.navic.domain.repository.SongRepository
+import paige.navic.playback.PlaybackUtils
 import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource.Companion.HQ_ARTWORK_SIZE
@@ -114,22 +115,17 @@ class ExoControllerHandler(
 		if (audioGroups != null) {
 			for (i in 0 until audioGroups.length) {
 				if (audioGroups.isTrackSelected(i)) {
-					val currentItem = controller.currentMediaItem ?: return
-
 					val format = audioGroups.getTrackFormat(i)
 					Logger.i("MediaPlayer", "active track format: $format")
 
 					scope.launch(Dispatchers.IO) {
 						val currentSong = state.value.currentSong
-						val isTranscoded = currentItem.requestMetadata
-							.mediaUri
-							?.getQueryParameter(
-								NavicDataSource.PARAM_TRANSCODE
-							) == "1"
+						val isTranscoded = format.isTranscoded(currentSong)
 
 						state.update { current ->
 							current.copy(
 								playbackBitrate = format.bitrate.takeIf { it != Format.NO_VALUE }
+									?: format.averageBitrate.takeIf { it != Format.NO_VALUE }
 									?: if (isTranscoded) {
 										getEstimateBitrate()
 									} else {
@@ -151,6 +147,16 @@ class ExoControllerHandler(
 				}
 			}
 		}
+	}
+
+	/**
+	 * the extractor reports what the server actually sent, so a container that doesn't
+	 * match the file on disk means the server transcoded it
+	 */
+	private fun Format.isTranscoded(song: DomainSong?): Boolean {
+		val sent = sampleMimeType?.let(PlaybackUtils::getPrettyFormatName) ?: return false
+		val stored = song?.fileExtension?.lowercase() ?: return false
+		return sent != stored
 	}
 
 	/**
@@ -543,16 +549,18 @@ class ExoControllerHandler(
 					?: return@withContext null
 
 			return@withContext state.value.currentSong?.let { song ->
+				val (bitrateKbps, format) = NavicDataSource.getCurrentQuality(
+					preferenceManager,
+					connectivityManager
+				)
 				val fileSize = runCatching {
 					downloadManager.getDownloadedFilePath(song.id)?.toFile()
 						?.length()
 						?.takeIf { it > 0L }
 				}.getOrNull()
 					?: streamCacheManager.getSongFileSize(song.id)
-					?: return@let NavicDataSource.getCurrentQuality(
-						preferenceManager,
-						connectivityManager
-					).first.takeIf { it > 0 }?.times(1000)
+					?: streamCacheManager.getTranscodeFileSize(song.id, bitrateKbps, format)
+					?: return@let bitrateKbps.takeIf { it > 0 }?.times(1000)
 
 				if (duration <= 0 || fileSize <= 0) return@let null
 				((fileSize * 8) / duration).toInt()
