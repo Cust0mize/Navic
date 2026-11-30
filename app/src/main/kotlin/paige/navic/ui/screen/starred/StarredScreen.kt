@@ -39,7 +39,6 @@ import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.core.UiState
-import paige.navic.ui.navigation.PersistentViewModelStoreOwner
 import paige.navic.ui.screen.album.viewmodel.AlbumListViewModel
 import paige.navic.ui.screen.artist.viewmodel.ArtistListViewModel
 import paige.navic.ui.screen.song.viewmodel.SongListViewModel
@@ -47,8 +46,6 @@ import paige.navic.ui.screen.starred.component.StarredScreenContent
 
 @Composable
 fun StarredScreen() {
-	val persistentViewModelStoreOwner = koinInject<PersistentViewModelStoreOwner>()
-
 	val songsViewModel = koinViewModel<SongListViewModel>(
 		key = "starredSongs",
 		parameters = {
@@ -56,34 +53,29 @@ fun StarredScreen() {
 				DomainSongListType.FrequentlyPlayed,
 				setOf(DomainFilter.Starred)
 			)
-		},
-		viewModelStoreOwner = persistentViewModelStoreOwner
+		}
 	)
 	val songsState by songsViewModel.uiState.collectAsStateWithLifecycle()
 	val songsLazyItems = songsState.data?.items?.collectAsLazyPagingItems()
 
 	val albumsViewModel = koinViewModel<AlbumListViewModel>(
-		key = "starredAlbums",
 		parameters = {
 			parametersOf(
 				DomainAlbumListType.AlphabeticalByArtist,
 				setOf(DomainFilter.Starred)
 			)
-		},
-		viewModelStoreOwner = persistentViewModelStoreOwner
+		}
 	)
 	val albumsState by albumsViewModel.uiState.collectAsStateWithLifecycle()
 	val albumsLazyItems = albumsState.data?.items?.collectAsLazyPagingItems()
 
 	val artistsViewModel = koinViewModel<ArtistListViewModel>(
-		key = "starredArtists",
 		parameters = {
 			parametersOf(
 				DomainArtistListType.AlphabeticalByName,
 				setOf(DomainFilter.Starred)
 			)
-		},
-		viewModelStoreOwner = persistentViewModelStoreOwner
+		}
 	)
 	val artistsState by artistsViewModel.uiState.collectAsStateWithLifecycle()
 	val artistsLazyItems = artistsState.data?.items?.collectAsLazyPagingItems()
