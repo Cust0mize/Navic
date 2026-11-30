@@ -21,9 +21,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -40,13 +38,10 @@ import org.koin.core.parameter.parametersOf
 import paige.navic.R
 import paige.navic.R.string.info_no_albums
 import paige.navic.domain.model.DomainAlbumListType
-import paige.navic.domain.model.DomainSongCollection
 import paige.navic.domain.model.settings.ListViewMode
-import paige.navic.playback.PlayerRepository
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.AlphabeticalScroller
 import paige.navic.ui.component.common.ContentUnavailable
-import paige.navic.ui.component.dialog.ShareSheet
 import paige.navic.ui.component.layout.ArtGrid
 import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.PullToRefreshBox
@@ -59,6 +54,10 @@ import paige.navic.ui.screen.album.component.AlbumListScreenGridItem
 import paige.navic.ui.screen.album.component.AlbumListScreenListItem
 import paige.navic.ui.screen.album.component.AlbumListScreenSortButton
 import paige.navic.ui.screen.album.viewmodel.AlbumListViewModel
+import paige.navic.ui.screen.library.dialog.LibraryDialog
+import paige.navic.ui.screen.library.dialog.LibraryDialogActions
+import paige.navic.ui.screen.library.dialog.LibraryDialogHost
+import paige.navic.ui.screen.library.dialog.LibraryDialogViewModel
 import paige.navic.ui.util.withoutTop
 import paige.navic.ui.viewmodel.RootViewModel
 
@@ -79,7 +78,9 @@ fun AlbumListScreen(
 			koinInject<PersistentViewModelStoreOwner>()
 		}
 	)
-	val player = koinInject<PlayerRepository>()
+	val dialogViewModel = koinViewModel<LibraryDialogViewModel>()
+	val dialog by dialogViewModel.dialog.collectAsStateWithLifecycle()
+
 	val selectedSorting by viewModel.listType.collectAsStateWithLifecycle()
 	val selectedReversed by viewModel.selectedReversed.collectAsStateWithLifecycle()
 	val selectedFilters by viewModel.selectedFilters.collectAsStateWithLifecycle()
@@ -87,8 +88,6 @@ fun AlbumListScreen(
 	val state by viewModel.uiState.collectAsStateWithLifecycle()
 	val lazyPagingItems = state.data?.items?.collectAsLazyPagingItems()
 
-	val selectedAlbum = state.data?.selected
-	var shareId by remember { mutableStateOf<String?>(null) }
 	val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
 	val actions: @Composable RowScope.() -> Unit = {
@@ -196,67 +195,17 @@ fun AlbumListScreen(
 										AlbumListScreenGridItem(
 											modifier = Modifier.animateItem(),
 											album = album,
-											selected = album == selectedAlbum,
-											starred = album.starredAt != null,
-											onSelect = {
-												viewModel.selected = album
-											},
-											onDeselect = {
-												viewModel.selected = null
-											},
-											onSetStarred = {
-												viewModel.starAlbum(it)
-											},
-											onSetShareId = {
-												shareId = it
-											},
-											onPlayNext = {
-												if (selectedAlbum != null) player.playNext(
-													selectedAlbum as DomainSongCollection
-												)
-											},
-											onAddToQueue = {
-												if (selectedAlbum != null) {
-													player.appendQueue(
-														selectedAlbum as DomainSongCollection
-													)
-												}
-											},
-											rating = selectedAlbum?.userRating ?: 0,
-											onSetRating = { it: Int -> viewModel.setRating(it) }
+											onLongClick = {
+												dialogViewModel.show(LibraryDialog.AlbumSheet(album))
+											}
 										)
 									} else {
 										AlbumListScreenListItem(
 											modifier = Modifier.animateItem(),
 											album = album,
-											selected = album == selectedAlbum,
-											starred = selectedAlbum?.starredAt != null,
-											onSelect = {
-												viewModel.selected = album
-											},
-											onDeselect = {
-												viewModel.selected = null
-											},
-											onSetStarred = {
-												viewModel.starAlbum(it)
-											},
-											onSetShareId = { newShareId: String ->
-												shareId = newShareId
-											},
-											onPlayNext = {
-												if (selectedAlbum != null) player.playNext(
-													selectedAlbum as DomainSongCollection
-												)
-											},
-											onAddToQueue = {
-												if (selectedAlbum != null) {
-													player.appendQueue(
-														selectedAlbum as DomainSongCollection
-													)
-												}
-											},
-											rating = selectedAlbum?.userRating ?: 0,
-											onSetRating = { it: Int -> viewModel.setRating(it) }
+											onLongClick = {
+												dialogViewModel.show(LibraryDialog.AlbumSheet(album))
+											}
 										)
 									}
 								}
@@ -272,67 +221,17 @@ fun AlbumListScreen(
 									AlbumListScreenGridItem(
 										modifier = Modifier.animateItem(),
 										album = album,
-										selected = album == selectedAlbum,
-										starred = album.starredAt != null,
-										onSelect = {
-											viewModel.selected = album
-										},
-										onDeselect = {
-											viewModel.selected = null
-										},
-										onSetStarred = {
-											viewModel.starAlbum(it)
-										},
-										onSetShareId = {
-											shareId = it
-										},
-										onPlayNext = {
-											if (selectedAlbum != null) player.playNext(
-												selectedAlbum as DomainSongCollection
-											)
-										},
-										onAddToQueue = {
-											if (selectedAlbum != null) {
-												player.appendQueue(
-													selectedAlbum as DomainSongCollection
-												)
-											}
-										},
-										rating = selectedAlbum?.userRating ?: 0,
-										onSetRating = { it: Int -> viewModel.setRating(it) }
+										onLongClick = {
+											dialogViewModel.show(LibraryDialog.AlbumSheet(album))
+										}
 									)
 								} else {
 									AlbumListScreenListItem(
 										modifier = Modifier.animateItem(),
 										album = album,
-										selected = album == selectedAlbum,
-										starred = album.starredAt != null,
-										onSelect = {
-											viewModel.selected = album
-										},
-										onDeselect = {
-											viewModel.selected = null
-										},
-										onSetStarred = {
-											viewModel.starAlbum(it)
-										},
-										onSetShareId = { newShareId: String ->
-											shareId = newShareId
-										},
-										onPlayNext = {
-											if (selectedAlbum != null) player.playNext(
-												selectedAlbum as DomainSongCollection
-											)
-										},
-										onAddToQueue = {
-											if (selectedAlbum != null) {
-												player.appendQueue(
-													selectedAlbum as DomainSongCollection
-												)
-											}
-										},
-										rating = selectedAlbum?.userRating ?: 0,
-										onSetRating = { it: Int -> viewModel.setRating(it) }
+										onLongClick = {
+											dialogViewModel.show(LibraryDialog.AlbumSheet(album))
+										}
 									)
 								}
 							}
@@ -356,8 +255,13 @@ fun AlbumListScreen(
 		}
 	}
 
-	ShareSheet(
-		id = shareId,
-		onDismissRequest = { shareId = null }
+	LibraryDialogHost(
+		dialog = dialog,
+		onDismiss = dialogViewModel::dismiss,
+		onShow = dialogViewModel::show,
+		actions = LibraryDialogActions(
+			setAlbumStarred = { id, starred -> viewModel.starAlbum(id, starred) },
+			setAlbumRating = { id, rating -> viewModel.setRating(id, rating) }
+		)
 	)
 }

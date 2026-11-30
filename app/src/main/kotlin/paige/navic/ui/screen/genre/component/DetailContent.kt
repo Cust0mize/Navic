@@ -40,36 +40,16 @@ import paige.navic.ui.util.withoutTop
 fun GenreDetailScreenContent(
 	genreName: String,
 	innerPadding: PaddingValues,
-	onSetShareId: (String) -> Unit,
 	isOnline: Boolean,
 
 	songs: LazyPagingItems<DomainSong>,
-	selectedSong: DomainSong?,
-	selectedSongRating: Int,
 	allDownloads: List<DownloadEntity>,
 	onSelectSong: (DomainSong) -> Unit,
-	onClearSongSelection: () -> Unit,
-	onAddSongStar: () -> Unit,
-	onRemoveSongStar: () -> Unit,
-	onPlaySongNext: (DomainSong) -> Unit,
-	onAddSongToQueue: (DomainSong) -> Unit,
 	onPlaySong: (Int) -> Unit,
-	onSetSongRating: (Int) -> Unit,
-	onDownloadSong: (DomainSong) -> Unit,
-	onCancelDownloadSong: (DomainSong) -> Unit,
-	onDeleteDownloadSong: (DomainSong) -> Unit,
 
 	// albums
 	albumsState: LazyPagingItems<DomainAlbum>,
-	selectedAlbum: DomainAlbum?,
-	selectedAlbumIsStarred: Boolean,
-	selectedAlbumRating: Int,
 	onSelectAlbum: (DomainAlbum) -> Unit,
-	onClearAlbumSelection: () -> Unit,
-	onStarSelectedAlbum: (Boolean) -> Unit,
-	onRateSelectedAlbum: (Int) -> Unit,
-	onPlayAlbumNext: () -> Unit,
-	onAddAlbumToQueue: () -> Unit,
 ) {
 	val downloadsMap = remember(allDownloads) { allDownloads.associateBy { it.songId } }
 
@@ -112,23 +92,10 @@ fun GenreDetailScreenContent(
 					val download = downloadsMap[song.id]
 					SongRow(
 						song = song,
-						selected = selectedSong == song,
 						onClick = { onPlaySong(index) },
 						onLongClick = { onSelectSong(song) },
-						onDismissRequest = { onClearSongSelection() },
-						starredState = song.starredAt != null,
-						onAddStar = onAddSongStar,
-						onRemoveStar = onRemoveSongStar,
 						download = download,
-						onDownload = { onDownloadSong(song) },
-						onCancelDownload = { onCancelDownloadSong(song) },
-						onDeleteDownload = { onDeleteDownloadSong(song) },
-						onPlayNext = { onPlaySongNext(song) },
-						onAddToQueue = { onAddSongToQueue(song) },
-						onShare = { onSetShareId(song.id) },
-						isOnline = isOnline,
-						rating = selectedSongRating,
-						onSetRating = { onSetSongRating(it) }
+						isOnline = isOnline
 					)
 				}
 			}
@@ -145,16 +112,7 @@ fun GenreDetailScreenContent(
 					.animateItem()
 					.width(150.dp),
 				album = album,
-				selected = album == selectedAlbum,
-				starred = selectedAlbumIsStarred,
-				onSelect = { onSelectAlbum(album) },
-				onDeselect = onClearAlbumSelection,
-				onSetStarred = onStarSelectedAlbum,
-				onSetShareId = onSetShareId,
-				onPlayNext = onPlayAlbumNext,
-				onAddToQueue = onAddAlbumToQueue,
-				rating = selectedAlbumRating,
-				onSetRating = onRateSelectedAlbum
+				onLongClick = { onSelectAlbum(album) }
 			)
 		}
 	}

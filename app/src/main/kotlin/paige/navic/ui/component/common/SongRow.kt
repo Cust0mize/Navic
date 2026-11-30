@@ -20,9 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -30,28 +27,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.dropUnlessResumed
-import kotlinx.collections.immutable.persistentListOf
 import org.koin.compose.koinInject
 import paige.navic.R
 import paige.navic.database.entity.DownloadEntity
 import paige.navic.database.entity.DownloadStatus
-import paige.navic.di.LocalNavStack
 import paige.navic.preferences.PreferenceManager
 import paige.navic.domain.model.DomainExplicitStatus
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.settings.ExplicitContentPlayback
 import paige.navic.playback.PlayerRepository
-import paige.navic.ui.component.dialog.QueueDuplicateDialog
-import paige.navic.ui.component.sheet.SongSheet
 import paige.navic.icons.Icons
 import paige.navic.icons.filled.Star
 import paige.navic.icons.outlined.Check
 import paige.navic.icons.outlined.DownloadOff
 import paige.navic.icons.outlined.Lock
 import paige.navic.icons.outlined.Offline
-import paige.navic.ui.navigation.Screen
-import paige.navic.ui.screen.playlist.dialog.PlaylistUpdateDialog
 import paige.navic.ui.util.InlineExplicitIcon
 import paige.navic.ui.util.buildSongInfoString
 
@@ -59,32 +49,14 @@ import paige.navic.ui.util.buildSongInfoString
 fun SongRow(
 	modifier: Modifier = Modifier,
 	song: DomainSong,
-	selected: Boolean = false,
-	onClick: (() -> Unit),
-	onLongClick: (() -> Unit),
+	onClick: () -> Unit,
+	onLongClick: () -> Unit,
 	isOnline: Boolean = false,
-	onDismissRequest: () -> Unit,
-	onRemoveStar: () -> Unit,
-	onAddStar: () -> Unit,
-	onShare: () -> Unit,
-	starredState: Boolean,
-	download: DownloadEntity? = null,
-	onDownload: () -> Unit,
-	onCancelDownload: () -> Unit,
-	onDeleteDownload: () -> Unit,
-	onPlayNext: () -> Unit,
-	onAddToQueue: () -> Unit,
-	rating: Int,
-	onSetRating: (Int) -> Unit
+	download: DownloadEntity? = null
 ) {
 	val preferenceManager = koinInject<PreferenceManager>()
 	val player = koinInject<PlayerRepository>()
 	val playerState by player.uiState.collectAsStateWithLifecycle()
-
-	val backStack = LocalNavStack.current
-	var playlistDialogShown by rememberSaveable { mutableStateOf(false) }
-	var duplicateQueueDialogShown by rememberSaveable { mutableStateOf(false) }
-	var duplicateQueueDialogShownPlayNext by rememberSaveable { mutableStateOf(false) }
 
 	val isDownloaded = download?.status == DownloadStatus.DOWNLOADED
 	val isCurrentTrack = playerState.currentSong?.id == song.id
@@ -136,7 +108,7 @@ fun SongRow(
 		},
 		trailingContent = {
 			Row(verticalAlignment = Alignment.CenterVertically) {
-				if (starredState) {
+				if (song.starredAt != null) {
 					Icon(
 						Icons.Filled.Star,
 						null,
@@ -201,71 +173,6 @@ fun SongRow(
 					)
 				}
 			}
-		}
-	)
-
-	if (selected) {
-		SongSheet(
-			onDismissRequest = onDismissRequest,
-			song = song,
-			starred = starredState,
-			rating = rating,
-			onSetStarred = { starred ->
-				if (starred) onAddStar() else onRemoveStar()
-			},
-			onShare = onShare,
-			onPlayNext = {
-				if (player.checkDuplicate(song.id, preferenceManager)) {
-					duplicateQueueDialogShown = true
-					duplicateQueueDialogShownPlayNext = true
-				} else {
-					onPlayNext()
-				}
-			},
-			onAddToQueue = {
-				if (player.checkDuplicate(song.id, preferenceManager)) {
-					duplicateQueueDialogShown = true
-					duplicateQueueDialogShownPlayNext = false
-				} else {
-					onAddToQueue()
-				}
-			},
-			onTrackInfo = dropUnlessResumed {
-				backStack.add(Screen.SongDetailScreen(song.id, song.coverArtId))
-			},
-			onViewAlbum = dropUnlessResumed {
-				backStack.add(
-					Screen.CollectionDetail(
-						collectionId = song.albumId as String
-					)
-				)
-			},
-			onAddToPlaylist = {
-				playlistDialogShown = true
-			},
-			downloadStatus = download?.status,
-			onDownload = onDownload,
-			onCancelDownload = onCancelDownload,
-			onDeleteDownload = onDeleteDownload,
-			onSetRating = onSetRating
-		)
-	}
-
-	if (playlistDialogShown) {
-		PlaylistUpdateDialog(
-			songIds = persistentListOf(song.id),
-			onDismissRequest = { playlistDialogShown = false }
-		)
-	}
-
-	QueueDuplicateDialog(
-		showDialog = duplicateQueueDialogShown,
-		onDismissRequest = {
-			duplicateQueueDialogShown = false
-			onDismissRequest()
-		},
-		onConfirm = {
-			if (duplicateQueueDialogShownPlayNext) onPlayNext() else onAddToQueue()
 		}
 	)
 }

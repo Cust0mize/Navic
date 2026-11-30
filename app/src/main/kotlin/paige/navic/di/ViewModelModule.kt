@@ -23,6 +23,7 @@ import paige.navic.ui.screen.artist.viewmodel.ArtistListViewModel
 import paige.navic.ui.screen.chat.viewmodel.ChatViewModel
 import paige.navic.ui.screen.collection.viewmodel.CollectionDetailViewModel
 import paige.navic.ui.screen.genre.viewmodel.GenreListViewModel
+import paige.navic.ui.screen.library.dialog.LibraryDialogViewModel
 import paige.navic.ui.screen.login.viewmodel.LoginViewModel
 import paige.navic.ui.screen.lyrics.viewmodel.LyricsScreenViewModel
 import paige.navic.ui.screen.nowPlaying.viewmodel.NowPlayingViewModel
@@ -146,6 +147,7 @@ val viewModelModule = module {
 		)
 	}
 	viewModelOf(::PlaylistListViewModel)
+	viewModelOf(::LibraryDialogViewModel)
 	viewModelOf(::QueueViewModel)
 	viewModelOf(::ShareListViewModel)
 	viewModelOf(::DeletionViewModel)

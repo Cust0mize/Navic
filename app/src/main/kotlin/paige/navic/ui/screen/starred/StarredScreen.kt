@@ -13,10 +13,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,18 +25,18 @@ import paige.navic.R
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtistListType
 import paige.navic.domain.model.DomainFilter
-import paige.navic.domain.model.DomainSong
-import paige.navic.domain.model.DomainSongCollection
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.playback.PlayerRepository
-import paige.navic.ui.component.dialog.QueueDuplicateDialog
-import paige.navic.ui.component.dialog.ShareSheet
 import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.core.UiState
 import paige.navic.ui.screen.album.viewmodel.AlbumListViewModel
 import paige.navic.ui.screen.artist.viewmodel.ArtistListViewModel
+import paige.navic.ui.screen.library.dialog.LibraryDialog
+import paige.navic.ui.screen.library.dialog.LibraryDialogActions
+import paige.navic.ui.screen.library.dialog.LibraryDialogHost
+import paige.navic.ui.screen.library.dialog.LibraryDialogViewModel
 import paige.navic.ui.screen.song.viewmodel.SongListViewModel
 import paige.navic.ui.screen.starred.component.StarredScreenContent
 
@@ -80,11 +76,10 @@ fun StarredScreen() {
 	val artistsState by artistsViewModel.uiState.collectAsStateWithLifecycle()
 	val artistsLazyItems = artistsState.data?.items?.collectAsLazyPagingItems()
 
-	var shareId by rememberSaveable { mutableStateOf<String?>(null) }
+	val dialogViewModel = koinViewModel<LibraryDialogViewModel>()
+	val dialog by dialogViewModel.dialog.collectAsStateWithLifecycle()
 
 	val player = koinInject<PlayerRepository>()
-
-	var songToQueue by remember { mutableStateOf<DomainSong?>(null) }
 
 	Scaffold(
 		topBar = { NestedTopBar({ Text(stringResource(R.string.title_starred)) }) },
@@ -109,68 +104,34 @@ fun StarredScreen() {
 			},
 			key = listOf(albumsState, artistsState, songsState)
 		) {
-			val selectedAlbum = albumsState.data?.selected
-			val selectedArtist = artistsState.data?.selected
-
 			StarredScreenContent(
 				innerPadding = innerPadding,
 				isLoading = isLoading,
-				onSetShareId = { shareId = it },
+
 				songs = songsLazyItems,
-				selectedSong = songsState.data?.selected,
-				onSelectSong = {
-					songsViewModel.selected = it
-				},
-				onClearSongSelection = { songsViewModel.clear() },
-				onAddSongStar = { songsViewModel.starSong(true) },
-				onRemoveSongStar = { songsViewModel.starSong(false) },
-				selectedSongRating = songsState.data?.selected?.userRating ?: 0,
-				onSetSongRating = { songsViewModel.rateSelectedSong(it) },
+				onSelectSong = { dialogViewModel.show(LibraryDialog.SongSheet(it)) },
 
 				albums = albumsLazyItems,
-				selectedAlbum = selectedAlbum,
-				selectedAlbumIsStarred = selectedAlbum?.starredAt != null,
-				selectedAlbumRating = albumsState.data?.selected?.userRating ?: 0,
-				onSelectAlbum = {
-					albumsViewModel.selected = it
-				},
-				onClearAlbumSelection = {
-					albumsViewModel.selected = null
-				},
-				onStarSelectedAlbum = { albumsViewModel.starAlbum(it) },
-				onPlayAlbumNext = { if (selectedAlbum != null) player.playNext(selectedAlbum as DomainSongCollection) },
-				onAddAlbumToQueue = { if (selectedAlbum != null) player.appendQueue(selectedAlbum as DomainSongCollection) },
-				onRateSelectedAlbum = { albumsViewModel.setRating(it) },
+				onSelectAlbum = { dialogViewModel.show(LibraryDialog.AlbumSheet(it)) },
 
 				artists = artistsLazyItems,
-				selectedArtist = artistsState.data?.selected,
-				// TODO: artist albums
-				selectedArtistAlbums = emptyList(),
-				selectedArtistIsStarred = false,
-				onSelectArtist = { artistsViewModel.selectArtist(it) },
-				onClearArtistSelection = { artistsViewModel.clearSelection() },
-				onStarSelectedArtist = { artistsViewModel.starArtist(it) },
-				onPlayArtistNext = {
-					if (selectedArtist != null) artistsViewModel.playArtistAlbumsNext(
-						player
-					)
-				},
-				onAddArtistToQueue = {
-					if (selectedArtist != null) artistsViewModel.addArtistAlbumsToQueue(
-						player
-					)
-				},
+				onSelectArtist = { dialogViewModel.show(LibraryDialog.ArtistSheet(it)) },
 			)
 		}
 	}
 
-	ShareSheet(
-		id = shareId,
-		onDismissRequest = { shareId = null }
-	)
-
-	QueueDuplicateDialog(
-		song = songToQueue,
-		onDismissRequest = { songToQueue = null }
+	LibraryDialogHost(
+		dialog = dialog,
+		onDismiss = dialogViewModel::dismiss,
+		onShow = dialogViewModel::show,
+		actions = LibraryDialogActions(
+			setAlbumStarred = { id, starred -> albumsViewModel.starAlbum(id, starred) },
+			setAlbumRating = { id, rating -> albumsViewModel.setRating(id, rating) },
+			setArtistStarred = { id, starred -> artistsViewModel.starArtist(id, starred) },
+			playArtistNext = { artistsViewModel.playArtistAlbumsNext(player, it) },
+			addArtistToQueue = { artistsViewModel.addArtistAlbumsToQueue(player, it) },
+			setSongStarred = { id, starred -> songsViewModel.starSong(id, starred) },
+			setSongRating = { id, rating -> songsViewModel.rateSong(id, rating) }
+		)
 	)
 }

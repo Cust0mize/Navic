@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
-import paige.navic.domain.model.DomainSong
 import paige.navic.domain.repository.SearchRepository
 import paige.navic.domain.repository.SongRepository
 import paige.navic.ui.core.UiState
@@ -36,15 +35,6 @@ class SearchViewModel(
 
 	val searchHistory: StateFlow<List<String>>
 		field = MutableStateFlow<List<String>>(emptyList())
-
-	val selectedSong: StateFlow<DomainSong?>
-		field = MutableStateFlow(null)
-
-	val selectedSongIsStarred: StateFlow<Boolean>
-		field = MutableStateFlow(false)
-
-	val selectedSongRating: StateFlow<Int>
-		field = MutableStateFlow(0)
 
 	val searchQuery = TextFieldState()
 
@@ -90,39 +80,23 @@ class SearchViewModel(
 		searchHistory.value = current
 	}
 
-	fun selectSong(song: DomainSong) {
+	fun starSong(songId: String, starred: Boolean) {
 		viewModelScope.launch {
-			selectedSong.value = song
-			selectedSongIsStarred.value = songRepository.isSongStarred(song.id)
-			selectedSongRating.value = songRepository.getSongRating(song.id)
-		}
-	}
-
-	fun starSelectedSong(starred: Boolean) {
-		viewModelScope.launch {
-			val selection = selectedSong.value ?: return@launch
 			runCatching {
 				if (starred) {
-					songRepository.starSong(selection.id)
+					songRepository.starSong(songId)
 				} else {
-					songRepository.unstarSong(selection.id)
+					songRepository.unstarSong(songId)
 				}
-				selectedSongIsStarred.value = starred
 			}
 		}
 	}
 
-	fun rateSelectedSong(rating: Int) {
+	fun rateSong(songId: String, rating: Int) {
 		viewModelScope.launch {
-			val selection = selectedSong.value ?: return@launch
 			runCatching {
-				songRepository.rateSong(selection.id, rating)
-				selectedSongRating.value = rating
+				songRepository.rateSong(songId, rating)
 			}
 		}
-	}
-
-	fun clearSelectedSong() {
-		selectedSong.value = null
 	}
 }

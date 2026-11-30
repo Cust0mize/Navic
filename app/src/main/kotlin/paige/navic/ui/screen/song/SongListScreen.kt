@@ -20,9 +20,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -44,10 +42,6 @@ import paige.navic.domain.model.toDomainFilters
 import paige.navic.playback.PlayerRepository
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.ContentUnavailable
-import paige.navic.ui.component.dialog.DeleteDownloadTarget
-import paige.navic.ui.component.dialog.QueueDuplicateDialog
-import paige.navic.ui.component.dialog.ShareSheet
-import paige.navic.ui.component.dialog.rememberDownloadDeletionHandler
 import paige.navic.ui.component.layout.ArtGridPlaceholder
 import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.PullToRefreshBox
@@ -55,6 +49,10 @@ import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.component.layout.RootTopBar
 import paige.navic.ui.core.UiState
 import paige.navic.ui.navigation.PersistentViewModelStoreOwner
+import paige.navic.ui.screen.library.dialog.LibraryDialog
+import paige.navic.ui.screen.library.dialog.LibraryDialogActions
+import paige.navic.ui.screen.library.dialog.LibraryDialogHost
+import paige.navic.ui.screen.library.dialog.LibraryDialogViewModel
 import paige.navic.ui.screen.song.component.SongListScreenItem
 import paige.navic.ui.screen.song.component.SongListScreenSortButton
 import paige.navic.ui.screen.song.viewmodel.SongListViewModel
@@ -78,6 +76,8 @@ fun SongListScreen(
 	)
 	val preferenceManager = koinInject<PreferenceManager>()
 	val player = koinInject<PlayerRepository>()
+	val dialogViewModel = koinViewModel<LibraryDialogViewModel>()
+	val dialog by dialogViewModel.dialog.collectAsStateWithLifecycle()
 	val state by viewModel.uiState.collectAsStateWithLifecycle()
 	val lazyPagingItems = state.data?.items?.collectAsLazyPagingItems()
 	val downloadManager = koinInject<DownloadManager>()
@@ -89,9 +89,15 @@ fun SongListScreen(
 		initialValue = emptyList()
 	)
 
-	var shareId by remember { mutableStateOf<String?>(null) }
-	var songToQueue by remember { mutableStateOf<DomainSong?>(null) }
-	val downloadDeletionHandler = rememberDownloadDeletionHandler()
+	val queueSong: (DomainSong, Boolean) -> Unit = { song, playNext ->
+		if (player.checkDuplicate(song.id, preferenceManager)) {
+			dialogViewModel.show(LibraryDialog.QueueDuplicate(song, playNext))
+		} else if (playNext) {
+			player.playNextSingle(song)
+		} else {
+			player.addToQueueSingle(song)
+		}
+	}
 	val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
 	val actions: @Composable RowScope.() -> Unit = {
@@ -166,49 +172,13 @@ fun SongListScreen(
 						SongListScreenItem(
 							modifier = Modifier.animateItem(),
 							song = song,
-							selected = song == state.data?.selected,
-							starred = song.starredAt != null,
-							rating = song.userRating ?: 0,
-							onSelect = {
-								viewModel.selected = song
+							onClick = { player.playNow(song) },
+							onLongClick = {
+								dialogViewModel.show(LibraryDialog.SongSheet(song))
 							},
-							onDeselect = {
-								viewModel.clear()
-							},
-							onSetStarred = {
-								viewModel.starSong(it)
-							},
-							onSetShareId = {
-								shareId = it
-							},
-							onPlayNext = {
-								if (player.checkDuplicate(song.id, preferenceManager)) {
-									songToQueue = song
-								} else {
-									player.playNextSingle(song)
-								}
-							},
-							onAddToQueue = {
-								if (player.checkDuplicate(song.id, preferenceManager)) {
-									songToQueue = song
-								} else {
-									player.addToQueueSingle(song)
-								}
-							},
-							onClick = {
-								player.playNow(song)
-							},
-							onSetRating = { it: Int -> viewModel.rateSelectedSong(it) },
-							download = download,
-							onDownload = {
-								downloadManager.downloadSong(song.id)
-							},
-							onCancelDownload = {
-								downloadManager.cancelDownload(song.id)
-							},
-							onDeleteDownload = {
-								downloadDeletionHandler.requestDelete(DeleteDownloadTarget.Single(song.id, song.title))
-							}
+							onPlayNext = { queueSong(song, true) },
+							onAddToQueue = { queueSong(song, false) },
+							download = download
 						)
 					}
 				} else if (isLoading) {
@@ -226,13 +196,13 @@ fun SongListScreen(
 		}
 	}
 
-	ShareSheet(
-		id = shareId,
-		onDismissRequest = { shareId = null }
-	)
-
-	QueueDuplicateDialog(
-		song = songToQueue,
-		onDismissRequest = { songToQueue = null }
+	LibraryDialogHost(
+		dialog = dialog,
+		onDismiss = dialogViewModel::dismiss,
+		onShow = dialogViewModel::show,
+		actions = LibraryDialogActions(
+			setSongStarred = { id, starred -> viewModel.starSong(id, starred) },
+			setSongRating = { id, rating -> viewModel.rateSong(id, rating) }
+		)
 	)
 }

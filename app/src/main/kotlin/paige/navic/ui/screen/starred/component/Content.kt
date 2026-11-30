@@ -26,10 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -40,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.paging.compose.LazyPagingItems
-import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import org.koin.compose.koinInject
 import paige.navic.R
@@ -61,54 +57,27 @@ import paige.navic.ui.component.common.SongRow
 import paige.navic.ui.component.layout.ArtCarousel
 import paige.navic.ui.component.layout.ArtCarouselItem
 import paige.navic.ui.component.layout.ArtGridPlaceholder
-import paige.navic.ui.component.sheet.ArtistSheet
-import paige.navic.ui.component.sheet.CollectionSheet
 import paige.navic.ui.navigation.Screen
-import paige.navic.ui.screen.playlist.dialog.PlaylistUpdateDialog
 
 @Composable
 fun StarredScreenContent(
 	innerPadding: PaddingValues,
 	isLoading: Boolean = false,
-	onSetShareId: (String) -> Unit,
 
 	songs: LazyPagingItems<DomainSong>?,
-	selectedSong: DomainSong?,
-	selectedSongRating: Int,
 	onSelectSong: (DomainSong) -> Unit,
-	onClearSongSelection: () -> Unit,
-	onAddSongStar: () -> Unit,
-	onRemoveSongStar: () -> Unit,
-	onSetSongRating: (Int) -> Unit,
 
 	// albums
 	albums: LazyPagingItems<DomainAlbum>?,
-	selectedAlbum: DomainAlbum?,
-	selectedAlbumIsStarred: Boolean,
-	selectedAlbumRating: Int,
 	onSelectAlbum: (DomainAlbum) -> Unit,
-	onClearAlbumSelection: () -> Unit,
-	onStarSelectedAlbum: (Boolean) -> Unit,
-	onRateSelectedAlbum: (Int) -> Unit,
-	onPlayAlbumNext: () -> Unit,
-	onAddAlbumToQueue: () -> Unit,
 
 	// artists
 	artists: LazyPagingItems<DomainArtist>?,
-	selectedArtist: DomainArtist?,
-	selectedArtistAlbums: List<DomainAlbum>?,
-	selectedArtistIsStarred: Boolean,
 	onSelectArtist: (DomainArtist) -> Unit,
-	onClearArtistSelection: () -> Unit,
-	onStarSelectedArtist: (Boolean) -> Unit,
-	onPlayArtistNext: () -> Unit,
-	onAddArtistToQueue: () -> Unit,
 ) {
 	val backStack = LocalNavStack.current
 
 	val layoutDirection = LocalLayoutDirection.current
-
-	var songIdsToAddToPlaylist by rememberSaveable { mutableStateOf<ImmutableList<String>?>(null) }
 
 	val scrollState = rememberScrollState()
 
@@ -164,13 +133,7 @@ fun StarredScreenContent(
 			if (songCount > 0 && songs != null) {
 				TopSongsList(
 					songs = songs,
-					selectedSong = selectedSong,
-					selectedSongRating = selectedSongRating,
-					onSongSelected = { if (it != null) onSelectSong(it) else onClearSongSelection() },
-					onStarSong = onAddSongStar,
-					onRateSong = onSetSongRating,
-					onUnstarSong = onRemoveSongStar,
-					onShareSong = onSetShareId
+					onSongSelected = onSelectSong
 				)
 			}
 			if (albumCount > 0 && albums != null) {
@@ -188,22 +151,6 @@ fun StarredScreenContent(
 						onClick = dropUnlessResumed {
 							backStack.add(Screen.CollectionDetail(album.id))
 						})
-					if (selectedAlbum == album) {
-						CollectionSheet(
-							onDismissRequest = { onClearAlbumSelection() },
-							collection = album,
-							starred = selectedAlbumIsStarred,
-							onShare = { onSetShareId(album.id) },
-							onPlayNext = onPlayAlbumNext,
-							onAddToQueue = onAddAlbumToQueue,
-							onSetStarred = { onStarSelectedAlbum(!selectedAlbumIsStarred) },
-							onAddAllToPlaylist = {
-								songIdsToAddToPlaylist = selectedAlbum.songs.map { it.id }.toImmutableList()
-							},
-							rating = selectedAlbumRating,
-							onSetRating = onRateSelectedAlbum
-						)
-					}
 				}
 			}
 			if (artistCount == 0 || artists == null) return@Column
@@ -223,40 +170,15 @@ fun StarredScreenContent(
 					onClick = dropUnlessResumed {
 						backStack.add(Screen.ArtistDetail(artist.id))
 					})
-				if (selectedArtist == artist) {
-					ArtistSheet(
-						onDismissRequest = onClearArtistSelection,
-						artist = artist,
-						onPlayNext = onPlayArtistNext,
-						onAddToQueue = onAddArtistToQueue,
-						onAddAllToPlaylist = {
-							songIdsToAddToPlaylist =
-								selectedArtistAlbums?.flatMap { album -> album.songs.map { it.id } }.orEmpty()
-									.toImmutableList()
-						},
-						starred = selectedArtistIsStarred,
-						onSetStarred = { onStarSelectedArtist(!selectedArtistIsStarred) })
-				}
 			}
 		}
-	}
-
-	songIdsToAddToPlaylist?.let {
-		PlaylistUpdateDialog(
-			songIds = it, onDismissRequest = { songIdsToAddToPlaylist = null })
 	}
 }
 
 @Composable
 private fun TopSongsList(
 	songs: LazyPagingItems<DomainSong>,
-	selectedSong: DomainSong?,
-	selectedSongRating: Int,
-	onSongSelected: (DomainSong?) -> Unit,
-	onStarSong: () -> Unit,
-	onRateSong: (Int) -> Unit,
-	onUnstarSong: () -> Unit,
-	onShareSong: (String) -> Unit
+	onSongSelected: (DomainSong) -> Unit
 ) {
 	val backStack = LocalNavStack.current
 
@@ -331,7 +253,6 @@ private fun TopSongsList(
 						SongRow(
 							modifier = Modifier.fillMaxWidth(),
 							song = song,
-							selected = selectedSong == song,
 							onClick = {
 								if (playerState.currentSong?.id != song.id) {
 									player.playNow(pagedSongs, index)
@@ -340,20 +261,8 @@ private fun TopSongsList(
 								}
 							},
 							onLongClick = { onSongSelected(song) },
-							onDismissRequest = { onSongSelected(null) },
-							starredState = song.starredAt != null,
-							onAddStar = onStarSong,
-							onRemoveStar = onUnstarSong,
 							download = download,
-							onDownload = { downloadManager.downloadSong(song.id) },
-							onCancelDownload = { downloadManager.cancelDownload(song.id) },
-							onDeleteDownload = { downloadManager.deleteDownload(song.id) },
-							onPlayNext = { player.playNextSingle(song) },
-							onAddToQueue = { player.addToQueueSingle(song) },
-							onShare = { onShareSong(song.id) },
-							isOnline = isReachable,
-							rating = selectedSongRating,
-							onSetRating = onRateSong
+							isOnline = isReachable
 						)
 					}
 				}

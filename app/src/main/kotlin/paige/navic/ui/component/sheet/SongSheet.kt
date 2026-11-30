@@ -249,7 +249,6 @@ fun SongSheet(
 										target = DeleteDownloadTarget.Single(song.id, song.title),
 										onConfirmed = onDeleteDownload
 									)
-									onDismissRequest()
 								},
 								colors = colors,
 								contentPadding = contentPadding

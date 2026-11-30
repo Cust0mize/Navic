@@ -58,22 +58,20 @@ class SongListViewModel(
 		).cachedIn(viewModelScope)
 	}
 
-	fun starSong(isStarred: Boolean) {
+	fun starSong(songId: String, isStarred: Boolean) {
 		launch {
-			val selection = selected ?: return@launch
 			if (isStarred) {
-				repository.starSong(selection.id)
+				repository.starSong(songId)
 			} else {
-				repository.unstarSong(selection.id)
+				repository.unstarSong(songId)
 			}
 			refreshSongs(false)
 		}
 	}
 
-	fun rateSelectedSong(rating: Int) {
+	fun rateSong(songId: String, rating: Int) {
 		launch {
-			val selection = selected ?: return@launch
-			repository.rateSong(selection.id, rating)
+			repository.rateSong(songId, rating)
 		}
 	}
 

@@ -76,36 +76,27 @@ class ArtistListViewModel(
 		}
 	}
 
-	fun selectArtist(artist: DomainArtist?) {
-		selected = artist
-	}
-
-	fun clearSelection() = selectArtist(null)
-
-	fun starArtist(isStarred: Boolean) {
+	fun starArtist(artistId: String, isStarred: Boolean) {
 		launch {
-			val artist = selected ?: return@launch
-			if (isStarred) repository.starArtist(artist.id) else repository.unstarArtist(artist.id)
+			if (isStarred) repository.starArtist(artistId) else repository.unstarArtist(artistId)
 			refreshArtists(false)
 		}
 	}
 
-	fun addArtistAlbumsToQueue(player: PlayerRepository) {
-		val artist = selected ?: return
+	fun addArtistAlbumsToQueue(player: PlayerRepository, artistId: String) {
 		viewModelScope.launch {
 			val artistAlbums =
-				albumDao.getAlbumsByArtist(artist.id).firstOrNull() ?: emptyList()
+				albumDao.getAlbumsByArtist(artistId).firstOrNull() ?: emptyList()
 			artistAlbums.map { it.toDomainModel() }.forEach { album ->
 				player.appendQueue(album)
 			}
 		}
 	}
 
-	fun playArtistAlbumsNext(player: PlayerRepository) {
-		val artist = selected ?: return
+	fun playArtistAlbumsNext(player: PlayerRepository, artistId: String) {
 		launch {
 			val artistAlbums =
-				albumDao.getAlbumsByArtist(artist.id).firstOrNull() ?: emptyList()
+				albumDao.getAlbumsByArtist(artistId).firstOrNull() ?: emptyList()
 			artistAlbums.map { it.toDomainModel() }.forEach { album ->
 				player.playNext(album)
 			}

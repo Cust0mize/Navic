@@ -30,7 +30,6 @@ import androidx.paging.compose.LazyPagingItems
 import kotlinx.collections.immutable.toImmutableList
 import paige.navic.R
 import paige.navic.database.dao.LetterCount
-import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainArtist
 import paige.navic.domain.model.DomainArtistListType
 import paige.navic.domain.model.settings.ListViewMode
@@ -46,20 +45,13 @@ fun ArtistListScreenContent(
 	artists: LazyPagingItems<DomainArtist>?,
 	isLoading: Boolean,
 	letterCounts: List<LetterCount>,
-	starred: Boolean,
 	selectedSorting: DomainArtistListType,
 	gridState: LazyGridState,
 	scrollBehavior: TopAppBarScrollBehavior,
 	innerPadding: PaddingValues,
 	nested: Boolean,
-	selectedArtist: DomainArtist?,
-	selectedArtistAlbums: List<DomainAlbum>?,
 	selectedViewMode: ListViewMode,
-	onUpdateSelection: (DomainArtist) -> Unit,
-	onClearSelection: () -> Unit,
-	onSetStarred: (Boolean) -> Unit,
-	onPlayNext: () -> Unit,
-	onAddToQueue: () -> Unit,
+	onSelectArtist: (DomainArtist) -> Unit,
 ) {
 	val totalArtistCount = artists?.itemCount ?: 0
 
@@ -139,27 +131,13 @@ fun ArtistListScreenContent(
 								ArtistListScreenGridItem(
 									modifier = Modifier.animateItem(),
 									artist = artist,
-									selected = artist == selectedArtist,
-									selectedArtistAlbums = selectedArtistAlbums,
-									starred = starred,
-									onSelect = { onUpdateSelection(artist) },
-									onDeselect = { onClearSelection() },
-									onSetStarred = { onSetStarred(it) },
-									onPlayNext = onPlayNext,
-									onAddToQueue = onAddToQueue
+									onLongClick = { onSelectArtist(artist) }
 								)
 							} else {
 								ArtistListScreenListItem(
 									modifier = Modifier.animateItem(),
 									artist = artist,
-									selected = artist == selectedArtist,
-									selectedArtistAlbums = selectedArtistAlbums,
-									starred = starred,
-									onSelect = { onUpdateSelection(artist) },
-									onDeselect = { onClearSelection() },
-									onSetStarred = { onSetStarred(it) },
-									onPlayNext = onPlayNext,
-									onAddToQueue = onAddToQueue
+									onLongClick = { onSelectArtist(artist) }
 								)
 							}
 						}
@@ -173,27 +151,13 @@ fun ArtistListScreenContent(
 							ArtistListScreenGridItem(
 								modifier = Modifier.animateItem(),
 								artist = artist,
-								selected = artist == selectedArtist,
-								selectedArtistAlbums = selectedArtistAlbums,
-								starred = starred,
-								onSelect = { onUpdateSelection(artist) },
-								onDeselect = { onClearSelection() },
-								onSetStarred = { onSetStarred(it) },
-								onPlayNext = onPlayNext,
-								onAddToQueue = onAddToQueue
+								onLongClick = { onSelectArtist(artist) }
 							)
 						} else {
 							ArtistListScreenListItem(
 								modifier = Modifier.animateItem(),
 								artist = artist,
-								selected = artist == selectedArtist,
-								selectedArtistAlbums = selectedArtistAlbums,
-								starred = starred,
-								onSelect = { onUpdateSelection(artist) },
-								onDeselect = { onClearSelection() },
-								onSetStarred = { onSetStarred(it) },
-								onPlayNext = onPlayNext,
-								onAddToQueue = onAddToQueue
+								onLongClick = { onSelectArtist(artist) }
 							)
 						}
 					}

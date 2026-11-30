@@ -45,7 +45,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,7 +59,6 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import com.materialkolor.dynamiccolor.ColorSpec
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.collections.immutable.toPersistentList
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -84,7 +82,6 @@ import paige.navic.ui.component.common.SongRow
 import paige.navic.ui.component.dialog.BulkDownloadDialog
 import paige.navic.ui.component.dialog.BulkDownloadTarget
 import paige.navic.ui.component.dialog.DeleteDownloadTarget
-import paige.navic.ui.component.dialog.ShareSheet
 import paige.navic.ui.component.dialog.rememberDownloadDeletionHandler
 import paige.navic.ui.component.layout.ArtCarousel
 import paige.navic.ui.component.layout.ArtCarouselItem
@@ -97,7 +94,10 @@ import paige.navic.ui.screen.artist.component.ArtistActionButtons
 import paige.navic.ui.screen.artist.component.ArtistDetailScreenHeading
 import paige.navic.ui.screen.artist.component.ArtistDetailScreenTopBar
 import paige.navic.ui.screen.artist.viewmodel.ArtistDetailViewModel
-import paige.navic.ui.screen.playlist.dialog.PlaylistUpdateDialog
+import paige.navic.ui.screen.library.dialog.LibraryDialog
+import paige.navic.ui.screen.library.dialog.LibraryDialogActions
+import paige.navic.ui.screen.library.dialog.LibraryDialogHost
+import paige.navic.ui.screen.library.dialog.LibraryDialogViewModel
 import paige.navic.ui.util.label
 import paige.navic.ui.util.rememberColorSchemeFromCoverArt
 
@@ -114,12 +114,8 @@ fun ArtistDetailScreen(
 	)
 	val player = koinInject<PlayerRepository>()
 
-	val selection by viewModel.selectedSong.collectAsStateWithLifecycle()
-	val selectedSongRating by viewModel.selectedSongRating.collectAsStateWithLifecycle()
-
-	val selectedAlbum by viewModel.selectedAlbum.collectAsStateWithLifecycle()
-	val selectedAlbumIsStarred by viewModel.selectedAlbumIsStarred.collectAsStateWithLifecycle()
-	val selectedAlbumRating by viewModel.selectedAlbumRating.collectAsStateWithLifecycle()
+	val dialogViewModel = koinViewModel<LibraryDialogViewModel>()
+	val dialog by dialogViewModel.dialog.collectAsStateWithLifecycle()
 
 	val downloadManager = koinInject<DownloadManager>()
 	val density = LocalDensity.current
@@ -144,10 +140,6 @@ fun ArtistDetailScreen(
 
 	var showDownloadDialog by remember { mutableStateOf(false) }
 	val downloadDeletionHandler = rememberDownloadDeletionHandler()
-
-	var shareId by remember { mutableStateOf<String?>(null) }
-
-	var playlistDialogShown by rememberSaveable { mutableStateOf(false) }
 
 	val colorScheme = if (preferenceManager.dynamicTheming) {
 		rememberColorSchemeFromCoverArt(
@@ -273,19 +265,9 @@ fun ArtistDetailScreen(
 								if (state.topSongs.isNotEmpty()) {
 									TopSongsList(
 										songs = state.topSongs.toImmutableList(),
-										selectedSong = selection,
-										selectedSongRating = selectedSongRating,
 										onSongSelected = {
-											if (it != null) {
-												viewModel.selectSong(it)
-											} else {
-												viewModel.clearSelection()
-											}
+											dialogViewModel.show(LibraryDialog.SongSheet(it))
 										},
-										onStarSong = viewModel::starSelectedSong,
-										onRateSong = viewModel::rateSelectedSong,
-										onUnstarSong = viewModel::unstarSelectedSong,
-										onShareSong = { shareId = it },
 										artistId = state.artist.id
 									)
 								}
@@ -349,19 +331,8 @@ fun ArtistDetailScreen(
 													AlbumListScreenListItem(
 														modifier = Modifier.fillMaxWidth(),
 														album = album,
-														selected = selectedAlbum == album,
-														starred = selectedAlbumIsStarred,
-														rating = selectedAlbumRating,
-														onSelect = { viewModel.selectAlbum(album) },
-														onDeselect = { viewModel.clearAlbumSelection() },
-														onSetStarred = { viewModel.starAlbum(!selectedAlbumIsStarred) },
-														onSetShareId = { shareId = it },
-														onPlayNext = { player.playNext(album) },
-														onAddToQueue = { player.appendQueue(album) },
-														onSetRating = {
-															viewModel.rateSelectedAlbum(
-																it
-															)
+														onLongClick = {
+															dialogViewModel.show(LibraryDialog.AlbumSheet(album))
 														}
 													)
 												}
@@ -388,35 +359,8 @@ fun ArtistDetailScreen(
 																AlbumListScreenGridItem(
 																	modifier = Modifier.fillMaxWidth(),
 																	album = album,
-																	selected = selectedAlbum == album,
-																	starred = selectedAlbumIsStarred,
-																	rating = selectedAlbumRating,
-																	onSelect = {
-																		viewModel.selectAlbum(
-																			album
-																		)
-																	},
-																	onDeselect = { viewModel.clearAlbumSelection() },
-																	onSetStarred = {
-																		viewModel.starAlbum(
-																			!selectedAlbumIsStarred
-																		)
-																	},
-																	onSetShareId = { shareId = it },
-																	onPlayNext = {
-																		player.playNext(
-																			album
-																		)
-																	},
-																	onAddToQueue = {
-																		player.appendQueue(
-																			album
-																		)
-																	},
-																	onSetRating = {
-																		viewModel.rateSelectedAlbum(
-																			it
-																		)
+																	onLongClick = {
+																		dialogViewModel.show(LibraryDialog.AlbumSheet(album))
 																	}
 																)
 															}
@@ -433,19 +377,9 @@ fun ArtistDetailScreen(
 								if (state.appearsOnSongs.isNotEmpty()) {
 									AppearsOnList(
 										songs = state.appearsOnSongs.toImmutableList(),
-										selectedSong = selection,
-										selectedSongRating = selectedSongRating,
 										onSongSelected = {
-											if (it != null) {
-												viewModel.selectSong(it)
-											} else {
-												viewModel.clearSelection()
-											}
-										},
-										onStarSong = viewModel::starSelectedSong,
-										onRateSong = viewModel::rateSelectedSong,
-										onUnstarSong = viewModel::unstarSelectedSong,
-										onShareSong = { shareId = it }
+											dialogViewModel.show(LibraryDialog.SongSheet(it))
+										}
 									)
 								}
 								if (state.similarArtists.isEmpty()) return@Column
@@ -475,20 +409,17 @@ fun ArtistDetailScreen(
 			}
 		}
 
-		ShareSheet(
-			id = shareId,
-			onDismissRequest = {
-				shareId = null
-				viewModel.clearSelection()
-			}
-		)
-
-		if (playlistDialogShown) {
-			PlaylistUpdateDialog(
-				songIds = selectedAlbum?.songs.orEmpty().map { it.id }.toPersistentList(),
-				onDismissRequest = { playlistDialogShown = false }
+		LibraryDialogHost(
+			dialog = dialog,
+			onDismiss = dialogViewModel::dismiss,
+			onShow = dialogViewModel::show,
+			actions = LibraryDialogActions(
+				setAlbumStarred = { id, starred -> viewModel.starAlbum(id, starred) },
+				setAlbumRating = { id, rating -> viewModel.rateAlbum(id, rating) },
+				setSongStarred = { id, starred -> viewModel.starSong(id, starred) },
+				setSongRating = { id, rating -> viewModel.rateSong(id, rating) }
 			)
-		}
+		)
 	}
 }
 
@@ -503,13 +434,7 @@ fun truncateText(text: String, limit: Int): String {
 @Composable
 private fun TopSongsList(
 	songs: ImmutableList<DomainSong>,
-	selectedSong: DomainSong?,
-	selectedSongRating: Int,
-	onSongSelected: (DomainSong?) -> Unit,
-	onStarSong: () -> Unit,
-	onRateSong: (Int) -> Unit,
-	onUnstarSong: () -> Unit,
-	onShareSong: (String) -> Unit,
+	onSongSelected: (DomainSong) -> Unit,
 	artistId: String
 ) {
 	val backStack = LocalNavStack.current
@@ -576,7 +501,6 @@ private fun TopSongsList(
 						SongRow(
 							modifier = Modifier.fillMaxWidth(),
 							song = song,
-							selected = selectedSong == song,
 							onClick = {
 								if (playerState.currentSong?.id != song.id) {
 									player.playNow(songs, index)
@@ -585,20 +509,8 @@ private fun TopSongsList(
 								}
 							},
 							onLongClick = { onSongSelected(song) },
-							onDismissRequest = { onSongSelected(null) },
-							starredState = song.starredAt != null,
-							onAddStar = onStarSong,
-							onRemoveStar = onUnstarSong,
 							download = download,
-							onDownload = { downloadManager.downloadSong(song.id) },
-							onCancelDownload = { downloadManager.cancelDownload(song.id) },
-							onDeleteDownload = { downloadManager.deleteDownload(song.id) },
-							onPlayNext = { player.playNextSingle(song) },
-							onAddToQueue = { player.addToQueueSingle(song) },
-							onShare = { onShareSong(song.id) },
-							isOnline = isReachable,
-							rating = selectedSongRating,
-							onSetRating = onRateSong
+							isOnline = isReachable
 						)
 					}
 				}
@@ -610,13 +522,7 @@ private fun TopSongsList(
 @Composable
 private fun AppearsOnList(
 	songs: ImmutableList<DomainSong>,
-	selectedSong: DomainSong?,
-	selectedSongRating: Int,
-	onSongSelected: (DomainSong?) -> Unit,
-	onStarSong: () -> Unit,
-	onRateSong: (Int) -> Unit,
-	onUnstarSong: () -> Unit,
-	onShareSong: (String) -> Unit
+	onSongSelected: (DomainSong) -> Unit
 ) {
 	val reachabilityFlow = koinInject<ReachabilityFlow>()
 	val isReachable by reachabilityFlow.isReachable.collectAsStateWithLifecycle()
@@ -657,7 +563,6 @@ private fun AppearsOnList(
 			SongRow(
 				modifier = Modifier.fillMaxWidth(),
 				song = song,
-				selected = selectedSong == song,
 				onClick = {
 					if (playerState.currentSong?.id != song.id) {
 						player.playNow(songs, songs.indexOf(song))
@@ -666,20 +571,8 @@ private fun AppearsOnList(
 					}
 				},
 				onLongClick = { onSongSelected(song) },
-				onDismissRequest = { onSongSelected(null) },
-				starredState = song.starredAt != null,
-				onAddStar = onStarSong,
-				onRemoveStar = onUnstarSong,
 				download = download,
-				onDownload = { downloadManager.downloadSong(song.id) },
-				onCancelDownload = { downloadManager.cancelDownload(song.id) },
-				onDeleteDownload = { downloadManager.deleteDownload(song.id) },
-				onPlayNext = { player.playNextSingle(song) },
-				onAddToQueue = { player.addToQueueSingle(song) },
-				onShare = { onShareSong(song.id) },
-				isOnline = isReachable,
-				rating = if (selectedSong == song) selectedSongRating else (song.userRating ?: 0),
-				onSetRating = onRateSong
+				isOnline = isReachable
 			)
 		}
 	}

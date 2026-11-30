@@ -72,18 +72,16 @@ class AlbumListViewModel(
 		}
 	}
 
-	fun starAlbum(isStarred: Boolean) {
+	fun starAlbum(albumId: String, isStarred: Boolean) {
 		launch {
-			val selection = selected ?: return@launch
-			if (isStarred) repository.starAlbum(selection.id) else repository.unstarAlbum(selection.id)
+			if (isStarred) repository.starAlbum(albumId) else repository.unstarAlbum(albumId)
 			refreshAlbums(false)
 		}
 	}
 
-	fun setRating(newRating: Int) {
+	fun setRating(albumId: String, newRating: Int) {
 		launch {
-			val selection = selected ?: return@launch
-			repository.rateAlbum(selection.id, newRating)
+			repository.rateAlbum(albumId, newRating)
 			refreshAlbums(false)
 		}
 	}

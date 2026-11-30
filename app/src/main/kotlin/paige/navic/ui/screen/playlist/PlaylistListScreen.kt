@@ -31,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,18 +48,13 @@ import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
 import paige.navic.R.string.info_no_playlists_short
 import paige.navic.di.LocalBottomBarScrollManager
-import paige.navic.domain.model.DomainSongCollection
 import paige.navic.domain.model.settings.BottomBarCollapseMode
 import paige.navic.domain.model.settings.ListViewMode
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Add
 import paige.navic.icons.outlined.PlaylistAdd
-import paige.navic.playback.PlayerRepository
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.ContentUnavailable
-import paige.navic.ui.component.dialog.DeletionDialog
-import paige.navic.ui.component.dialog.DeletionTarget
-import paige.navic.ui.component.dialog.ShareSheet
 import paige.navic.ui.component.layout.ArtGrid
 import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.PullToRefreshBox
@@ -69,10 +63,13 @@ import paige.navic.ui.component.layout.RootTopBar
 import paige.navic.ui.component.layout.artGridPlaceholder
 import paige.navic.ui.core.UiState
 import paige.navic.ui.navigation.PersistentViewModelStoreOwner
+import paige.navic.ui.screen.library.dialog.LibraryDialog
+import paige.navic.ui.screen.library.dialog.LibraryDialogActions
+import paige.navic.ui.screen.library.dialog.LibraryDialogHost
+import paige.navic.ui.screen.library.dialog.LibraryDialogViewModel
 import paige.navic.ui.screen.playlist.component.PlaylistListScreenGridItem
 import paige.navic.ui.screen.playlist.component.PlaylistListScreenListItem
 import paige.navic.ui.screen.playlist.component.PlaylistListScreenSortButton
-import paige.navic.ui.screen.playlist.dialog.PlaylistCreateDialog
 import paige.navic.ui.screen.playlist.viewmodel.PlaylistListViewModel
 import paige.navic.ui.util.withoutTop
 import paige.navic.ui.viewmodel.RootViewModel
@@ -91,7 +88,8 @@ fun PlaylistListScreen(
 			koinInject<PersistentViewModelStoreOwner>()
 		}
 	)
-	val player = koinInject<PlayerRepository>()
+	val dialogViewModel = koinViewModel<LibraryDialogViewModel>()
+	val dialog by dialogViewModel.dialog.collectAsStateWithLifecycle()
 	val state by viewModel.uiState.collectAsStateWithLifecycle()
 	val lazyPagingItems = state.data?.items?.collectAsLazyPagingItems()
 	val selectedSorting by viewModel.selectedSorting.collectAsStateWithLifecycle()
@@ -100,11 +98,8 @@ fun PlaylistListScreen(
 
 	val scrollManager = LocalBottomBarScrollManager.current
 
-	var shareId by remember { mutableStateOf<String?>(null) }
-	var deletionId by remember { mutableStateOf<String?>(null) }
 	val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
-	var createDialogShown by rememberSaveable { mutableStateOf(false) }
 	var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
 	val m3uPicker =
 		rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -164,7 +159,7 @@ fun PlaylistListScreen(
 		},
 		floatingActionButton = {
 			CreateFloatingActionButton(
-				onCreatePlaylist = { createDialogShown = true },
+				onCreatePlaylist = { dialogViewModel.show(LibraryDialog.CreatePlaylist()) },
 				onLaunchM3uPicker = if (viewModel.canImportM3u) launchM3uPicker else null
 			)
 		},
@@ -205,57 +200,17 @@ fun PlaylistListScreen(
 							PlaylistListScreenGridItem(
 								modifier = Modifier.animateItem(),
 								playlist = playlist,
-								selected = playlist == state.data?.selected,
-								onSelect = {
-									viewModel.selected = playlist
-								},
-								onDeselect = {
-									viewModel.clear()
-								},
-								onSetShareId = {
-									shareId = it
-								},
-								onSetDeletionId = {
-									deletionId = it
-								},
-								onPlayNext = {
-									if (state.data?.selected != null) player.playNext(
-										state.data?.selected as DomainSongCollection
-									)
-								},
-								onAddToQueue = {
-									if (state.data?.selected != null) player.appendQueue(
-										state.data?.selected as DomainSongCollection
-									)
-								},
+								onLongClick = {
+									dialogViewModel.show(LibraryDialog.PlaylistSheet(playlist))
+								}
 							)
 						} else {
 							PlaylistListScreenListItem(
 								modifier = Modifier.animateItem(),
 								playlist = playlist,
-								selected = playlist == state.data?.selected,
-								onSelect = {
-									viewModel.selected = playlist
-								},
-								onDeselect = {
-									viewModel.clear()
-								},
-								onSetShareId = {
-									shareId = it
-								},
-								onSetDeletionId = {
-									deletionId = it
-								},
-								onPlayNext = {
-									if (state.data?.selected != null) player.playNext(
-										state.data?.selected as DomainSongCollection
-									)
-								},
-								onAddToQueue = {
-									if (state.data?.selected != null) player.appendQueue(
-										state.data?.selected as DomainSongCollection
-									)
-								},
+								onLongClick = {
+									dialogViewModel.show(LibraryDialog.PlaylistSheet(playlist))
+								}
 							)
 						}
 					}
@@ -272,23 +227,14 @@ fun PlaylistListScreen(
 		}
 	}
 
-	ShareSheet(
-		id = shareId,
-		onDismissRequest = { shareId = null }
-	)
-
-	DeletionDialog(
-		target = deletionId?.let { DeletionTarget.Playlist(it) },
-		onDismissRequest = { deletionId = null },
-		onRefresh = { viewModel.refreshPlaylists(true) }
-	)
-
-	if (createDialogShown) {
-		PlaylistCreateDialog(
-			onDismissRequest = { createDialogShown = false },
-			onRefresh = { viewModel.refreshPlaylists(true) }
+	LibraryDialogHost(
+		dialog = dialog,
+		onDismiss = dialogViewModel::dismiss,
+		onShow = dialogViewModel::show,
+		actions = LibraryDialogActions(
+			refreshPlaylists = { viewModel.refreshPlaylists(true) }
 		)
-	}
+	)
 }
 
 @Composable

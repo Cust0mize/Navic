@@ -229,7 +229,6 @@ fun ArtistSheet(
 									),
 									onConfirmed = onDeleteDownloadAll
 								)
-								onDismissRequest()
 							},
 							colors = colors,
 							contentPadding = contentPadding

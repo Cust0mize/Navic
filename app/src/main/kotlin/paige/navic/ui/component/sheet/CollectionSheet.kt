@@ -336,7 +336,6 @@ fun CollectionSheet(
 						leadingContent = { Icon(Icons.Outlined.Delete, null) },
 						onClick = {
 							downloadDeletionHandler.requestDelete(DeleteDownloadTarget.Collection.of(collection))
-							onDismissRequest()
 						},
 						colors = colors,
 						contentPadding = contentPadding
