@@ -41,9 +41,20 @@ import org.koin.core.parameter.parametersOf
 import paige.navic.R
 import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSheetState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import paige.navic.domain.fcast.FCastConnectionState
 import paige.navic.domain.model.settings.NowPlayingBackgroundStyle
 import paige.navic.domain.model.settings.ToolbarPosition
 import paige.navic.icons.Icons
+import paige.navic.icons.outlined.Cast
+import paige.navic.icons.outlined.CastConnected
 import paige.navic.icons.outlined.KeyboardArrowDown
 import paige.navic.icons.outlined.List
 import paige.navic.icons.outlined.Lyrics
@@ -52,6 +63,7 @@ import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.BlendBackground
 import paige.navic.ui.component.layout.SheetScaffold
 import paige.navic.ui.component.layout.TopBarButton
+import paige.navic.ui.component.sheet.FCastDevicePickerSheet
 import paige.navic.ui.component.toolbar.SheetActionButton
 import paige.navic.ui.component.toolbar.SheetToolbar
 import paige.navic.ui.navigation.Screen
@@ -78,6 +90,9 @@ fun NowPlayingScreen() {
 	val viewModel = koinViewModel<NowPlayingViewModel> { parametersOf(player) }
 	val songIsStarred by viewModel.songIsStarred.collectAsStateWithLifecycle()
 	val songRating by viewModel.songRating.collectAsStateWithLifecycle()
+
+	val fcastConnectionState by player.fcastManager.connectionState.collectAsStateWithLifecycle()
+	var fcastSheetShown by rememberSaveable { mutableStateOf(false) }
 
 	val sheetState = LocalSheetState.current
 	val closeScope = rememberCoroutineScope()
@@ -113,10 +128,19 @@ fun NowPlayingScreen() {
 				},
 				actions = {
 					SheetActionButton(
+						icon = if (fcastConnectionState is FCastConnectionState.Connected) {
+							Icons.Outlined.CastConnected
+						} else {
+							Icons.Outlined.Cast
+						},
+						contentDescription = "FCast",
+						onClick = { fcastSheetShown = true },
+						isStartRounded = true
+					)
+					SheetActionButton(
 						icon = Icons.Outlined.Lyrics,
 						contentDescription = stringResource(R.string.action_lyrics),
-						onClick = dropUnlessResumed { backStack.add(Screen.Lyrics) },
-						isStartRounded = true
+						onClick = dropUnlessResumed { backStack.add(Screen.Lyrics) }
 					)
 					SheetActionButton(
 						icon = Icons.Outlined.List,
@@ -128,7 +152,25 @@ fun NowPlayingScreen() {
 			)
 		}
 	) { contentPadding ->
-		Box(Modifier.fillMaxSize()) {
+		Box(
+			modifier = Modifier
+				.fillMaxSize()
+				.onPreviewKeyEvent { event ->
+					fcastConnectionState is FCastConnectionState.Connected && event.type == KeyEventType.KeyDown && when (event.key) {
+						Key.VolumeUp -> {
+							player.fcastManager.volumeUp()
+							true
+						}
+
+						Key.VolumeDown -> {
+							player.fcastManager.volumeDown()
+							true
+						}
+
+						else -> false
+					}
+				}
+		) {
 			if (preferenceManager.nowPlayingBackgroundStyle
 				== NowPlayingBackgroundStyle.Dynamic
 			) {
@@ -226,5 +268,11 @@ fun NowPlayingScreen() {
 				}
 			}
 		}
+	}
+
+	if (fcastSheetShown) {
+		FCastDevicePickerSheet(
+			onDismissRequest = { fcastSheetShown = false }
+		)
 	}
 }

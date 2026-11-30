@@ -21,10 +21,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import paige.navic.R
 import paige.navic.database.dao.AlbumDao
+import paige.navic.domain.fcast.FCastConnectionState
+import paige.navic.domain.fcast.FCastManager
 import paige.navic.domain.manager.playback.AudioGainManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
@@ -66,7 +70,8 @@ class PlayerRepository(
 	private val sessionManager: SessionManager,
 	private val snackBarManager: SnackBarManager,
 	private val streamCacheManager: StreamCacheManager,
-	private val connectivityManager: ConnectivityManager
+	private val connectivityManager: ConnectivityManager,
+	val fcastManager: FCastManager
 ) {
 	private val _uiState = MutableStateFlow(PlayerUiState())
 	val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -114,8 +119,133 @@ class PlayerRepository(
 		)
 	}
 
+	private suspend fun getStreamUrlForSong(song: DomainSong): String? {
+		return runCatching {
+			if (song.id.startsWith("radio_")) {
+				song.filePath
+			} else {
+				val maxBitrate = if (preferenceManager.isAdvancedTranscodingActive) {
+					preferenceManager.customMaxBitrate.takeIf { it > 0 }
+				} else {
+					preferenceManager.streamingQualityWifi.bitrate.takeIf { it > 0 }
+				}
+				val format = if (preferenceManager.isAdvancedTranscodingActive) {
+					preferenceManager.customFormat.takeIf { it.isNotBlank() }
+				} else {
+					preferenceManager.streamingQualityWifi.container
+				}
+				sessionManager.provider.getPlaybackStreamUrl(song.id, maxBitrate ?: 0, format)
+			}
+		}.getOrNull()
+	}
+
+	private var lastCastedSongId: String? = null
+	private var fcastWasPlayingOrBuffering: Boolean = false
+
+	fun castSongToFCast(song: DomainSong, resumePositionMs: Long = 0L) {
+		lastCastedSongId = song.id
+		launch {
+			val streamUrl = getStreamUrlForSong(song) ?: return@launch
+			fcastManager.playUrl(
+				url = streamUrl,
+				contentType = song.mimeType ?: "audio/mpeg",
+				title = song.title,
+				coverUrl = song.coverArtId?.let { sessionManager.getCoverArtUrl(it) },
+				resumePositionSeconds = resumePositionMs / 1000.0
+			)
+			controller?.pause()
+		}
+	}
+
 	init {
 		connectService()
+		launch {
+			fcastManager.connectionState.collect { state ->
+				when (state) {
+					is FCastConnectionState.Connected -> {
+						controller?.pause()
+						lastCastedSongId = null
+						fcastWasPlayingOrBuffering = false
+						uiState.value.currentSong?.let { song ->
+							castSongToFCast(song)
+						}
+					}
+					is FCastConnectionState.Disconnected -> {
+						controller?.pause()
+						lastCastedSongId = null
+						fcastWasPlayingOrBuffering = false
+						_uiState.update { it.copy(isPaused = true, isLoading = false) }
+					}
+					else -> {}
+				}
+			}
+		}
+		launch {
+			uiState.map { it.currentSong }
+				.distinctUntilChanged()
+				.collect { song ->
+					if (song != null && fcastManager.connectionState.value is FCastConnectionState.Connected) {
+						if (song.id != lastCastedSongId) {
+							lastCastedSongId = song.id
+							castSongToFCast(song)
+						}
+					}
+				}
+		}
+		launch {
+			fcastManager.playbackState.collect { fcastState ->
+				if (fcastManager.connectionState.value is FCastConnectionState.Connected) {
+					val isPaused = fcastState.state != org.fcast.sender_sdk.PlaybackState.PLAYING
+					val isLoading = fcastState.state == org.fcast.sender_sdk.PlaybackState.BUFFERING
+					val progress = if (fcastState.durationSeconds > 0) {
+						(fcastState.positionSeconds / fcastState.durationSeconds).toFloat().coerceIn(0f, 1f)
+					} else {
+						val songDurationSec = _uiState.value.currentSong?.duration?.inWholeSeconds ?: 0L
+						if (songDurationSec > 0) {
+							(fcastState.positionSeconds / songDurationSec).toFloat().coerceIn(0f, 1f)
+						} else {
+							_uiState.value.progress
+						}
+					}
+					_uiState.update { current ->
+						current.copy(
+							isPaused = isPaused,
+							isLoading = isLoading,
+							progress = progress
+						)
+					}
+
+					if (fcastState.state == org.fcast.sender_sdk.PlaybackState.PLAYING || fcastState.state == org.fcast.sender_sdk.PlaybackState.BUFFERING) {
+						fcastWasPlayingOrBuffering = true
+					} else if (fcastState.state == org.fcast.sender_sdk.PlaybackState.IDLE && fcastWasPlayingOrBuffering) {
+						fcastWasPlayingOrBuffering = false
+						val controller = controller
+						val currentSong = _uiState.value.currentSong
+						if (controller != null && currentSong != null) {
+							when (controller.repeatMode) {
+								Player.REPEAT_MODE_ONE -> {
+									castSongToFCast(currentSong)
+								}
+								Player.REPEAT_MODE_ALL -> {
+									if (controller.hasNextMediaItem()) {
+										controller.seekToNextMediaItem()
+									} else if (controller.mediaItemCount > 0) {
+										controller.seekTo(0, 0L)
+									}
+								}
+								else -> {
+									if (controller.hasNextMediaItem()) {
+										controller.seekToNextMediaItem()
+									}
+								}
+							}
+						}
+					}
+				} else {
+					fcastWasPlayingOrBuffering = false
+				}
+			}
+		}
 	}
 
 	fun playNow(song: DomainSong) {
@@ -158,13 +288,26 @@ class PlayerRepository(
 				} else {
 					player.setMediaItems(items, index, 0L)
 					player.prepare()
-					player.play()
+					if (fcastManager.connectionState.value !is FCastConnectionState.Connected) {
+						player.play()
+					} else {
+						player.pause()
+					}
 				}
 			}
 			checkAndAutoFillQueue()
 		}
 
 	fun togglePlay() {
+		if (fcastManager.connectionState.value is FCastConnectionState.Connected) {
+			val fcastState = fcastManager.playbackState.value
+			if (fcastState.state == org.fcast.sender_sdk.PlaybackState.PLAYING) {
+				fcastManager.pause()
+			} else {
+				fcastManager.play()
+			}
+			return
+		}
 		if (!uiState.value.isPaused) {
 			pause()
 		} else {
@@ -441,11 +584,21 @@ class PlayerRepository(
 	 */
 	fun playAt(index: Int, restart: Boolean = false) {
 		val controller = controller ?: return
-		if (controller.currentMediaItemIndex == index && !restart) return
 
 		if (index in 0 until controller.mediaItemCount) {
-			controller.seekTo(index, 0L)
-			controller.play()
+			if (controller.currentMediaItemIndex == index && restart) {
+				if (fcastManager.connectionState.value is FCastConnectionState.Connected) {
+					uiState.value.currentSong?.let { castSongToFCast(it) }
+				} else {
+					controller.seekTo(index, 0L)
+					controller.play()
+				}
+			} else if (controller.currentMediaItemIndex != index) {
+				controller.seekTo(index, 0L)
+				if (fcastManager.connectionState.value !is FCastConnectionState.Connected) {
+					controller.play()
+				}
+			}
 		}
 	}
 
@@ -569,10 +722,16 @@ class PlayerRepository(
 	}
 
 	fun pause() = launch(Dispatchers.Main.immediate) {
+		if (fcastManager.connectionState.value is FCastConnectionState.Connected) {
+			fcastManager.pause()
+		}
 		controller?.pause()
 	}
 
 	fun resume() = launch(Dispatchers.Main.immediate) {
+		if (fcastManager.connectionState.value is FCastConnectionState.Connected) {
+			fcastManager.play()
+		}
 		val controller = controller ?: return@launch
 
 		if (controller.playbackState == Player.STATE_ENDED) {
@@ -582,15 +741,31 @@ class PlayerRepository(
 	}
 
 	fun next() = launch(Dispatchers.Main.immediate) {
-		if (controller?.hasNextMediaItem() == true) controller?.seekToNextMediaItem()
+		val controller = controller ?: return@launch
+		if (controller.hasNextMediaItem()) {
+			controller.seekToNextMediaItem()
+		} else if (controller.repeatMode == Player.REPEAT_MODE_ALL && controller.mediaItemCount > 0) {
+			controller.seekTo(0, 0L)
+		}
 	}
 
 	fun previous() = launch(Dispatchers.Main.immediate) {
 		val controller = controller ?: return@launch
-		if (controller.hasPreviousMediaItem() && controller.currentPosition <= 1000) {
-			controller.seekToPreviousMediaItem()
+		if (fcastManager.connectionState.value is FCastConnectionState.Connected) {
+			val posSec = fcastManager.playbackState.value.positionSeconds
+			if (posSec > 3.0) {
+				fcastManager.seekTo(0.0)
+			} else if (controller.hasPreviousMediaItem()) {
+				controller.seekToPreviousMediaItem()
+			} else {
+				fcastManager.seekTo(0.0)
+			}
 		} else {
-			controller.seekTo(0)
+			if (controller.hasPreviousMediaItem() && controller.currentPosition <= 3000) {
+				controller.seekToPreviousMediaItem()
+			} else {
+				controller.seekTo(0)
+			}
 		}
 	}
 
@@ -615,11 +790,32 @@ class PlayerRepository(
 	}
 
 	fun seek(normalized: Float) = launch(Dispatchers.Main.immediate) {
-		controllerHandler?.seek(normalized)
+		if (fcastManager.connectionState.value is FCastConnectionState.Connected) {
+			val durationSec = fcastManager.playbackState.value.durationSeconds
+			if (durationSec > 0) {
+				fcastManager.seekTo(normalized.toDouble() * durationSec)
+			} else {
+				val songDuration = uiState.value.currentSong?.duration?.inWholeSeconds ?: 0L
+				if (songDuration > 0) {
+					fcastManager.seekTo(normalized.toDouble() * songDuration)
+				}
+			}
+			_uiState.update { it.copy(progress = normalized) }
+		} else {
+			controllerHandler?.seek(normalized)
+		}
 	}
 
 	fun seek(positionMs: Long) = launch(Dispatchers.Main.immediate) {
-		controllerHandler?.seek(positionMs)
+		if (fcastManager.connectionState.value is FCastConnectionState.Connected) {
+			fcastManager.seekTo(positionMs / 1000.0)
+			val durationMs = uiState.value.currentSong?.duration?.inWholeMilliseconds ?: 0L
+			if (durationMs > 0) {
+				_uiState.update { it.copy(progress = (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)) }
+			}
+		} else {
+			controllerHandler?.seek(positionMs)
+		}
 	}
 
 	fun setPlaybackSpeed(value: Float) = launch {

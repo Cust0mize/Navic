@@ -54,6 +54,7 @@ dependencyResolutionManagement {
 			url = uri("https://jitpack.io")
 			content {
 				includeGroupAndSubgroups("com.github.Nightdavisao")
+				includeGroupAndSubgroups("org.futo.gitlab.videostreaming.fcast-sdk-jitpack")
 			}
 		}
 		mavenCentral()
