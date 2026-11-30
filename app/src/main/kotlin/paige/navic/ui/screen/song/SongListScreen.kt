@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -36,12 +36,13 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
 import paige.navic.R.string.info_no_songs
-import paige.navic.preferences.PreferenceManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.domain.model.settings.ListViewMode
+import paige.navic.domain.model.toDomainFilters
 import paige.navic.playback.PlayerRepository
+import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.ContentUnavailable
 import paige.navic.ui.component.dialog.DeleteDownloadTarget
 import paige.navic.ui.component.dialog.QueueDuplicateDialog
@@ -63,11 +64,12 @@ import paige.navic.ui.viewmodel.RootViewModel
 @Composable
 fun SongListScreen(
 	nested: Boolean,
-	listType: DomainSongListType? = null
+	listType: DomainSongListType? = null,
+	filters: Int? = null
 ) {
 	val viewModel = koinViewModel<SongListViewModel>(
 		key = listType.toString(),
-		parameters = { parametersOf(listType) },
+		parameters = { parametersOf(listType, filters?.toDomainFilters()) },
 		viewModelStoreOwner = if (nested) {
 			LocalViewModelStoreOwner.current!!
 		} else {

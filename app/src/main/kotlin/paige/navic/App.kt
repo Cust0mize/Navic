@@ -465,7 +465,7 @@ private fun entryProvider(
 			GenreDetailScreen(key.genreName)
 		}
 		entry<Screen.SongList>(metadata = navtabMetadata) { key ->
-			SongListScreen(key.nested, key.listType)
+			SongListScreen(key.nested, key.listType, key.filters)
 		}
 
 		entry<Screen.RadioList>(metadata = navtabMetadata) { key ->

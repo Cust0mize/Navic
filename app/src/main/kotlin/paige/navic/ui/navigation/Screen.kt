@@ -67,7 +67,9 @@ sealed interface Screen : NavKey {
 	@Serializable
 	data class SongList(
 		val nested: Boolean = false,
-		val listType: DomainSongListType? = null
+		val listType: DomainSongListType? = null,
+		// Set<DomainFilter>
+		val filters: Int? = null
 	) : Screen
 
 	@Immutable

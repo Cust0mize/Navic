@@ -1,14 +1,15 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.screen.starred.component
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,12 +17,9 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -39,20 +37,25 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.paging.compose.LazyPagingItems
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import org.koin.compose.koinInject
 import paige.navic.R
-import paige.navic.database.entity.DownloadEntity
 import paige.navic.di.LocalNavStack
+import paige.navic.domain.manager.session.DownloadManager
+import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtist
 import paige.navic.domain.model.DomainArtistListType
+import paige.navic.domain.model.DomainFilter
 import paige.navic.domain.model.DomainSong
-import paige.navic.domain.model.DomainSongListType
 import paige.navic.domain.model.settings.ListViewMode
+import paige.navic.domain.model.toBitmask
+import paige.navic.playback.PlayerRepository
 import paige.navic.ui.component.common.ContentUnavailable
 import paige.navic.ui.component.common.SongRow
 import paige.navic.ui.component.layout.ArtCarousel
@@ -68,24 +71,15 @@ fun StarredScreenContent(
 	innerPadding: PaddingValues,
 	isLoading: Boolean = false,
 	onSetShareId: (String) -> Unit,
-	isOnline: Boolean = false,
 
 	songs: LazyPagingItems<DomainSong>?,
 	selectedSong: DomainSong?,
-	selectedSongIsStarred: Boolean,
 	selectedSongRating: Int,
-	allDownloads: List<DownloadEntity>,
 	onSelectSong: (DomainSong) -> Unit,
 	onClearSongSelection: () -> Unit,
 	onAddSongStar: () -> Unit,
 	onRemoveSongStar: () -> Unit,
-	onPlaySongNext: (DomainSong) -> Unit,
-	onAddSongToQueue: (DomainSong) -> Unit,
-	onPlaySong: (Int) -> Unit,
 	onSetSongRating: (Int) -> Unit,
-	onDownloadSong: (DomainSong) -> Unit,
-	onCancelDownloadSong: (DomainSong) -> Unit,
-	onDeleteDownloadSong: (DomainSong) -> Unit,
 
 	// albums
 	albums: LazyPagingItems<DomainAlbum>?,
@@ -110,11 +104,9 @@ fun StarredScreenContent(
 	onPlayArtistNext: () -> Unit,
 	onAddArtistToQueue: () -> Unit,
 ) {
-	val gridState = rememberLazyGridState()
 	val backStack = LocalNavStack.current
 
 	val layoutDirection = LocalLayoutDirection.current
-	val downloadsMap = remember(allDownloads) { allDownloads.associateBy { it.songId } }
 
 	var songIdsToAddToPlaylist by rememberSaveable { mutableStateOf<ImmutableList<String>?>(null) }
 
@@ -170,77 +162,16 @@ fun StarredScreenContent(
 				), horizontalAlignment = Alignment.CenterHorizontally
 		) {
 			if (songCount > 0 && songs != null) {
-				Row(
-					modifier = Modifier
-						.heightIn(min = 32.dp)
-						.padding(top = 8.dp)
-						.padding(horizontal = 16.dp)
-						.fillMaxWidth(),
-					verticalAlignment = Alignment.CenterVertically,
-					horizontalArrangement = Arrangement.SpaceBetween
-				) {
-					Text(
-						stringResource(R.string.title_songs),
-						style = MaterialTheme.typography.titleMediumEmphasized,
-						fontWeight = FontWeight(600)
-					)
-					Text(
-						stringResource(R.string.action_see_all),
-						style = MaterialTheme.typography.labelLarge,
-						color = MaterialTheme.colorScheme.primary,
-						modifier = Modifier.clickable(onClick = dropUnlessResumed {
-							backStack.add(
-								Screen.SongList(
-									nested = true, listType = DomainSongListType.FrequentlyPlayed
-								)
-							)
-						})
-					)
-				}
-				val rowCount = remember(songCount) {
-					songCount.coerceIn(1, 3)
-				}
-				val gridHeight = remember(rowCount) {
-					when (rowCount) {
-						1 -> 82.dp
-						2 -> 164.dp
-						else -> 246.dp
-					}
-				}
-				LazyHorizontalGrid(
-					rows = GridCells.Fixed(rowCount),
-					state = gridState,
-					flingBehavior = rememberSnapFlingBehavior(lazyGridState = gridState),
-					modifier = Modifier
-						.fillMaxWidth()
-						.height(gridHeight)
-				) {
-					items(songCount) { index ->
-						val song = songs[index] ?: return@items
-
-						val download = downloadsMap[song.id]
-						SongRow(
-							modifier = Modifier.weight(1f),
-							song = song,
-							selected = selectedSong == song,
-							onClick = { onPlaySong(index) },
-							onLongClick = { onSelectSong(song) },
-							onDismissRequest = { onClearSongSelection() },
-							starredState = if (selectedSong == song) selectedSongIsStarred else song.starredAt != null,
-							onAddStar = onAddSongStar,
-							onRemoveStar = onRemoveSongStar,
-							download = download,
-							onDownload = { onDownloadSong(song) },
-							onCancelDownload = { onCancelDownloadSong(song) },
-							onDeleteDownload = { onDeleteDownloadSong(song) },
-							onPlayNext = { onPlaySongNext(song) },
-							onAddToQueue = { onAddSongToQueue(song) },
-							onShare = { onSetShareId(song.id) },
-							isOnline = isOnline,
-							rating = selectedSongRating,
-							onSetRating = { onSetSongRating(it) })
-					}
-				}
+				TopSongsList(
+					songs = songs,
+					selectedSong = selectedSong,
+					selectedSongRating = selectedSongRating,
+					onSongSelected = { if (it != null) onSelectSong(it) else onClearSongSelection() },
+					onStarSong = onAddSongStar,
+					onRateSong = onSetSongRating,
+					onUnstarSong = onRemoveSongStar,
+					onShareSong = onSetShareId
+				)
 			}
 			if (albumCount > 0 && albums != null) {
 				ArtCarousel(
@@ -313,5 +244,120 @@ fun StarredScreenContent(
 	songIdsToAddToPlaylist?.let {
 		PlaylistUpdateDialog(
 			songIds = it, onDismissRequest = { songIdsToAddToPlaylist = null })
+	}
+}
+
+@Composable
+private fun TopSongsList(
+	songs: LazyPagingItems<DomainSong>,
+	selectedSong: DomainSong?,
+	selectedSongRating: Int,
+	onSongSelected: (DomainSong?) -> Unit,
+	onStarSong: () -> Unit,
+	onRateSong: (Int) -> Unit,
+	onUnstarSong: () -> Unit,
+	onShareSong: (String) -> Unit
+) {
+	val backStack = LocalNavStack.current
+
+	val reachabilityFlow = koinInject<ReachabilityFlow>()
+	val isReachable by reachabilityFlow.isReachable.collectAsStateWithLifecycle()
+
+	val downloadManager = koinInject<DownloadManager>()
+	val allDownloads by downloadManager.allDownloads.collectAsStateWithLifecycle(
+		initialValue = emptyList()
+	)
+	val downloadsMap = remember(allDownloads) { allDownloads.associateBy { it.songId } }
+
+	val player = koinInject<PlayerRepository>()
+	val playerState by player.uiState.collectAsStateWithLifecycle()
+
+	Row(
+		modifier = Modifier
+			.heightIn(min = 32.dp)
+			.padding(top = 8.dp)
+			.padding(horizontal = 16.dp)
+			.fillMaxWidth(),
+		verticalAlignment = Alignment.CenterVertically,
+		horizontalArrangement = Arrangement.SpaceBetween
+	) {
+		Text(
+			stringResource(R.string.option_sort_frequent),
+			style = MaterialTheme.typography.titleMediumEmphasized,
+			fontWeight = FontWeight(600)
+		)
+		Text(
+			stringResource(R.string.action_see_all),
+			style = MaterialTheme.typography.labelLarge,
+			color = MaterialTheme.colorScheme.primary,
+			modifier = Modifier.clickable(onClick = dropUnlessResumed {
+				backStack.add(
+					Screen.SongList(
+						nested = true,
+						filters = setOf(DomainFilter.Starred).toBitmask()
+					)
+				)
+			})
+		)
+	}
+	BoxWithConstraints(
+		modifier = Modifier.fillMaxWidth()
+	) {
+		val columnWidth = maxWidth.coerceAtMost(600.dp)
+
+		Row(
+			modifier = Modifier
+				.fillMaxWidth()
+				.horizontalScroll(
+					state = rememberScrollState()
+				)
+		) {
+			val pagedSongs = remember(songs) {
+				return@remember buildList {
+					for (n in 0..<songs.itemCount.coerceAtMost(9)) {
+						songs[n]?.let {
+							add(it)
+						}
+					}
+				}
+			}
+			pagedSongs.chunked(3).forEach { chunk ->
+				Column(
+					modifier = Modifier.width(columnWidth)
+				) {
+					chunk.forEach { song ->
+						val index = pagedSongs.indexOf(song)
+						val download = downloadsMap[song.id]
+						SongRow(
+							modifier = Modifier.fillMaxWidth(),
+							song = song,
+							selected = selectedSong == song,
+							onClick = {
+								if (playerState.currentSong?.id != song.id) {
+									player.playNow(pagedSongs, index)
+								} else {
+									player.togglePlay()
+								}
+							},
+							onLongClick = { onSongSelected(song) },
+							onDismissRequest = { onSongSelected(null) },
+							starredState = song.starredAt != null,
+							onAddStar = onStarSong,
+							onRemoveStar = onUnstarSong,
+							download = download,
+							onDownload = { downloadManager.downloadSong(song.id) },
+							onCancelDownload = { downloadManager.cancelDownload(song.id) },
+							onDeleteDownload = { downloadManager.deleteDownload(song.id) },
+							onPlayNext = { player.playNextSingle(song) },
+							onAddToQueue = { player.addToQueueSingle(song) },
+							onShare = { onShareSong(song.id) },
+							isOnline = isReachable,
+							rating = selectedSongRating,
+							onSetRating = onRateSong
+						)
+					}
+				}
+			}
+		}
 	}
 }

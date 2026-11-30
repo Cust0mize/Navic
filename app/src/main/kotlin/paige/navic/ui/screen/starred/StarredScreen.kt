@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -26,8 +26,6 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
-import paige.navic.preferences.PreferenceManager
-import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtistListType
 import paige.navic.domain.model.DomainFilter
@@ -35,10 +33,8 @@ import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongCollection
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.playback.PlayerRepository
-import paige.navic.ui.component.dialog.DeleteDownloadTarget
 import paige.navic.ui.component.dialog.QueueDuplicateDialog
 import paige.navic.ui.component.dialog.ShareSheet
-import paige.navic.ui.component.dialog.rememberDownloadDeletionHandler
 import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBarSpace
@@ -52,7 +48,6 @@ import paige.navic.ui.screen.starred.component.StarredScreenContent
 @Composable
 fun StarredScreen() {
 	val persistentViewModelStoreOwner = koinInject<PersistentViewModelStoreOwner>()
-	val preferenceManager = koinInject<PreferenceManager>()
 
 	val songsViewModel = koinViewModel<SongListViewModel>(
 		key = "starredSongs",
@@ -64,12 +59,8 @@ fun StarredScreen() {
 		},
 		viewModelStoreOwner = persistentViewModelStoreOwner
 	)
-	val downloadManager = koinInject<DownloadManager>()
 	val songsState by songsViewModel.uiState.collectAsStateWithLifecycle()
 	val songsLazyItems = songsState.data?.items?.collectAsLazyPagingItems()
-	val allDownloads by downloadManager.allDownloads.collectAsStateWithLifecycle(
-		initialValue = emptyList()
-	)
 
 	val albumsViewModel = koinViewModel<AlbumListViewModel>(
 		key = "starredAlbums",
@@ -102,9 +93,6 @@ fun StarredScreen() {
 	val player = koinInject<PlayerRepository>()
 
 	var songToQueue by remember { mutableStateOf<DomainSong?>(null) }
-	val downloadDeletionHandler = rememberDownloadDeletionHandler()
-
-	val isReachable by songsViewModel.isReachable.collectAsStateWithLifecycle()
 
 	Scaffold(
 		topBar = { NestedTopBar({ Text(stringResource(R.string.title_starred)) }) },
@@ -136,44 +124,14 @@ fun StarredScreen() {
 				innerPadding = innerPadding,
 				isLoading = isLoading,
 				onSetShareId = { shareId = it },
-				isOnline = isReachable,
-
 				songs = songsLazyItems,
 				selectedSong = songsState.data?.selected,
-				allDownloads = allDownloads,
-				onPlaySong = { index ->
-					songsLazyItems?.itemSnapshotList?.items?.let {
-						player.playNow(it, index)
-					}
-				},
 				onSelectSong = {
 					songsViewModel.selected = it
 				},
 				onClearSongSelection = { songsViewModel.clear() },
-				selectedSongIsStarred = songsState.data?.selected?.starredAt != null,
 				onAddSongStar = { songsViewModel.starSong(true) },
 				onRemoveSongStar = { songsViewModel.starSong(false) },
-				onDownloadSong = { downloadManager.downloadSong(it.id) },
-				onCancelDownloadSong = { song ->
-					downloadManager.cancelDownload(song.id)
-				},
-				onDeleteDownloadSong = { song ->
-					downloadDeletionHandler.requestDelete(DeleteDownloadTarget.Single(song.id, song.title))
-				},
-				onPlaySongNext = { song ->
-					if (player.checkDuplicate(song.id, preferenceManager)) {
-						songToQueue = song
-					} else {
-						player.playNextSingle(song)
-					}
-				},
-				onAddSongToQueue = { song ->
-					if (player.checkDuplicate(song.id, preferenceManager)) {
-						songToQueue = song
-					} else {
-						player.addToQueueSingle(song)
-					}
-				},
 				selectedSongRating = songsState.data?.selected?.userRating ?: 0,
 				onSetSongRating = { songsViewModel.rateSelectedSong(it) },
 
