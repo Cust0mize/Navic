@@ -40,6 +40,7 @@ import paige.navic.domain.server.LibraryIndexProgress
 import paige.navic.domain.server.LibraryIndexer
 import paige.navic.domain.server.MusicProvider
 import paige.navic.domain.server.PlayHistoryRecorder
+import paige.navic.domain.server.RadioServer
 import paige.navic.domain.server.ServerException
 import paige.navic.domain.server.ServerInfo
 import paige.navic.domain.server.ServerType
@@ -57,8 +58,9 @@ class LocalMusicLibrary(
 	private val libraryWriter: LibraryWriter,
 	private val playHistoryRecorder: PlayHistoryRecorder,
 	private val songDao: SongDao,
-	private val coverDir: File
-) : MusicProvider, LibraryIndexer, PlayHistoryRecorder by playHistoryRecorder {
+	private val coverDir: File,
+	private val radioServer: RadioServer
+) : MusicProvider, LibraryIndexer, PlayHistoryRecorder by playHistoryRecorder, RadioServer by radioServer {
 	private val folderUris = folderUris.distinct()
 
 	override fun index(): Flow<LibraryIndexProgress> = channelFlow {

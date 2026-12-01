@@ -63,6 +63,7 @@ import paige.navic.domain.model.ServerLyrics
 import paige.navic.domain.server.CommandFlowServer
 import paige.navic.domain.server.MusicServer
 import paige.navic.domain.server.PlaylistCoverServer
+import paige.navic.domain.server.RadioServer
 import paige.navic.domain.server.ServerCommand
 import paige.navic.domain.server.ServerFeature
 import paige.navic.domain.server.ServerException
@@ -80,8 +81,9 @@ class JellyfinMusicServer(
 	private val api: ApiClient,
 	private val baseUrl: String,
 	private val userId: UUID,
-	private val accessToken: String
-) : MusicServer, PlaylistCoverServer, CommandFlowServer {
+	private val accessToken: String,
+	private val radioServer: RadioServer
+) : MusicServer, PlaylistCoverServer, CommandFlowServer, RadioServer by radioServer {
 	private val commandScope = CoroutineScope(Dispatchers.Main)
 	private val _commands = MutableSharedFlow<ServerCommand>()
 	override val commands = _commands.asSharedFlow()

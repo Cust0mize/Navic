@@ -24,6 +24,9 @@ interface RadioDao {
 	@Query("SELECT * FROM RadioEntity ORDER BY name ASC")
 	fun getRadios(): PagingSource<Int, RadioEntity>
 
+	@Query("SELECT * FROM RadioEntity ORDER BY name ASC")
+	suspend fun getAllRadios(): List<RadioEntity>
+
 	@Query("DELETE FROM RadioEntity WHERE radioId = :radioId")
 	suspend fun deleteRadio(radioId: String)
 

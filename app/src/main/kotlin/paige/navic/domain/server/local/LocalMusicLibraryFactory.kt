@@ -13,9 +13,11 @@ import paige.navic.database.dao.ArtistDao
 import paige.navic.database.dao.GenreDao
 import paige.navic.database.dao.LocalScanDao
 import paige.navic.database.dao.PlaylistDao
+import paige.navic.database.dao.RadioDao
 import paige.navic.database.dao.SongDao
 import paige.navic.domain.manager.runtime.StorageManager
 import paige.navic.domain.server.AuthorizationData
+import paige.navic.domain.server.DatabaseRadioServer
 import paige.navic.domain.server.MusicProvider
 import paige.navic.domain.server.MusicProviderFactory
 import paige.navic.domain.server.ServerException
@@ -29,6 +31,7 @@ class LocalMusicLibraryFactory(
 	private val artistDao: ArtistDao,
 	private val genreDao: GenreDao,
 	private val playlistDao: PlaylistDao,
+	private val radioDao: RadioDao,
 	private val m3uPlaylistPersistence: NavicM3uPlaylistPersistence,
 	private val storageManager: StorageManager
 ) : MusicProviderFactory {
@@ -54,7 +57,8 @@ class LocalMusicLibraryFactory(
 				syncM3uPlaylists = folders.syncM3uPlaylists
 			),
 			songDao = songDao,
-			coverDir = storageManager.musikrCoverDir()
+			coverDir = storageManager.musikrCoverDir(),
+			radioServer = DatabaseRadioServer(radioDao)
 		)
 	}
 }
