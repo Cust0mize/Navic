@@ -94,20 +94,21 @@ class AccountStore(
 		})
 	}
 
-	fun updateLocalFolders(id: String, folderUris: List<String>) {
+	fun updateLocalLibrary(
+		id: String,
+		folderUris: List<String>,
+		excludedFolderUris: List<String>,
+		syncM3uPlaylists: Boolean,
+		separators: String
+	) {
 		writeAccounts(_accounts.value.map {
 			if (it.id == id && it.serverType == ServerType.LOCAL) {
-				it.copy(localFolderUris = folderUris.distinct())
-			} else {
-				it
-			}
-		})
-	}
-
-	fun updateLocalM3uPlaylists(id: String, enabled: Boolean) {
-		writeAccounts(_accounts.value.map {
-			if (it.id == id && it.serverType == ServerType.LOCAL) {
-				it.copy(syncM3uPlaylists = enabled)
+				it.copy(
+					localFolderUris = folderUris.distinct(),
+					localExcludedFolderUris = excludedFolderUris.distinct(),
+					syncM3uPlaylists = syncM3uPlaylists,
+					localSeparators = separators
+				)
 			} else {
 				it
 			}

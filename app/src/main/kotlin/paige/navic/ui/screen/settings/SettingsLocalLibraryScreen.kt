@@ -35,9 +35,12 @@ import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSnackBarState
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
+import paige.navic.domain.server.AuthorizationData
+import paige.navic.ui.component.common.SegmentedListItemDefaults
 import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.NestedTopBarDefaults
 import paige.navic.ui.component.local.LocalFolderSelection
+import paige.navic.ui.screen.settings.component.SettingsInputItem
 import paige.navic.ui.screen.settings.component.SettingsToggleItem
 
 @Composable
@@ -53,8 +56,13 @@ fun SettingsLocalLibraryScreen() {
 		sessionManager.accounts.value.firstOrNull { it.id == sessionManager.activeAccountId }
 	}
 	val initialFolders = initialAccount?.localFolderUris.orEmpty()
+	val initialExcludedFolders = initialAccount?.localExcludedFolderUris.orEmpty()
+	val initialSeparators = initialAccount?.localSeparators
+		?: AuthorizationData.LocalFolders.DEFAULT_SEPARATORS
 	val initialM3uSync = initialAccount?.syncM3uPlaylists ?: true
 	var folders by remember { mutableStateOf(initialFolders) }
+	var excludedFolders by remember { mutableStateOf(initialExcludedFolders) }
+	var separators by remember { mutableStateOf(initialSeparators) }
 	var syncM3uPlaylists by remember { mutableStateOf(initialM3uSync) }
 
 	Scaffold(
@@ -92,6 +100,44 @@ fun SettingsLocalLibraryScreen() {
 				}
 			)
 
+			Text(
+				text = stringResource(R.string.title_excluded_folders),
+				style = MaterialTheme.typography.titleSmall
+			)
+			Text(
+				text = stringResource(R.string.subtitle_excluded_folders),
+				style = MaterialTheme.typography.bodyMedium,
+				color = MaterialTheme.colorScheme.onSurfaceVariant
+			)
+			LocalFolderSelection(
+				modifier = Modifier.fillMaxWidth(),
+				folderUris = excludedFolders,
+				emptyLabelRes = R.string.action_choose_excluded_folders,
+				addLabelRes = R.string.action_add_excluded_folder,
+				onFoldersChanged = { excludedFolders = it },
+				onPermissionError = {
+					scope.launch {
+						snackBarState.showSnackbar(
+							resources.getString(R.string.info_local_folder_permission_denied)
+						)
+					}
+				}
+			)
+
+			Text(
+				text = stringResource(R.string.subtitle_tag_separators),
+				style = MaterialTheme.typography.bodyMedium,
+				color = MaterialTheme.colorScheme.onSurfaceVariant
+			)
+			SettingsInputItem(
+				value = separators,
+				onValueChanged = { separators = it },
+				defaultValue = AuthorizationData.LocalFolders.DEFAULT_SEPARATORS,
+				supportingContent = { Text(separators) },
+				content = { Text(stringResource(R.string.title_tag_separators)) },
+				shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 1)
+			)
+
 			SettingsToggleItem(
 				checked = syncM3uPlaylists,
 				onCheckedChange = { syncM3uPlaylists = it },
@@ -103,7 +149,12 @@ fun SettingsLocalLibraryScreen() {
 			Button(
 				modifier = Modifier.fillMaxWidth(),
 				onClick = dropUnlessResumed {
-					sessionManager.updateLocalLibrary(folders, syncM3uPlaylists)
+					sessionManager.updateLocalLibrary(
+						folders,
+						excludedFolders,
+						syncM3uPlaylists,
+						separators
+					)
 					syncManager.triggerManualSync()
 					scope.launch {
 						snackBarState.showSnackbar(
@@ -113,7 +164,12 @@ fun SettingsLocalLibraryScreen() {
 					backStack.removeLastOrNull()
 				},
 				enabled = folders.isNotEmpty() &&
-					(folders != initialFolders || syncM3uPlaylists != initialM3uSync)
+						(
+								folders != initialFolders ||
+										excludedFolders != initialExcludedFolders ||
+										syncM3uPlaylists != initialM3uSync ||
+										separators != initialSeparators
+								)
 			) {
 				Text(stringResource(R.string.action_save_local_folders))
 			}

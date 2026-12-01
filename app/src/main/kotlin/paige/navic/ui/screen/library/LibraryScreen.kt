@@ -23,16 +23,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
-import kotlinx.coroutines.flow.first
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
-import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtistListType
-import paige.navic.domain.server.SyncProgressMessage
 import paige.navic.playback.PlayerRepository
 import paige.navic.ui.component.common.SyncProgressBar
 import paige.navic.ui.component.layout.PullToRefreshBox
@@ -55,7 +52,6 @@ import paige.navic.ui.viewmodel.RootViewModel
 @Composable
 fun LibraryScreen() {
 	val persistentViewModelStoreOwner = koinInject<PersistentViewModelStoreOwner>()
-	val sessionManager = koinInject<SessionManager>()
 
 	val albumsViewModel = koinViewModel<AlbumListViewModel>(
 		key = "libraryAlbums",
@@ -106,16 +102,10 @@ fun LibraryScreen() {
 
 	LaunchedEffect(syncState.isSyncing) {
 		if (!syncState.isSyncing) {
-			val indexer = sessionManager.indexer
-
-			if (indexer != null) {
-				indexer.index().first { it.message == SyncProgressMessage.Finished }
-			} else {
-				albumsViewModel.refreshAlbums(false)
-				playlistsViewModel.refreshPlaylists(false)
-				artistsViewModel.refreshArtists(false)
-				genresViewModel.refreshGenres(false)
-			}
+			albumsViewModel.refreshAlbums(false)
+			playlistsViewModel.refreshPlaylists(false)
+			artistsViewModel.refreshArtists(false)
+			genresViewModel.refreshGenres(false)
 		}
 	}
 

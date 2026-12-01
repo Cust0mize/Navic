@@ -1,11 +1,15 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.domain.repository
 
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.core.net.toUri
 import com.russhwolf.settings.Settings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -16,10 +20,12 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
@@ -27,11 +33,13 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
+import org.oxycblt.musikr.metadata.LyricsReader
 import paige.navic.database.dao.LyricDao
 import paige.navic.database.dao.SongDao
 import paige.navic.database.entity.LyricEntity
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.domain.manager.session.SessionManager
+import paige.navic.domain.manager.session.isLocal
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.lyrics.LyricsConfig
 import paige.navic.domain.model.lyrics.LyricsLine
@@ -39,9 +47,11 @@ import paige.navic.domain.model.lyrics.LyricsProvider
 import paige.navic.domain.model.lyrics.LyricsResult
 import paige.navic.domain.parser.LyricsContentParser
 import paige.navic.util.Logger
+import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsRepository(
+	private val context: Context,
 	private val lyricDao: LyricDao,
 	private val songDao: SongDao,
 	private val settings: Settings,
@@ -82,6 +92,26 @@ class LyricsRepository(
 	}
 
 	suspend fun fetchLyrics(songId: String): LyricsResult? {
+		val song = songDao.getSongById(songId)?.toDomainModel() ?: return null
+		val isLocal = sessionManager.isLocal()
+
+		if (isLocal) {
+			try {
+				readSidecarLyrics(song)?.let { raw ->
+					val parsed = LyricsContentParser.parse(raw)
+					if (!parsed.isNullOrEmpty()) {
+						return LyricsResult(
+							lines = parsed,
+							providerName = "Local file",
+							rawContent = raw
+						)
+					}
+				}
+			} catch (ex: Exception) {
+				Logger.w("LyricsRepository", "failed reading lyrics file", ex)
+			}
+		}
+
 		try {
 			val cached = lyricDao.getLyrics(songId)
 			if (cached != null) {
@@ -96,7 +126,33 @@ class LyricsRepository(
 			Logger.w("LyricsRepository", "failed getting cached lyrics", ex)
 		}
 
-		val song = songDao.getSongById(songId)?.toDomainModel() ?: return null
+		if (isLocal) {
+			try {
+				readEmbeddedLyrics(song)?.let { raw ->
+					val parsed = LyricsContentParser.parse(raw)
+					if (!parsed.isNullOrEmpty()) {
+						try {
+							lyricDao.insertLyrics(
+								LyricEntity(
+									songId = songId,
+									rawContent = raw,
+									providerName = "Embedded"
+								)
+							)
+						} catch (e: Exception) {
+							Logger.e("LyricsRepository", "Failed to cache embedded lyrics", e)
+						}
+						return LyricsResult(
+							lines = parsed,
+							providerName = "Embedded",
+							rawContent = raw
+						)
+					}
+				}
+			} catch (ex: Exception) {
+				Logger.w("LyricsRepository", "failed reading embedded lyrics", ex)
+			}
+		}
 
 		val currentConfig = getConfig()
 		for ((id) in currentConfig.providers.filter { it.enabled }) {
@@ -174,6 +230,55 @@ class LyricsRepository(
 		}
 		return null
 	}
+
+	private suspend fun readSidecarLyrics(song: DomainSong): String? {
+		val filePath = song.filePath ?: return null
+		return withContext(Dispatchers.IO) {
+			val uri = filePath.toUri()
+			if (uri.scheme == "file") {
+				val path = uri.path ?: return@withContext null
+				readSidecarFile(File(path).parentFile, File(path).name)
+			} else {
+				readSidecarUri(uri)
+			}
+		}
+	}
+
+	private suspend fun readEmbeddedLyrics(song: DomainSong): String? {
+		val filePath = song.filePath ?: return null
+		return LyricsReader.read(context, filePath.toUri(), song.mimeType)
+	}
+
+	private fun readSidecarFile(directory: File?, fileName: String): String? {
+		if (directory == null) return null
+		val base = fileName.substringBeforeLast('.', fileName)
+		return listOf("$base.lrc", "$fileName.lrc")
+			.map { directory.resolve(it) }
+			.firstOrNull { it.isFile && it.canRead() }
+			?.readText()
+	}
+
+	private fun readSidecarUri(uri: Uri): String? = runCatching {
+		val treeUri = DocumentsContract.buildTreeDocumentUri(
+			uri.authority ?: return@runCatching null,
+			DocumentsContract.getTreeDocumentId(uri)
+		)
+		val documentId = DocumentsContract.getDocumentId(uri)
+		val slash = documentId.lastIndexOf('/')
+		val directory = if (slash >= 0) documentId.substring(0, slash + 1) else ""
+		val fileName = documentId.substring(slash + 1)
+		val base = fileName.substringBeforeLast('.', fileName)
+		listOf("$directory$base.lrc", "$directory$fileName.lrc")
+			.firstNotNullOfOrNull { siblingId ->
+				runCatching {
+					val siblingUri =
+						DocumentsContract.buildDocumentUriUsingTree(treeUri, siblingId)
+					context.contentResolver.openInputStream(siblingUri)?.use {
+						it.readBytes().toString(Charsets.UTF_8)
+					}
+				}.getOrNull()
+			}
+	}.getOrNull()
 
 	private suspend fun fetchRawLrcLib(song: DomainSong, config: LyricsConfig): String? {
 		return try {

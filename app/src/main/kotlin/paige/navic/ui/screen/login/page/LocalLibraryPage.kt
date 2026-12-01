@@ -48,12 +48,14 @@ import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSnackBarState
 import paige.navic.domain.manager.runtime.PermissionManager
 import paige.navic.domain.manager.session.LoginManager
+import paige.navic.domain.server.AuthorizationData
 import paige.navic.domain.server.ServerType
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.ArrowBack
 import paige.navic.icons.outlined.Error
 import paige.navic.ui.component.common.ErrorBox
 import paige.navic.ui.component.common.SegmentedListButton
+import paige.navic.ui.component.common.SegmentedListItemDefaults
 import paige.navic.ui.component.dialog.FormDialog
 import paige.navic.ui.component.layout.TopBarButton
 import paige.navic.ui.component.local.LocalFolderSelection
@@ -62,6 +64,7 @@ import paige.navic.ui.core.LoginField
 import paige.navic.ui.core.UiState
 import paige.navic.ui.navigation.Screen.Library
 import paige.navic.ui.screen.settings.component.SettingsGroup
+import paige.navic.ui.screen.settings.component.SettingsInputItem
 import paige.navic.ui.screen.settings.component.SettingsToggleItem
 
 @Composable
@@ -75,6 +78,8 @@ fun LocalLibraryPage(
 	val snackBarState = LocalSnackBarState.current
 	val resources = LocalResources.current
 	val localFolderUris = loginManager.localFolderUris
+	val localExcludedFolderUris = loginManager.localExcludedFolderUris
+	val localSeparators = loginManager.localSeparators
 	val syncM3uPlaylists = loginManager.syncM3uPlaylists
 	var errorState by remember { mutableStateOf<Exception?>(null) }
 	var isBusy by remember { mutableStateOf(false) }
@@ -186,10 +191,27 @@ fun LocalLibraryPage(
 							checked = syncM3uPlaylists,
 							onCheckedChange = loginManager::updateSyncM3uPlaylists,
 							enabled = !isBusy,
+							shapes = SegmentedListItemDefaults.segmentedShapes(
+								index = 0,
+								count = 2
+							),
 							supportingContent = { Text(stringResource(R.string.info_sync_m3u_playlists)) }
 						) {
 							Text(stringResource(R.string.option_sync_m3u_playlists))
 						}
+
+						SettingsInputItem(
+							value = localSeparators,
+							onValueChanged = loginManager::updateLocalSeparators,
+							defaultValue = AuthorizationData.LocalFolders.DEFAULT_SEPARATORS,
+							enabled = !isBusy,
+							supportingContent = { Text(stringResource(R.string.subtitle_tag_separators)) },
+							content = { Text(stringResource(R.string.title_tag_separators)) },
+							shapes = SegmentedListItemDefaults.segmentedShapes(
+								index = 1,
+								count = 2
+							)
+						)
 					}
 
 					SettingsGroup(
@@ -200,6 +222,32 @@ fun LocalLibraryPage(
 							folderUris = localFolderUris,
 							enabled = !isBusy,
 							onFoldersChanged = loginManager::setLocalFolders,
+							onPermissionError = {
+								scope.launch {
+									snackBarState.showSnackbar(
+										resources.getString(R.string.info_local_folder_permission_denied)
+									)
+								}
+							}
+						)
+					}
+
+					SettingsGroup(
+						title = { Text(stringResource(R.string.title_excluded_folders)) }
+					) {
+						Text(
+							text = stringResource(R.string.subtitle_excluded_folders),
+							modifier = Modifier.padding(horizontal = 12.dp),
+							style = MaterialTheme.typography.bodyMedium,
+							color = MaterialTheme.colorScheme.onSurfaceVariant
+						)
+						LocalFolderSelection(
+							modifier = Modifier.fillMaxWidth(),
+							folderUris = localExcludedFolderUris,
+							enabled = !isBusy,
+							emptyLabelRes = R.string.action_choose_excluded_folders,
+							addLabelRes = R.string.action_add_excluded_folder,
+							onFoldersChanged = loginManager::setLocalExcludedFolders,
 							onPermissionError = {
 								scope.launch {
 									snackBarState.showSnackbar(

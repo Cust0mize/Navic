@@ -1,19 +1,7 @@
 /*
- * Copyright (c) 2024 Auxio Project
- * TagFields.kt is part of Auxio.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2024-2026 paige & contributors
+ * SPDX-License-Identifier: GPL-3.0-only
  */
  
 package org.oxycblt.musikr.tag.parse
@@ -43,6 +31,15 @@ internal fun Metadata.name() =
     (xiph["TITLE"] ?: mp4["©nam"] ?: mp4["©trk"] ?: id3v2["TIT2"])?.first()
 
 internal fun Metadata.sortName() = (xiph["TITLESORT"] ?: mp4["sonm"] ?: id3v2["TSOT"])?.first()
+
+internal fun Metadata.lyrics() =
+    (xiph["LYRICS"]
+        ?: xiph["UNSYNCEDLYRICS"]
+        ?: mp4["©lyr"]
+        ?: id3v2["USLT"]
+        ?: id3v2["LYRICS"])
+        ?.firstOrNull()
+        ?.takeIf { it.isNotBlank() }
 
 // Track.
 internal fun Metadata.track() =

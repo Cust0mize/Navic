@@ -65,6 +65,10 @@ class LoginManager(
 
 	var localFolderUris by mutableStateOf<List<String>>(emptyList())
 		private set
+	var localExcludedFolderUris by mutableStateOf<List<String>>(emptyList())
+		private set
+	var localSeparators by mutableStateOf(AuthorizationData.LocalFolders.DEFAULT_SEPARATORS)
+		private set
 	var syncM3uPlaylists by mutableStateOf(true)
 
 	val hasLocalAccount: Boolean
@@ -72,6 +76,14 @@ class LoginManager(
 
 	fun setLocalFolders(uris: List<String>) {
 		localFolderUris = uris.distinct()
+	}
+
+	fun setLocalExcludedFolders(uris: List<String>) {
+		localExcludedFolderUris = uris.distinct()
+	}
+
+	fun updateLocalSeparators(value: String) {
+		localSeparators = value
 	}
 
 	fun updateSyncM3uPlaylists(enabled: Boolean) {
@@ -86,6 +98,9 @@ class LoginManager(
 			val account =
 				accountStore.accounts.value.firstOrNull { it.serverType == ServerType.LOCAL }
 			localFolderUris = account?.localFolderUris.orEmpty()
+			localExcludedFolderUris = account?.localExcludedFolderUris.orEmpty()
+			localSeparators = account?.localSeparators
+				?: AuthorizationData.LocalFolders.DEFAULT_SEPARATORS
 			syncM3uPlaylists = account?.syncM3uPlaylists ?: true
 		}
 		serverType = type
@@ -154,6 +169,8 @@ class LoginManager(
 		account.serverType?.let(::selectServerType)
 		selectAuthMethod(account.authMethod)
 		localFolderUris = account.localFolderUris
+		localExcludedFolderUris = account.localExcludedFolderUris
+		localSeparators = account.localSeparators
 		syncM3uPlaylists = account.syncM3uPlaylists
 	}
 
@@ -193,7 +210,9 @@ class LoginManager(
 						instanceUrl = "local",
 						authorization = AuthorizationData.LocalFolders(
 							folderUris = localFolderUris,
-							syncM3uPlaylists = syncM3uPlaylists
+							syncM3uPlaylists = syncM3uPlaylists,
+							excludedFolderUris = localExcludedFolderUris,
+							separators = localSeparators
 						),
 						serverType = ServerType.LOCAL
 					)

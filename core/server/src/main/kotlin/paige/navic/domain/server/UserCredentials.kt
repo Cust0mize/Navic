@@ -41,8 +41,14 @@ sealed interface AuthorizationData {
 
 	data class LocalFolders(
 		val folderUris: List<String>,
-		val syncM3uPlaylists: Boolean = true
-	) : AuthorizationData
+		val syncM3uPlaylists: Boolean = true,
+		val excludedFolderUris: List<String> = emptyList(),
+		val separators: String = DEFAULT_SEPARATORS
+	) : AuthorizationData {
+		companion object {
+			const val DEFAULT_SEPARATORS = ";/,&"
+		}
+	}
 }
 
 sealed interface UserCredentials {

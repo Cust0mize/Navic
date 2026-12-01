@@ -7,10 +7,6 @@
 package paige.navic.domain.server.local
 
 import android.content.Context
-import paige.navic.domain.server.AuthorizationData
-import paige.navic.domain.server.MusicProvider
-import paige.navic.domain.server.MusicProviderFactory
-import paige.navic.domain.server.ServerException
 import paige.navic.database.CacheDatabase
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.dao.ArtistDao
@@ -19,6 +15,10 @@ import paige.navic.database.dao.LocalScanDao
 import paige.navic.database.dao.PlaylistDao
 import paige.navic.database.dao.SongDao
 import paige.navic.domain.manager.runtime.StorageManager
+import paige.navic.domain.server.AuthorizationData
+import paige.navic.domain.server.MusicProvider
+import paige.navic.domain.server.MusicProviderFactory
+import paige.navic.domain.server.ServerException
 
 class LocalMusicLibraryFactory(
 	private val context: Context,
@@ -38,6 +38,8 @@ class LocalMusicLibraryFactory(
 		return LocalMusicLibrary(
 			context = context,
 			folderUris = folders.folderUris,
+			excludedFolderUris = folders.excludedFolderUris,
+			separators = folders.separators,
 			mutableCache = NavicMutableCache(context, songDao),
 			storedPlaylists = NavicStoredPlaylists(playlistDao),
 			playHistoryRecorder = LocalPlayHistoryRecorder(songDao, albumDao),

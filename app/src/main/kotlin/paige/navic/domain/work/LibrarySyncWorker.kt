@@ -16,6 +16,8 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import paige.navic.R
 import paige.navic.domain.manager.runtime.NotificationIds
 import paige.navic.domain.manager.runtime.NotificationManager
@@ -31,7 +33,12 @@ class LibrarySyncWorker(
 	private val syncCoordinator: SyncCoordinator,
 	private val notificationManager: NotificationManager
 ) : CoroutineWorker(context, params) {
+	// maintain a strong reference to the sync job so it won't get GC'd out of nowhere
+	private var workJob: Job? = null
+
 	override suspend fun doWork(): Result {
+		workJob = currentCoroutineContext()[Job]
+
 		if (!syncCoordinator.isLoggedIn) return Result.success()
 
 		val force = inputData.getBoolean(WorkKeys.FORCE, false)
