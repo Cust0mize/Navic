@@ -164,9 +164,9 @@ fun StarredScreenContent(
 
 			if ((selectedTab == StarredFilterTab.ALL || selectedTab == StarredFilterTab.PLAYLISTS) && playlistCount > 0 && playlists != null) {
 				ArtCarousel(
-					stringResource(R.string.title_playlists),
-					playlists.itemSnapshotList.items.toImmutableList(),
-					Screen.PlaylistList(true)
+					title = stringResource(R.string.title_playlists),
+					items = playlists.itemSnapshotList.items.toImmutableList(),
+					destination = Screen.PlaylistList(true)
 				) { playlist ->
 					ArtCarouselItem(
 						coverArtId = playlist.coverArtId,
@@ -185,9 +185,9 @@ fun StarredScreenContent(
 
 			if ((selectedTab == StarredFilterTab.ALL || selectedTab == StarredFilterTab.ARTISTS) && artistCount > 0 && artists != null) {
 				ArtCarousel(
-					stringResource(R.string.title_artists),
-					artists.itemSnapshotList.items.toImmutableList(),
-					Screen.ArtistList(true, DomainArtistListType.AlphabeticalByName)
+					title = stringResource(R.string.title_artists),
+					items = artists.itemSnapshotList.items.toImmutableList(),
+					destination = Screen.ArtistList(true, DomainArtistListType.AlphabeticalByName)
 				) { artist ->
 					ArtCarouselItem(
 						coverArtId = artist.coverArtId,

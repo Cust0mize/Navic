@@ -165,7 +165,6 @@ fun StarredHeaderHero(
 				verticalAlignment = Alignment.CenterVertically,
 				horizontalArrangement = Arrangement.spacedBy(10.dp)
 			) {
-				val buttonShape = CircleShape
 				val buttonHeight = 44.dp
 
 				Button(
@@ -176,7 +175,6 @@ fun StarredHeaderHero(
 						player.setShuffle(false)
 						player.playNow(allStarredSongs)
 					},
-					shape = buttonShape,
 					enabled = hasSongs
 				) {
 					Icon(
@@ -206,7 +204,6 @@ fun StarredHeaderHero(
 						player.setShuffle(true)
 						player.playNow(allStarredSongs, allStarredSongs.indices.random())
 					},
-					shape = buttonShape,
 					enabled = hasSongs
 				) {
 					Icon(
@@ -282,7 +279,6 @@ fun StarredHeaderHero(
 								Icon(
 									imageVector = Icons.Outlined.Delete,
 									contentDescription = stringResource(R.string.action_delete_download),
-									modifier = Modifier.size(24.dp),
 									tint = MaterialTheme.colorScheme.primary
 								)
 							}
@@ -291,7 +287,6 @@ fun StarredHeaderHero(
 								Icon(
 									imageVector = Icons.Outlined.DownloadOff,
 									contentDescription = stringResource(R.string.info_download_failed),
-									modifier = Modifier.size(24.dp),
 									tint = MaterialTheme.colorScheme.error
 								)
 							}
@@ -299,8 +294,7 @@ fun StarredHeaderHero(
 							else -> {
 								Icon(
 									imageVector = Icons.Outlined.Download,
-									contentDescription = null,
-									modifier = Modifier.size(24.dp)
+									contentDescription = null
 								)
 							}
 						}
