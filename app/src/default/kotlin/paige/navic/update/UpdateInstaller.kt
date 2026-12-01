@@ -7,15 +7,22 @@
 package paige.navic.update
 
 import android.annotation.SuppressLint
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
+import androidx.core.app.NotificationCompat
+import paige.navic.R
 import java.io.File
 import java.net.URL
 import java.util.zip.ZipFile
+
+private const val UPDATE_CHANNEL_ID = "updates"
+private const val UPDATE_NOTIFICATION_ID = 1004
 
 internal object UpdateInstaller {
 	private const val DOWNLOAD_NAME = "navic-update.download"
@@ -86,13 +93,13 @@ internal object UpdateInstaller {
 
 class UpdateInstallReceiver : BroadcastReceiver() {
 	override fun onReceive(context: Context, intent: Intent) {
-		val action = intent.action ?: return
-		if (action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+		val status = when {
+			intent.hasExtra(PackageInstaller.EXTRA_STATUS) ->
+				intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
 
-		val status = intent.getIntExtra(
-			PackageInstaller.EXTRA_STATUS,
-			PackageInstaller.STATUS_FAILURE
-		)
+			intent.action == Intent.ACTION_MY_PACKAGE_REPLACED -> PackageInstaller.STATUS_SUCCESS
+			else -> return
+		}
 
 		when (status) {
 			PackageInstaller.STATUS_PENDING_USER_ACTION -> {
@@ -106,19 +113,43 @@ class UpdateInstallReceiver : BroadcastReceiver() {
 				confirmationIntent?.let(context::startActivity)
 			}
 
-			PackageInstaller.STATUS_SUCCESS -> {
-				val launchIntent = context.packageManager
-					.getLaunchIntentForPackage(context.packageName)
-					?.apply {
-						addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-					} ?: return
-
-				try {
-					context.startActivity(launchIntent)
-				} catch (_: Exception) {
-					// blocked by the OS, maybe should post a notification instead?
-				}
-			}
+			PackageInstaller.STATUS_SUCCESS -> notifyInstalled(context)
 		}
+	}
+
+	// android 10+ refuses to open an activity from a broadcast receiver,
+	// so the user has to tap a notification instead
+	private fun notifyInstalled(context: Context) {
+		val launchIntent = context.packageManager
+			.getLaunchIntentForPackage(context.packageName) ?: return
+		val manager = context.getSystemService(NotificationManager::class.java) ?: return
+
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+			manager.createNotificationChannel(
+				NotificationChannel(
+					UPDATE_CHANNEL_ID,
+					context.getString(R.string.title_updates),
+					NotificationManager.IMPORTANCE_DEFAULT
+				)
+			)
+		}
+
+		val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+					PendingIntent.FLAG_IMMUTABLE
+				} else {
+					0
+			}
+		manager.notify(
+			UPDATE_NOTIFICATION_ID,
+			NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
+				.setSmallIcon(R.drawable.ic_navic)
+				.setContentTitle(context.getString(R.string.title_update_installed))
+				.setContentText(context.getString(R.string.info_update_installed))
+				.setAutoCancel(true)
+				.setOnlyAlertOnce(true)
+				.setContentIntent(PendingIntent.getActivity(context, 0, launchIntent, flags))
+				.build()
+		)
 	}
 }
