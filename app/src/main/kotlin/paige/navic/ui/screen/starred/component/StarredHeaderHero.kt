@@ -28,9 +28,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -79,7 +80,7 @@ fun StarredHeaderHero(
 
 	val downloadStatus by downloadManager
 		.getCollectionDownloadStatus(allStarredSongIds)
-		.collectAsState(initial = DownloadStatus.NOT_DOWNLOADED)
+		.collectAsStateWithLifecycle(initialValue = DownloadStatus.NOT_DOWNLOADED)
 
 	val hasSongs = allStarredSongs.isNotEmpty()
 	val supportsDownloads = sessionManager.supportsDownloads()
@@ -124,15 +125,31 @@ fun StarredHeaderHero(
 						color = MaterialTheme.colorScheme.onSurface
 					)
 
-					val summaryParts = buildList {
-						if (songCount > 0) add(pluralStringResource(R.plurals.count_songs, songCount, songCount))
-						if (albumCount > 0) add(pluralStringResource(R.plurals.count_albums, albumCount, albumCount))
-						if (playlistCount > 0) add("$playlistCount ${stringResource(R.string.title_playlists).lowercase()}")
-						if (artistCount > 0) add("$artistCount ${stringResource(R.string.title_artists).lowercase()}")
+					val songsText = if (songCount > 0) pluralStringResource(R.plurals.count_songs, songCount, songCount) else null
+					val albumsText = if (albumCount > 0) pluralStringResource(R.plurals.count_albums, albumCount, albumCount) else null
+					val playlistsLabel = stringResource(R.string.title_playlists).lowercase()
+					val artistsLabel = stringResource(R.string.title_artists).lowercase()
+
+					val summaryText = remember(
+						songCount,
+						albumCount,
+						playlistCount,
+						artistCount,
+						songsText,
+						albumsText,
+						playlistsLabel,
+						artistsLabel
+					) {
+						listOfNotNull(
+							songsText,
+							albumsText,
+							if (playlistCount > 0) "$playlistCount $playlistsLabel" else null,
+							if (artistCount > 0) "$artistCount $artistsLabel" else null
+						).joinToString(" • ")
 					}
 
 					Text(
-						text = if (summaryParts.isNotEmpty()) summaryParts.joinToString(" • ") else stringResource(R.string.info_no_starred),
+						text = summaryText.ifEmpty { stringResource(R.string.info_no_starred) },
 						style = MaterialTheme.typography.bodyMedium,
 						color = MaterialTheme.colorScheme.onSurfaceVariant
 					)
