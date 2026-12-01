@@ -48,6 +48,7 @@ import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtist
 import paige.navic.domain.model.DomainArtistListType
 import paige.navic.domain.model.DomainFilter
+import paige.navic.domain.model.DomainPlaylist
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.settings.ListViewMode
 import paige.navic.domain.model.toBitmask
@@ -71,6 +72,10 @@ fun StarredScreenContent(
 	albums: LazyPagingItems<DomainAlbum>?,
 	onSelectAlbum: (DomainAlbum) -> Unit,
 
+	// playlists
+	playlists: LazyPagingItems<DomainPlaylist>? = null,
+	onSelectPlaylist: (DomainPlaylist) -> Unit = {},
+
 	// artists
 	artists: LazyPagingItems<DomainArtist>?,
 	onSelectArtist: (DomainArtist) -> Unit,
@@ -83,8 +88,9 @@ fun StarredScreenContent(
 
 	val songCount = songs?.itemCount ?: 0
 	val albumCount = albums?.itemCount ?: 0
+	val playlistCount = playlists?.itemCount ?: 0
 	val artistCount = artists?.itemCount ?: 0
-	val totalCount = songCount + albumCount + artistCount
+	val totalCount = songCount + albumCount + playlistCount + artistCount
 
 	Column(
 		modifier = Modifier
@@ -150,6 +156,25 @@ fun StarredScreenContent(
 						onSelect = { onSelectAlbum(album) },
 						onClick = dropUnlessResumed {
 							backStack.add(Screen.CollectionDetail(album.id))
+						})
+				}
+			}
+			if (playlistCount > 0 && playlists != null) {
+				ArtCarousel(
+					stringResource(R.string.title_playlists),
+					playlists.itemSnapshotList.items.toImmutableList(),
+					Screen.PlaylistList(true)
+				) { playlist ->
+					ArtCarouselItem(
+						coverArtId = playlist.coverArtId,
+						title = playlist.name ?: "[unknown playlist]",
+						subtitle = pluralStringResource(
+							R.plurals.count_songs, playlist.songCount, playlist.songCount
+						),
+						contentDescription = null,
+						onSelect = { onSelectPlaylist(playlist) },
+						onClick = dropUnlessResumed {
+							backStack.add(Screen.CollectionDetail(playlist.id))
 						})
 				}
 			}

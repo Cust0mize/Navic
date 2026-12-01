@@ -49,6 +49,7 @@ fun PlaylistListScreenGridItem(
 			playlist.comment?.let {
 				append("\n${it}\n")
 			}
-		}
+		},
+		starred = playlist.starredAt != null
 	)
 }

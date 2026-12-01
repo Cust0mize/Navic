@@ -24,7 +24,8 @@ fun ApiPlaylist.toEntity() = PlaylistEntity(
 	public = public,
 	readOnly = readOnly,
 	allowedUsers = allowedUsers,
-	validUntil = validUntil
+	validUntil = validUntil,
+	starredAt = starredAt
 )
 
 fun ApiPlaylist.toDomainModel(includeSongs: Boolean = false): DomainPlaylist =

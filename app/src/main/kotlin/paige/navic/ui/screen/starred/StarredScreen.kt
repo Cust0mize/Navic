@@ -25,6 +25,7 @@ import paige.navic.R
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtistListType
 import paige.navic.domain.model.DomainFilter
+import paige.navic.domain.model.DomainPlaylistListType
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.playback.PlayerRepository
 import paige.navic.ui.component.layout.NestedTopBar
@@ -37,6 +38,7 @@ import paige.navic.ui.screen.library.dialog.LibraryDialog
 import paige.navic.ui.screen.library.dialog.LibraryDialogActions
 import paige.navic.ui.screen.library.dialog.LibraryDialogHost
 import paige.navic.ui.screen.library.dialog.LibraryDialogViewModel
+import paige.navic.ui.screen.playlist.viewmodel.PlaylistListViewModel
 import paige.navic.ui.screen.song.viewmodel.SongListViewModel
 import paige.navic.ui.screen.starred.component.StarredScreenContent
 
@@ -65,6 +67,17 @@ fun StarredScreen() {
 	val albumsState by albumsViewModel.uiState.collectAsStateWithLifecycle()
 	val albumsLazyItems = albumsState.data?.items?.collectAsLazyPagingItems()
 
+	val playlistsViewModel = koinViewModel<PlaylistListViewModel>(
+		parameters = {
+			parametersOf(
+				DomainPlaylistListType.Name,
+				setOf(DomainFilter.Starred)
+			)
+		}
+	)
+	val playlistsState by playlistsViewModel.uiState.collectAsStateWithLifecycle()
+	val playlistsLazyItems = playlistsState.data?.items?.collectAsLazyPagingItems()
+
 	val artistsViewModel = koinViewModel<ArtistListViewModel>(
 		parameters = {
 			parametersOf(
@@ -87,9 +100,11 @@ fun StarredScreen() {
 	) { innerPadding ->
 		val isLoading = songsState is UiState.Loading ||
 			albumsState is UiState.Loading ||
+			playlistsState is UiState.Loading ||
 			artistsState is UiState.Loading ||
 			songsLazyItems?.loadState?.refresh is LoadState.Loading ||
 			albumsLazyItems?.loadState?.refresh is LoadState.Loading ||
+			playlistsLazyItems?.loadState?.refresh is LoadState.Loading ||
 			artistsLazyItems?.loadState?.refresh is LoadState.Loading
 
 		PullToRefreshBox(
@@ -99,10 +114,11 @@ fun StarredScreen() {
 			finished = !isLoading,
 			onRefresh = {
 				albumsViewModel.refreshAlbums(true)
+				playlistsViewModel.refreshPlaylists(true)
 				artistsViewModel.refreshArtists(true)
 				songsViewModel.refreshSongs(true)
 			},
-			key = listOf(albumsState, artistsState, songsState)
+			key = listOf(albumsState, playlistsState, artistsState, songsState)
 		) {
 			StarredScreenContent(
 				innerPadding = innerPadding,
@@ -113,6 +129,9 @@ fun StarredScreen() {
 
 				albums = albumsLazyItems,
 				onSelectAlbum = { dialogViewModel.show(LibraryDialog.AlbumSheet(it)) },
+
+				playlists = playlistsLazyItems,
+				onSelectPlaylist = { dialogViewModel.show(LibraryDialog.PlaylistSheet(it)) },
 
 				artists = artistsLazyItems,
 				onSelectArtist = { dialogViewModel.show(LibraryDialog.ArtistSheet(it)) },
@@ -131,7 +150,8 @@ fun StarredScreen() {
 			playArtistNext = { artistsViewModel.playArtistAlbumsNext(player, it) },
 			addArtistToQueue = { artistsViewModel.addArtistAlbumsToQueue(player, it) },
 			setSongStarred = { id, starred -> songsViewModel.starSong(id, starred) },
-			setSongRating = { id, rating -> songsViewModel.rateSong(id, rating) }
+			setSongRating = { id, rating -> songsViewModel.rateSong(id, rating) },
+			setPlaylistStarred = { id, starred -> playlistsViewModel.starPlaylist(id, starred) }
 		)
 	)
 }

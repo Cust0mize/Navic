@@ -14,6 +14,7 @@ import org.koin.dsl.module
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtistListType
 import paige.navic.domain.model.DomainFilter
+import paige.navic.domain.model.DomainPlaylistListType
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.playback.PlayerRepository
 import paige.navic.ui.component.dialog.DeletionViewModel
@@ -146,7 +147,17 @@ val viewModelModule = module {
 			snackBarManager = get()
 		)
 	}
-	viewModelOf(::PlaylistListViewModel)
+	viewModel { params ->
+		PlaylistListViewModel(
+			initialListType = params.getOrNull<DomainPlaylistListType>(),
+			initialFilters = params.getOrNull<Set<DomainFilter>>(),
+			repository = get(),
+			sessionManager = get(),
+			preferenceManager = get(),
+			m3uPlaylistPersistence = get(),
+			snackBarManager = get()
+		)
+	}
 	viewModelOf(::LibraryDialogViewModel)
 	viewModelOf(::QueueViewModel)
 	viewModelOf(::ShareListViewModel)
@@ -168,6 +179,7 @@ val viewModelModule = module {
 			repository = get(),
 			songRepository = get(),
 			albumRepository = get(),
+			playlistRepository = get(),
 			sessionManager = get(),
 			snackBarManager = get(),
 			reachability = get()

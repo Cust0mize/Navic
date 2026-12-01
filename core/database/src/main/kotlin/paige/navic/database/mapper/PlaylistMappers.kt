@@ -21,10 +21,11 @@ fun PlaylistEntity.toDomainModel(songs: List<DomainSong> = emptyList()) = Domain
 	duration = this.duration,
 	createdAt = this.createdAt,
 	modifiedAt = this.modifiedAt,
-	public = this.public,
+	public = public,
 	readOnly = this.readOnly,
 	allowedUsers = this.allowedUsers,
 	validUntil = this.validUntil,
+	starredAt = this.starredAt,
 	songs = songs
 )
 
@@ -47,5 +48,6 @@ fun DomainPlaylist.toEntity() = PlaylistEntity(
     public = public,
     readOnly = readOnly,
     allowedUsers = allowedUsers,
-    validUntil = validUntil
+    validUntil = validUntil,
+    starredAt = starredAt
 )

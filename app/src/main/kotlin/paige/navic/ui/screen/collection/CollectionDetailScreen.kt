@@ -178,9 +178,7 @@ fun CollectionDetailScreen(
 						{ viewModel.rateAlbum(it) }
 					} else null,
 					starred = state.data?.starred,
-					onSetStarred = if (collection !is DomainPlaylist) {
-						{ viewModel.starAlbum(it) }
-					} else null,
+					onSetStarred = { viewModel.starCollection(it) },
 					refreshCollection = { viewModel.refreshCollection(false) }
 				)
 			},

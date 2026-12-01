@@ -32,6 +32,7 @@ import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongCollection
 import paige.navic.domain.repository.AlbumRepository
 import paige.navic.domain.repository.CollectionRepository
+import paige.navic.domain.repository.PlaylistRepository
 import paige.navic.domain.repository.SongRepository
 import paige.navic.ui.viewmodel.AsyncViewModel
 import paige.navic.util.Logger
@@ -54,6 +55,7 @@ class CollectionDetailViewModel(
 	private val repository: CollectionRepository,
 	private val songRepository: SongRepository,
 	private val albumRepository: AlbumRepository,
+	private val playlistRepository: PlaylistRepository,
 	private val sessionManager: SessionManager,
 	private val snackBarManager: SnackBarManager,
 	reachability: ReachabilityFlow
@@ -99,18 +101,24 @@ class CollectionDetailViewModel(
 				sessionManager.playlistCovers?.isImageAbsent(playlistId = collectionId)
 			}.getOrNull() ?: false
 
+			val isStarred = when (collection) {
+				is DomainAlbum -> albumRepository.isAlbumStarred(collection.id)
+				is DomainPlaylist -> playlistRepository.isPlaylistStarred(collection.id)
+			}
+
 			if (collection is DomainAlbum) {
 				CollectionViewState(
 					collection = collection,
 					isCoverAbsent = isCoverAbsent,
-					starred = albumRepository.isAlbumStarred(collection.id),
+					starred = isStarred,
 					rating = albumRepository.getAlbumRating(collection.id),
 					albumInfo = repository.getAlbumInfo(collectionId)
 				)
 			} else {
 				CollectionViewState(
 					collection = collection,
-					isCoverAbsent = isCoverAbsent
+					isCoverAbsent = isCoverAbsent,
+					starred = isStarred
 				)
 			}
 		}
@@ -203,14 +211,24 @@ class CollectionDetailViewModel(
 		}
 	}
 
-	fun starAlbum(starred: Boolean) {
+	fun starCollection(starred: Boolean) {
 		launch {
-			val collection = data?.collection
-			if (collection !is DomainAlbum) return@launch
-			if (starred) {
-				albumRepository.starAlbum(collection.id)
-			} else {
-				albumRepository.unstarAlbum(collection.id)
+			val collection = data?.collection ?: return@launch
+			when (collection) {
+				is DomainAlbum -> {
+					if (starred) {
+						albumRepository.starAlbum(collection.id)
+					} else {
+						albumRepository.unstarAlbum(collection.id)
+					}
+				}
+				is DomainPlaylist -> {
+					if (starred) {
+						playlistRepository.starPlaylist(collection.id)
+					} else {
+						playlistRepository.unstarPlaylist(collection.id)
+					}
+				}
 			}
 			refreshCollection(false)
 		}

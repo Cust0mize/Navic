@@ -186,6 +186,7 @@ fun LibraryScreen() {
 			setArtistStarred = { id, starred -> artistsViewModel.starArtist(id, starred) },
 			playArtistNext = { artistsViewModel.playArtistAlbumsNext(player, it) },
 			addArtistToQueue = { artistsViewModel.addArtistAlbumsToQueue(player, it) },
+			setPlaylistStarred = { id, starred -> playlistsViewModel.starPlaylist(id, starred) },
 			refreshPlaylists = { playlistsViewModel.refreshPlaylists(true) }
 		)
 	)

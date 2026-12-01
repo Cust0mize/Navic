@@ -100,6 +100,10 @@ fun LibraryDialogHost(
 					)
 				)
 			},
+			starred = dialog.playlist.starredAt != null,
+			onSetStarred = actions.setPlaylistStarred?.let { action ->
+				{ starred -> action(dialog.playlist.id, starred) }
+			},
 			onDelete = { show(LibraryDialog.DeletePlaylist(dialog.playlist.id)) }
 		)
 

@@ -21,6 +21,7 @@ import paige.navic.database.entity.PlaylistSongCrossRef
 import paige.navic.database.entity.PendingPlaylistEntryEntity
 import paige.navic.database.relation.PlaylistWithSongs
 import paige.navic.util.Logger
+import kotlin.time.Instant
 
 @Dao
 interface PlaylistDao {
@@ -166,6 +167,12 @@ interface PlaylistDao {
 		limit: Int,
 		offset: Int
 	): List<PlayableSongRow>
+
+	@Query("SELECT EXISTS(SELECT 1 FROM PlaylistEntity WHERE playlistId = :playlistId AND starredAt IS NOT NULL)")
+	suspend fun isPlaylistStarred(playlistId: String): Boolean
+
+	@Query("UPDATE PlaylistEntity SET starredAt = :starredAt WHERE playlistId = :playlistId")
+	suspend fun updatePlaylistStarredAt(playlistId: String, starredAt: Instant?)
 
 	@Transaction
 	suspend fun deleteObsoletePlaylists(remoteIds: Set<String>) {

@@ -14,5 +14,6 @@ data class LibraryDialogActions(
 	val addArtistToQueue: ((String) -> Unit)? = null,
 	val setSongStarred: ((String, Boolean) -> Unit)? = null,
 	val setSongRating: ((String, Int) -> Unit)? = null,
+	val setPlaylistStarred: ((String, Boolean) -> Unit)? = null,
 	val refreshPlaylists: (() -> Unit)? = null
 )
