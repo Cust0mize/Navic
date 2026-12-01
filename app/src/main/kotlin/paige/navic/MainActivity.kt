@@ -7,13 +7,17 @@
 package paige.navic
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import kotlinx.coroutines.flow.MutableStateFlow
 import paige.navic.util.withAppLocale
 
 class MainActivity : ComponentActivity() {
+	val intentFlow = MutableStateFlow<Intent?>(null)
+
 	override fun attachBaseContext(newBase: Context) {
 		super.attachBaseContext(newBase.withAppLocale())
 	}
@@ -21,6 +25,13 @@ class MainActivity : ComponentActivity() {
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		enableEdgeToEdge()
-		setContent { App() }
+		intentFlow.value = intent
+		setContent { App(intentFlow = intentFlow) }
+	}
+
+	override fun onNewIntent(intent: Intent) {
+		super.onNewIntent(intent)
+		setIntent(intent)
+		intentFlow.value = intent
 	}
 }

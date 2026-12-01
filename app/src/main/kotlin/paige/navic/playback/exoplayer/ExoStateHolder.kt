@@ -402,6 +402,7 @@ class ExoStateHolder(
 				?.apply {
 					flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or
 						Intent.FLAG_ACTIVITY_CLEAR_TOP
+					putExtra(EXTRA_OPEN_NOW_PLAYING, true)
 				}
 
 			val sessionPendingIntent = PendingIntent.getActivity(
@@ -500,6 +501,7 @@ class ExoStateHolder(
 	companion object {
 		const val COMMAND_SHUFFLE = "COMMAND_SHUFFLE"
 		const val COMMAND_REPEAT = "COMMAND_REPEAT"
+		const val EXTRA_OPEN_NOW_PLAYING = "paige.navic.open_now_playing"
 
 
 		fun newSessionToken(context: Context): SessionToken {

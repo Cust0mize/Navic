@@ -8,6 +8,7 @@ package paige.navic
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
@@ -77,6 +78,8 @@ import androidx.navigation3.ui.NavDisplay.popTransitionSpec
 import androidx.navigation3.ui.NavDisplay.predictivePopTransitionSpec
 import androidx.navigation3.ui.NavDisplay.transitionSpec
 import androidx.savedstate.serialization.SavedStateConfiguration
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.modules.SerializersModule
@@ -98,6 +101,7 @@ import paige.navic.domain.model.settings.ExplicitContentPlayback
 import paige.navic.domain.model.snackbars.SnackBarEvent
 import paige.navic.domain.server.ServerCommand
 import paige.navic.playback.PlayerRepository
+import paige.navic.playback.exoplayer.ExoStateHolder
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.ErrorCodeBlock
 import paige.navic.ui.component.dialog.AlertDialog
@@ -166,7 +170,9 @@ private val config = SavedStateConfiguration {
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
-fun App() {
+fun App(
+	intentFlow: StateFlow<Intent?>? = (LocalActivity.current as? MainActivity)?.intentFlow
+) {
 	val density = LocalDensity.current
 	val activity = LocalActivity.current!!
 	val resources = LocalResources.current
@@ -185,6 +191,24 @@ fun App() {
 			Screen.Library()
 		}
 	)
+
+	val mainActivity = LocalActivity.current as? MainActivity
+	val activeIntentFlow = intentFlow ?: remember { MutableStateFlow(null) }
+	val currentIntent by activeIntentFlow.collectAsStateWithLifecycle()
+
+	LaunchedEffect(currentIntent, sessionState) {
+		val intent = currentIntent ?: return@LaunchedEffect
+		if (intent.getBooleanExtra(ExoStateHolder.EXTRA_OPEN_NOW_PLAYING, false)) {
+			if (sessionState !is SessionState.Unauthenticated) {
+				if (Screen.NowPlaying !in backStack) {
+					backStack.add(Screen.NowPlaying)
+				}
+				intent.removeExtra(ExoStateHolder.EXTRA_OPEN_NOW_PLAYING)
+				(activeIntentFlow as? MutableStateFlow<Intent?>)?.value = null
+				mainActivity?.intentFlow?.value = null
+			}
+		}
+	}
 
 	LaunchedEffect(sessionState) {
 		when (sessionState) {
