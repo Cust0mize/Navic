@@ -8,6 +8,7 @@ package paige.navic.domain.repository
 
 import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import paige.navic.database.dao.SongDao
 import paige.navic.database.entity.SyncActionType
 import paige.navic.database.mapper.toDomainModel
@@ -26,6 +27,14 @@ class SongRepository(
 	private val syncManager: SyncManager,
 	private val sessionManager: SessionManager
 ) {
+	fun getAllStarredSongs(): Flow<List<DomainSong>> {
+		return songDao.getAllStarredSongsFlow().map { list -> list.map { it.toDomainModel() } }
+	}
+
+	fun getAllStarredSongIds(): Flow<List<String>> {
+		return songDao.getAllStarredSongIdsFlow()
+	}
+
 	suspend fun getSongById(id: String) = songDao.getSongById(id)?.toDomainModel()
 
 	suspend fun getAppearsOnSongsForArtist(

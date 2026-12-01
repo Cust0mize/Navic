@@ -27,6 +27,7 @@ import paige.navic.domain.model.DomainArtistListType
 import paige.navic.domain.model.DomainFilter
 import paige.navic.domain.model.DomainPlaylistListType
 import paige.navic.domain.model.DomainSongListType
+import paige.navic.domain.repository.SongRepository
 import paige.navic.playback.PlayerRepository
 import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.PullToRefreshBox
@@ -92,6 +93,10 @@ fun StarredScreen() {
 	val dialogViewModel = koinViewModel<LibraryDialogViewModel>()
 	val dialog by dialogViewModel.dialog.collectAsStateWithLifecycle()
 
+	val songRepository = koinInject<SongRepository>()
+	val allStarredSongs by songRepository.getAllStarredSongs().collectAsStateWithLifecycle(initialValue = emptyList())
+	val allStarredSongIds by songRepository.getAllStarredSongIds().collectAsStateWithLifecycle(initialValue = emptyList())
+
 	val player = koinInject<PlayerRepository>()
 
 	Scaffold(
@@ -123,6 +128,8 @@ fun StarredScreen() {
 			StarredScreenContent(
 				innerPadding = innerPadding,
 				isLoading = isLoading,
+				allStarredSongs = allStarredSongs,
+				allStarredSongIds = allStarredSongIds,
 
 				songs = songsLazyItems,
 				onSelectSong = { dialogViewModel.show(LibraryDialog.SongSheet(it)) },
