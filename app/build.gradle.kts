@@ -215,7 +215,6 @@ dependencies {
 	implementation(libs.androidx.recyclerview)
 	implementation(libs.androidx.browser)
 	implementation(libs.androidx.work.runtime.ktx)
-	implementation(libs.androidx.metrics.performance)
 
 	// Kotlinx
 	implementation(libs.kotlinx.datetime)

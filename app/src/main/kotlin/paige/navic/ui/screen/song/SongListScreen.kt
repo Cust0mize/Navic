@@ -34,7 +34,6 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
 import paige.navic.R.string.info_no_songs
-import paige.navic.designsystem.theme.animateItemIfEnabled
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongListType
@@ -171,7 +170,7 @@ fun SongListScreen(
 
 						val download = downloadsMap[song.id]
 						SongListScreenItem(
-							modifier = animateItemIfEnabled(),
+							modifier = Modifier.animateItem(),
 							song = song,
 							onClick = { player.playNow(song) },
 							onLongClick = {

@@ -1,17 +1,16 @@
 /*
- * Navic - https://codeberg.org/paige/Navic
- * Copyright (c) 2026 paige & contributors
+ * Navic, a Subsonic music streaming app for Android
+ * Copyright (c) 2026 paige
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.component.layout
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandIn
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -34,14 +33,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import org.koin.compose.koinInject
 import paige.navic.R
-import paige.navic.designsystem.theme.AdaptiveAnimatedVisibility
-import paige.navic.designsystem.theme.LocalPerformanceMode
 import paige.navic.di.LocalBottomBarHeight
 import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSizeClass
 import paige.navic.domain.model.settings.BottomBarCollapseMode
 import paige.navic.domain.model.settings.MiniPlayerStyle
-import paige.navic.domain.model.settings.PerformanceMode
 import paige.navic.playback.PlayerRepository
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.navigation.Screen
@@ -63,15 +59,14 @@ fun RootBottomBar(
 	val detached = preferenceManager.miniPlayerStyle == MiniPlayerStyle.Detached
 	val progress by animateFloatAsState(
 		targetValue = if (scrolled) 0f else 1f,
-		animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
+		animationSpec = spring(
+			dampingRatio = Spring.DampingRatioLowBouncy,
+			stiffness = Spring.StiffnessMediumLow
+		)
 	)
 	val shadowFadeProgress by animateFloatAsState(
 		targetValue = if (scrolled || !shadows) 0f else 1f,
-		animationSpec = if (LocalPerformanceMode.current == PerformanceMode.Normal) {
-			tween(durationMillis = 600)
-		} else {
-			MaterialTheme.motionScheme.fastEffectsSpec()
-		}
+		animationSpec = tween(durationMillis = 600)
 	)
 
 	val player = koinInject<PlayerRepository>()
@@ -89,12 +84,8 @@ fun RootBottomBar(
 			else Modifier
 		)
 	) {
-		AdaptiveAnimatedVisibility(
+		AnimatedVisibility(
 			visible = hasSong || !preferenceManager.hideIfIdle,
-			enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
-				expandIn(MaterialTheme.motionScheme.defaultSpatialSpec()),
-			exit = shrinkOut(MaterialTheme.motionScheme.defaultSpatialSpec()) +
-				fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
 			modifier = Modifier
 				.fillMaxWidth()
 				.graphicsLayer {

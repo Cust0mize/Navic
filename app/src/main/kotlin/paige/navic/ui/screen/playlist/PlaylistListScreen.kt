@@ -47,7 +47,6 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
 import paige.navic.R.string.info_no_playlists_short
-import paige.navic.designsystem.theme.animateItemIfEnabled
 import paige.navic.di.LocalBottomBarScrollManager
 import paige.navic.domain.model.settings.BottomBarCollapseMode
 import paige.navic.domain.model.settings.ListViewMode
@@ -199,7 +198,7 @@ fun PlaylistListScreen(
 
 						if (selectedViewMode == ListViewMode.Grid) {
 							PlaylistListScreenGridItem(
-								modifier = animateItemIfEnabled(),
+								modifier = Modifier.animateItem(),
 								playlist = playlist,
 								onLongClick = {
 									dialogViewModel.show(LibraryDialog.PlaylistSheet(playlist))
@@ -207,7 +206,7 @@ fun PlaylistListScreen(
 							)
 						} else {
 							PlaylistListScreenListItem(
-								modifier = animateItemIfEnabled(),
+								modifier = Modifier.animateItem(),
 								playlist = playlist,
 								onLongClick = {
 									dialogViewModel.show(LibraryDialog.PlaylistSheet(playlist))

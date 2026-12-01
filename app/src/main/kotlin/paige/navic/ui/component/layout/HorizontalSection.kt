@@ -1,11 +1,12 @@
 /*
- * Navic - https://codeberg.org/paige/Navic
- * Copyright (c) 2026 paige & contributors
+ * Navic, a Subsonic music streaming app for Android
+ * Copyright (c) 2026 paige
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.component.layout
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,7 +32,6 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.runtime.NavKey
 import androidx.paging.compose.LazyPagingItems
 import paige.navic.R
-import paige.navic.designsystem.theme.animateContentSizeIfEnabled
 import paige.navic.di.LocalNavStack
 
 fun <T : Any> LazyGridScope.horizontalSection(
@@ -48,7 +48,7 @@ fun <T : Any> LazyGridScope.horizontalSection(
 	item(span = { GridItemSpan(maxLineSpan) }) {
 		LazyRow(
 			modifier = Modifier
-				.animateContentSizeIfEnabled(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
+				.animateContentSize(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
 			horizontalArrangement = Arrangement.spacedBy(12.dp),
 			contentPadding = PaddingValues(horizontal = 16.dp)
 		) {
@@ -81,7 +81,7 @@ fun <T : Any> LazyGridScope.horizontalSection(
 	item(span = { GridItemSpan(maxLineSpan) }) {
 		LazyRow(
 			modifier = Modifier
-				.animateContentSizeIfEnabled(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
+				.animateContentSize(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
 			horizontalArrangement = Arrangement.spacedBy(12.dp),
 			contentPadding = PaddingValues(horizontal = 16.dp)
 		) {
@@ -124,8 +124,8 @@ fun LazyGridScope.header(
 						interactionSource = null,
 						indication = null,
 						onClick = dropUnlessResumed {
-							backStack.add(destination)
-						}
+					    	backStack.add(destination)
+					    }
 					)
 			)
 		}

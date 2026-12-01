@@ -6,6 +6,7 @@
 
 package paige.navic.ui.screen.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -54,7 +55,6 @@ import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
-import paige.navic.designsystem.theme.AdaptiveAnimatedVisibility
 import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSizeClass
 import paige.navic.domain.manager.runtime.StorageManager
@@ -324,7 +324,7 @@ fun SettingsDataStorageScreen() {
 						supportingContent = {
 							Column(Modifier.fillMaxWidth()) {
 								Text(stringResource(syncState.message))
-								AdaptiveAnimatedVisibility(
+								AnimatedVisibility(
 									syncState.isSyncing,
 									enter = fadeIn() + expandVertically(clip = false),
 									exit = fadeOut() + shrinkVertically(clip = false)
@@ -437,7 +437,7 @@ fun SettingsDataStorageScreen() {
 										else R.string.info_library_download
 									)
 								)
-								AdaptiveAnimatedVisibility(
+								AnimatedVisibility(
 									visible = isDownloadingLibrary,
 									enter = fadeIn() + expandVertically(clip = false),
 									exit = fadeOut() + shrinkVertically(clip = false)

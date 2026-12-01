@@ -250,12 +250,6 @@
 	<string name="option_animation_style">Animation style</string>
 	<string name="option_animation_style_expressive">Expressive</string>
 	<string name="option_animation_style_standard">Standard</string>
-	<string name="title_performance">Performance</string>
-	<string name="option_animation_performance">Animation performance</string>
-	<string name="option_animation_performance_automatic">Automatic</string>
-	<string name="option_animation_performance_normal">Normal</string>
-	<string name="option_animation_performance_reduced">Reduced</string>
-	<string name="option_animation_performance_minimal">Minimal</string>
 	<string name="option_quality_low">Low</string>
 	<string name="option_quality_medium">Medium</string>
 	<string name="option_quality_high">High</string>

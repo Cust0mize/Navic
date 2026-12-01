@@ -15,7 +15,6 @@ import paige.navic.R
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.domain.model.lyrics.LyricsProvider
-import paige.navic.domain.model.settings.AnimationPerformance
 import paige.navic.domain.model.settings.AnimationStyle
 import paige.navic.domain.model.settings.ArtistAlbumViewMode
 import paige.navic.domain.model.settings.BottomBarCollapseMode
@@ -125,14 +124,6 @@ fun ThemeMode.label() = when (this) {
 fun AnimationStyle.label() = when (this) {
 	AnimationStyle.Expressive -> stringResource(R.string.option_animation_style_expressive)
 	AnimationStyle.Standard -> stringResource(R.string.option_animation_style_standard)
-}
-
-@Composable
-fun AnimationPerformance.label() = when (this) {
-	AnimationPerformance.Automatic -> stringResource(R.string.option_animation_performance_automatic)
-	AnimationPerformance.Normal -> stringResource(R.string.option_animation_performance_normal)
-	AnimationPerformance.Reduced -> stringResource(R.string.option_animation_performance_reduced)
-	AnimationPerformance.Minimal -> stringResource(R.string.option_animation_performance_minimal)
 }
 
 @Composable

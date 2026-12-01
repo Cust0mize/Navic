@@ -1,11 +1,12 @@
 /*
- * Navic - https://codeberg.org/paige/Navic
- * Copyright (c) 2026 paige & contributors
+ * Navic, a Subsonic music streaming app for Android
+ * Copyright (c) 2026 paige
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.screen.login.component
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,7 +34,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import paige.navic.R
-import paige.navic.designsystem.theme.AdaptiveAnimatedVisibility
 import paige.navic.domain.server.AuthMethod
 import paige.navic.domain.server.ServerType
 
@@ -85,7 +85,7 @@ fun LoginScreenFields(
 
 		LoginScreenSuggestionChips(instanceState = instanceState)
 
-		AdaptiveAnimatedVisibility(
+		AnimatedVisibility(
 			visible = serverType != ServerType.JELLYFIN
 		) {
 			SingleChoiceSegmentedButtonRow(

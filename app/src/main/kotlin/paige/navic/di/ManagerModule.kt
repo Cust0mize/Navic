@@ -51,7 +51,6 @@ import paige.navic.domain.server.navidrome.NavidromeMusicServerFactory
 import paige.navic.domain.server.subsonic.SubsonicMusicServerFactory
 import paige.navic.domain.sync.SyncActionProcessor
 import paige.navic.domain.sync.SyncCoordinator
-import paige.navic.performance.PerformanceMonitor
 import paige.navic.playback.exoplayer.ExoStateHolder
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource.NavicDataSourceFactory
 import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
@@ -155,7 +154,6 @@ val managerModule = module {
 	singleOf(::LoginManager)
 	singleOf(::NotificationManager)
 	singleOf(::PermissionManager)
-	singleOf(::PerformanceMonitor)
 	singleOf(::PreferenceManager)
 	singleOf(::ReachabilityFlow)
 	singleOf(::SessionManager)

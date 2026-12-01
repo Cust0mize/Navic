@@ -6,6 +6,7 @@
 
 package paige.navic.ui.component.sheet
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,7 +59,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.R
-import paige.navic.designsystem.theme.AdaptiveAnimatedVisibility
 import paige.navic.di.LocalNavStack
 import paige.navic.domain.manager.session.LoginManager
 import paige.navic.domain.manager.session.SessionManager
@@ -414,7 +414,7 @@ fun AccountSheet(
 						}
 					}
 
-					AdaptiveAnimatedVisibility(
+					AnimatedVisibility(
 						visibleState = visibleState
 					) {
 						Column(

@@ -7,6 +7,7 @@
 package paige.navic.ui.screen.login.page
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -58,7 +59,6 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.R
-import paige.navic.designsystem.theme.AdaptiveCrossfade
 import paige.navic.designsystem.theme.defaultFont
 import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSnackBarState
@@ -192,7 +192,7 @@ fun LoginPage(
 						)
 					},
 					subtitle = {
-						AdaptiveCrossfade(targetState = viewModel.serverType) { state ->
+						Crossfade(targetState = viewModel.serverType) { state ->
 							val label = if (state == ServerType.JELLYFIN) {
 								stringResource(R.string.info_login_description_jellyfin)
 							} else {

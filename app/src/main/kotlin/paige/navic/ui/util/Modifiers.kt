@@ -1,6 +1,6 @@
 /*
- * Navic - https://codeberg.org/paige/Navic
- * Copyright (c) 2026 paige & contributors
+ * Navic, a Subsonic music streaming app for Android
+ * Copyright (c) 2026 paige
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -12,9 +12,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -26,14 +26,11 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import paige.navic.designsystem.theme.LocalPerformanceMode
 
 @Composable
 fun Modifier.shimmerLoading(
 	durationMillis: Int = 1100,
 ): Modifier {
-	if (!LocalPerformanceMode.current.allowsInfiniteAnimations) return this
-
 	val transition = rememberInfiniteTransition(label = "")
 
 	val translateAnimation by transition.animateFloat(

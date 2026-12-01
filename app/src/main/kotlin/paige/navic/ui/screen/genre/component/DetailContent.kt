@@ -1,6 +1,6 @@
 /*
- * Navic - https://codeberg.org/paige/Navic
- * Copyright (c) 2026 paige & contributors
+ * Navic, a Subsonic music streaming app for Android
+ * Copyright (c) 2026 paige
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import paige.navic.R
 import paige.navic.database.entity.DownloadEntity
-import paige.navic.designsystem.theme.animateItemIfEnabled
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainSong
@@ -109,7 +108,8 @@ fun GenreDetailScreenContent(
 			seeAll = true
 		) { album ->
 			AlbumListScreenGridItem(
-				modifier = animateItemIfEnabled()
+				modifier = Modifier
+					.animateItem()
 					.width(150.dp),
 				album = album,
 				onLongClick = { onSelectAlbum(album) }

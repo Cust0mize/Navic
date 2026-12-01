@@ -1,11 +1,12 @@
 /*
- * Navic - https://codeberg.org/paige/Navic
- * Copyright (c) 2026 paige & contributors
+ * Navic, a Subsonic music streaming app for Android
+ * Copyright (c) 2026 paige
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.component.common
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,11 +37,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.materialkolor.ktx.darken
 import paige.navic.R
-import paige.navic.designsystem.theme.AdaptiveAnimatedVisibility
+import paige.navic.ui.core.UiState
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.KeyboardArrowDown
 import paige.navic.icons.outlined.Refresh
-import paige.navic.ui.core.UiState
 import paige.navic.util.Logger
 
 @Composable
@@ -106,10 +106,10 @@ fun <T> ErrorBox(
 				)
 			}
 		}
-		AdaptiveAnimatedVisibility(expanded) {
+		AnimatedVisibility(expanded) {
 			Spacer(Modifier.height(3.dp))
 		}
-		AdaptiveAnimatedVisibility(expanded) {
+		AnimatedVisibility(expanded) {
 			Surface(
 				color = MaterialTheme.colorScheme.surfaceContainer,
 				shape = MaterialTheme.shapes.small

@@ -6,6 +6,7 @@
 
 package paige.navic.ui.screen.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,7 +34,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.koin.compose.koinInject
 import paige.navic.R
-import paige.navic.designsystem.theme.AdaptiveAnimatedVisibility
 import paige.navic.domain.model.settings.StreamingQuality
 import paige.navic.domain.model.settings.description
 import paige.navic.icons.Icons
@@ -65,7 +65,7 @@ fun SettingsDownloadQualityScreen() {
 					.verticalScroll(rememberScrollState())
 					.padding(horizontal = 16.dp)
 			) {
-				AdaptiveAnimatedVisibility(visible = !preferenceManager.isAdvancedDownloadTranscodingActive) {
+				AnimatedVisibility(visible = !preferenceManager.isAdvancedDownloadTranscodingActive) {
 					SettingsGroup(
 						modifier = Modifier
 							.selectableGroup()
@@ -95,7 +95,7 @@ fun SettingsDownloadQualityScreen() {
 					)
 				}
 
-				AdaptiveAnimatedVisibility(visible = preferenceManager.isAdvancedDownloadTranscodingActive) {
+				AnimatedVisibility(visible = preferenceManager.isAdvancedDownloadTranscodingActive) {
 					CustomOptions(
 						onCustomDownloadFormatChanged = { customDownloadFormat ->
 							preferenceManager.customDownloadFormat = customDownloadFormat
@@ -142,7 +142,7 @@ private fun RadioButtons(
 			content = { Text(quality.label()) },
 			supportingContent = {
 				quality.description()?.let { description ->
-					AdaptiveAnimatedVisibility(visible = selected) {
+					AnimatedVisibility(visible = selected) {
 						Text(description)
 					}
 				}

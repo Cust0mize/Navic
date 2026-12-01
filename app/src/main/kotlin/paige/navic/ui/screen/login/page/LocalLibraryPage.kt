@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.R
-import paige.navic.designsystem.theme.LocalPerformanceMode
 import paige.navic.designsystem.theme.defaultFont
 import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSnackBarState
@@ -106,14 +105,10 @@ fun LocalLibraryPage(
 	}
 
 	val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
-		snapAnimationSpec = if (LocalPerformanceMode.current.allowsSprings) {
-			spring(
-				dampingRatio = Spring.DampingRatioNoBouncy,
-				stiffness = 200f
-			)
-		} else {
-			MaterialTheme.motionScheme.defaultSpatialSpec()
-		}
+		snapAnimationSpec = spring(
+			dampingRatio = Spring.DampingRatioNoBouncy,
+			stiffness = 200f
+		)
 	)
 
 	Scaffold(
