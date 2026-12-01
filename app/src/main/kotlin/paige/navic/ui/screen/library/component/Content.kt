@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -29,18 +29,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import paige.navic.R
+import paige.navic.designsystem.theme.animateItemIfEnabled
 import paige.navic.di.LocalNavStack
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtist
 import paige.navic.domain.model.DomainGenre
 import paige.navic.domain.model.DomainPlaylist
-import paige.navic.ui.component.layout.horizontalSection
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.History
 import paige.navic.icons.outlined.LibraryAdd
 import paige.navic.icons.outlined.Shuffle
 import paige.navic.icons.outlined.Star
+import paige.navic.ui.component.layout.horizontalSection
 import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.album.component.AlbumListScreenGridItem
 import paige.navic.ui.screen.artist.ArtistListScreenGridItem
@@ -113,7 +114,7 @@ fun LibraryScreenContent(
 			seeAll = true
 		) { album ->
 			AlbumListScreenGridItem(
-				modifier = Modifier.animateItem().width(150.dp),
+				modifier = animateItemIfEnabled().width(150.dp),
 				album = album,
 				onLongClick = { onSelectAlbum(album) }
 			)
@@ -126,7 +127,7 @@ fun LibraryScreenContent(
 			seeAll = true
 		) { playlist ->
 			PlaylistListScreenGridItem(
-				modifier = Modifier.animateItem().width(150.dp),
+				modifier = animateItemIfEnabled().width(150.dp),
 				playlist = playlist,
 				onLongClick = { onSelectPlaylist(playlist) }
 			)
@@ -139,7 +140,7 @@ fun LibraryScreenContent(
 			seeAll = true
 		) { artist ->
 			ArtistListScreenGridItem(
-				modifier = Modifier.animateItem().width(150.dp),
+				modifier = animateItemIfEnabled().width(150.dp),
 				artist = artist,
 				onLongClick = { onSelectArtist(artist) }
 			)

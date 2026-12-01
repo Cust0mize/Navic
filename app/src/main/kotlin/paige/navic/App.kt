@@ -9,7 +9,6 @@ package paige.navic
 import android.annotation.SuppressLint
 import android.content.Context
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -63,6 +62,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,6 +82,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.koin.compose.koinInject
+import paige.navic.designsystem.theme.AdaptiveAnimatedVisibility
 import paige.navic.designsystem.theme.NavicTheme
 import paige.navic.di.LocalBottomBarHeight
 import paige.navic.di.LocalBottomBarScrollManager
@@ -95,8 +96,10 @@ import paige.navic.domain.manager.ui.BottomBarScrollManager
 import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.model.settings.BottomBarVisibilityMode
 import paige.navic.domain.model.settings.ExplicitContentPlayback
+import paige.navic.domain.model.settings.PerformanceMode
 import paige.navic.domain.model.snackbars.SnackBarEvent
 import paige.navic.domain.server.ServerCommand
+import paige.navic.performance.PerformanceMonitor
 import paige.navic.playback.PlayerRepository
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.ErrorCodeBlock
@@ -176,6 +179,12 @@ fun App() {
 	val sessionManager = koinInject<SessionManager>()
 	val preferenceManager = koinInject<PreferenceManager>()
 	val player = koinInject<PlayerRepository>()
+	val performanceMonitor = koinInject<PerformanceMonitor>()
+	val automaticPerformanceMode by performanceMonitor.mode.collectAsStateWithLifecycle()
+	val performanceMode =
+		remember(automaticPerformanceMode, preferenceManager.animationPerformance) {
+			preferenceManager.animationPerformance.resolve(automaticPerformanceMode)
+		}
 
 	val sessionState by sessionManager.sessionState.collectAsStateWithLifecycle()
 	val backStack = rememberNavBackStack(
@@ -302,7 +311,7 @@ fun App() {
 			LocalBottomBarHeight provides if (showBottomBar) bottomBarHeight else 0.dp,
 			LocalSizeClass provides sizeClass
 		) {
-			NavicTheme {
+			NavicTheme(performanceMode = performanceMode) {
 				errorToShow?.let { error ->
 					AlertDialog(
 						onDismissRequest = { errorToShow = null },
@@ -362,45 +371,61 @@ fun App() {
 										backStack.removeLastOrNull()
 									}
 								},
-								entryProvider = entryProvider(backStack),
+								entryProvider = entryProvider(backStack, performanceMode),
 								sharedTransitionScope = this@SharedTransitionLayout,
 								transitionSpec = {
-									Material3Transitions.SharedXAxisEnterTransition(
-										density
-									) togetherWith Material3Transitions.SharedXAxisExitTransition(
-										density
-									)
+									navEnter(performanceMode, density) togetherWith
+										navExit(performanceMode, density)
 								},
 								popTransitionSpec = {
-									Material3Transitions.SharedXAxisPopEnterTransition(
-										density
-									) togetherWith Material3Transitions.SharedXAxisPopExitTransition(
-										density
-									)
+									navPopEnter(performanceMode, density) togetherWith
+										navPopExit(performanceMode, density)
 								},
 								predictivePopTransitionSpec = {// edge ->
-									if (preferenceManager.enablePredictiveBackAnimations) {
-										val multi = 1 // if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1
-										val enter = unveilIn()
-											.plus(scaleIn(initialScale = 0.25f))
-											.plus(
-												slideInHorizontally(
-												animationSpec = tween(500, easing = EaseOutQuart),
-												initialOffsetX = { (-it * 25) * multi }
-											))
-										val exit = scaleOut(targetScale = 0.9f)
-											.plus(
-												slideOutHorizontally(
-												animationSpec = tween(300, easing = EaseOutQuart),
-												targetOffsetX = { (it / 10) * multi }
-											))
-										enter togetherWith exit
-									} else {
-										ContentTransform(EnterTransition.None, ExitTransition.None)
+									when (performanceMode) {
+										PerformanceMode.Reduced -> ContentTransform(
+											fadeIn(tween(150)),
+											fadeOut(tween(100))
+										)
+
+										PerformanceMode.Minimal -> ContentTransform(
+											EnterTransition.None,
+											ExitTransition.None
+										)
+
+										PerformanceMode.Normal -> if (preferenceManager.enablePredictiveBackAnimations) {
+											val multi =
+												1 // if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1
+											val enter = unveilIn()
+												.plus(scaleIn(initialScale = 0.25f))
+												.plus(
+													slideInHorizontally(
+														animationSpec = tween(
+															500,
+															easing = EaseOutQuart
+														),
+														initialOffsetX = { (-it * 25) * multi }
+													))
+											val exit = scaleOut(targetScale = 0.9f)
+												.plus(
+													slideOutHorizontally(
+														animationSpec = tween(
+															300,
+															easing = EaseOutQuart
+														),
+														targetOffsetX = { (it / 10) * multi }
+													))
+											enter togetherWith exit
+										} else {
+											ContentTransform(
+												EnterTransition.None,
+												ExitTransition.None
+											)
+										}
 									}
 								}
 							)
-							this@rowScope.AnimatedVisibility(
+							this@rowScope.AdaptiveAnimatedVisibility(
 								visible = showBottomBar,
 								modifier = Modifier.align(Alignment.BottomCenter),
 								enter = fadeIn(tween(220)) + slideInVertically(tween(220)) { it },
@@ -425,11 +450,48 @@ fun App() {
 	}
 }
 
+private fun navEnter(mode: PerformanceMode, density: Density): EnterTransition = when (mode) {
+	PerformanceMode.Normal -> Material3Transitions.SharedXAxisEnterTransition(density)
+	PerformanceMode.Reduced -> fadeIn(tween(150)) +
+		slideInHorizontally(tween(150)) { it / 10 }
+
+	PerformanceMode.Minimal -> EnterTransition.None
+}
+
+private fun navExit(mode: PerformanceMode, density: Density): ExitTransition = when (mode) {
+	PerformanceMode.Normal -> Material3Transitions.SharedXAxisExitTransition(density)
+	PerformanceMode.Reduced -> fadeOut(tween(100)) +
+		slideOutHorizontally(tween(100)) { -it / 10 }
+
+	PerformanceMode.Minimal -> ExitTransition.None
+}
+
+private fun navPopEnter(mode: PerformanceMode, density: Density): EnterTransition = when (mode) {
+	PerformanceMode.Normal -> Material3Transitions.SharedXAxisPopEnterTransition(density)
+	PerformanceMode.Reduced -> fadeIn(tween(150)) +
+		slideInHorizontally(tween(150)) { -it / 10 }
+
+	PerformanceMode.Minimal -> EnterTransition.None
+}
+
+private fun navPopExit(mode: PerformanceMode, density: Density): ExitTransition = when (mode) {
+	PerformanceMode.Normal -> Material3Transitions.SharedXAxisPopExitTransition(density)
+	PerformanceMode.Reduced -> fadeOut(tween(100)) +
+		slideOutHorizontally(tween(100)) { it / 10 }
+
+	PerformanceMode.Minimal -> ExitTransition.None
+}
+
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3Api::class)
 private fun entryProvider(
-	backStack: NavBackStack<NavKey>
+	backStack: NavBackStack<NavKey>,
+	performanceMode: PerformanceMode
 ): (NavKey) -> (NavEntry<NavKey>) {
-	val fadeSpec = ContentTransform(fadeIn(), fadeOut())
+	val fadeSpec = when (performanceMode) {
+		PerformanceMode.Normal -> ContentTransform(fadeIn(), fadeOut())
+		PerformanceMode.Reduced -> ContentTransform(fadeIn(tween(150)), fadeOut(tween(100)))
+		PerformanceMode.Minimal -> ContentTransform(EnterTransition.None, ExitTransition.None)
+	}
 
 	val navtabMetadata = if (backStack.size == 1)
 		listPane("root")
@@ -437,9 +499,30 @@ private fun entryProvider(
 			.plus(popTransitionSpec { fadeSpec })
 			.plus(predictivePopTransitionSpec { fadeSpec })
 	else listPane("root")
-	val imageViewMetadata = transitionSpec { ContentTransform(fadeIn(), ExitTransition.None) }
-		.plus(popTransitionSpec { ContentTransform(EnterTransition.None, fadeOut()) })
-		.plus(predictivePopTransitionSpec { ContentTransform(EnterTransition.None, fadeOut()) })
+	val imageViewMetadata = when (performanceMode) {
+		PerformanceMode.Normal -> transitionSpec {
+			ContentTransform(fadeIn(), ExitTransition.None)
+		}.plus(popTransitionSpec { ContentTransform(EnterTransition.None, fadeOut()) })
+			.plus(predictivePopTransitionSpec { ContentTransform(EnterTransition.None, fadeOut()) })
+
+		PerformanceMode.Reduced -> transitionSpec {
+			ContentTransform(fadeIn(tween(150)), ExitTransition.None)
+		}.plus(popTransitionSpec { ContentTransform(EnterTransition.None, fadeOut(tween(100))) })
+			.plus(
+				predictivePopTransitionSpec {
+					ContentTransform(EnterTransition.None, fadeOut(tween(100)))
+				}
+			)
+
+		PerformanceMode.Minimal -> transitionSpec {
+			ContentTransform(EnterTransition.None, ExitTransition.None)
+		}.plus(popTransitionSpec { ContentTransform(EnterTransition.None, ExitTransition.None) })
+			.plus(
+				predictivePopTransitionSpec {
+					ContentTransform(EnterTransition.None, ExitTransition.None)
+				}
+			)
+	}
 
 	return androidx.navigation3.runtime.entryProvider {
 		// tabs

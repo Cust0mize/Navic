@@ -12,6 +12,7 @@ import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtistListType
 import paige.navic.domain.model.DomainPlaylistListType
 import paige.navic.domain.model.DomainSongListType
+import paige.navic.domain.model.settings.AnimationPerformance
 import paige.navic.domain.model.settings.AnimationStyle
 import paige.navic.domain.model.settings.AppIconVariant
 import paige.navic.domain.model.settings.ArtistAlbumViewMode
@@ -53,6 +54,7 @@ class PreferenceManager(
 	var font by preference(FontOption.GoogleSans)
 	var fontPath by preference("")
 	var animationStyle by preference(AnimationStyle.Expressive)
+	var animationPerformance by preference(AnimationPerformance.Automatic)
 	var nowPlayingBackgroundStyle by preference(NowPlayingBackgroundStyle.Dynamic)
 	var swipeToSkip by preference(true)
 	var miniPlayerSwipeToDismiss by preference(true)

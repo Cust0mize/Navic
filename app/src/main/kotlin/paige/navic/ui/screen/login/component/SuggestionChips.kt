@@ -1,12 +1,11 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.screen.login.component
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import paige.navic.R
+import paige.navic.designsystem.theme.AdaptiveAnimatedVisibility
 
 // Checks if string starts with http scheme or contains a . or :
 private val HttpRegex = "(^https?|(?=[.:]))".toRegex()
@@ -39,7 +39,7 @@ fun LoginScreenSuggestionChips(
 	instanceState: TextFieldState,
 	showSuggestions: Boolean = instanceState.text.run { isNotEmpty() && !contains(HttpRegex) }
 ) {
-	AnimatedVisibility(
+	AdaptiveAnimatedVisibility(
 		modifier = Modifier.fillMaxWidth(),
 		visible = showSuggestions,
 		enter = expandVertically() + fadeIn(),

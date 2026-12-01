@@ -1,12 +1,13 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.component.common
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -41,7 +42,9 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import org.koin.compose.koinInject
 import org.koin.core.qualifier.named
+import paige.navic.designsystem.theme.LocalPerformanceMode
 import paige.navic.domain.manager.session.SessionManager
+import paige.navic.domain.model.settings.PerformanceMode
 import paige.navic.util.PlatformLayerComposable
 import paige.navic.util.backwardsCompatibleBlur
 import paige.navic.util.disableHardwareIfCucked
@@ -71,9 +74,10 @@ fun BlendBackground(
 
 	val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
 	val isActive = !isPaused && lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+	val performanceMode = LocalPerformanceMode.current
 
-	LaunchedEffect(isActive) {
-		if (!isActive) return@LaunchedEffect
+	LaunchedEffect(isActive, performanceMode) {
+		if (!isActive || !performanceMode.allowsInfiniteAnimations) return@LaunchedEffect
 		var last = withFrameNanos { it }
 		while (true) {
 			withFrameNanos { now ->
@@ -103,7 +107,11 @@ fun BlendBackground(
 	) {
 		Crossfade(
 			targetState = coverArtId,
-			animationSpec = tween(CROSSFADE_MS),
+			animationSpec = if (performanceMode == PerformanceMode.Normal) {
+				tween(CROSSFADE_MS)
+			} else {
+				snap()
+			},
 			modifier = Modifier.fillMaxSize(),
 		) { targetCoverArtId ->
 			val model = remember(targetCoverArtId, coilPlatformContext) {

@@ -1,14 +1,12 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.component.layout
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -68,6 +66,8 @@ fun Swiper(
 	val preferenceManager = koinInject<PreferenceManager>()
 	val coroutineScope = rememberCoroutineScope()
 	val haptic = LocalHapticFeedback.current
+	val swipeSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+	val settleSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
 
 	val offsetX = remember { Animatable(0f) }
 	val offsetY = remember { Animatable(0f) }
@@ -86,16 +86,13 @@ fun Swiper(
 				}
 				offsetX.animateTo(
 					targetValue = if (targetValue > 0) targetValue + 50f else targetValue - 50f,
-					animationSpec = spring(stiffness = Spring.StiffnessMedium)
+					animationSpec = swipeSpec
 				)
 			}
 
 			offsetX.animateTo(
 				targetValue = 0f,
-				animationSpec = spring(
-					dampingRatio = Spring.DampingRatioLowBouncy,
-					stiffness = Spring.StiffnessLow
-				)
+				animationSpec = settleSpec
 			)
 		}
 	}
@@ -103,13 +100,13 @@ fun Swiper(
 	fun handleSwipeYRelease() {
 		coroutineScope.launch {
 			if (offsetY.value > swipeThresholdY) {
-				offsetY.animateTo(offsetY.value * 5)
+				offsetY.animateTo(offsetY.value * 5, animationSpec = settleSpec)
 				onSwipeDown()
 			} else if (offsetY.value < -swipeThresholdY) {
 				onSwipeUp()
-				offsetY.animateTo(0f)
+				offsetY.animateTo(0f, animationSpec = settleSpec)
 			} else {
-				offsetY.animateTo(0f)
+				offsetY.animateTo(0f, animationSpec = settleSpec)
 			}
 		}
 	}

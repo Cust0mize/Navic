@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -12,6 +12,7 @@
 package paige.navic.ui.util
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -24,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +43,8 @@ import androidx.compose.ui.zIndex
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import paige.navic.designsystem.theme.LocalPerformanceMode
+import paige.navic.designsystem.theme.animateItemIfEnabled
 
 /**
  * Creates a [DraggableListState] that is remembered across compositions.
@@ -54,11 +58,17 @@ fun rememberDraggableListState(
 	onMove: (Int, Int) -> Unit
 ): DraggableListState {
 	val scope = rememberCoroutineScope()
-	val state = remember(lazyListState) {
+	val settleSpec: FiniteAnimationSpec<Float> = if (LocalPerformanceMode.current.allowsSprings) {
+		spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 1f)
+	} else {
+		MaterialTheme.motionScheme.defaultSpatialSpec()
+	}
+	val state = remember(lazyListState, settleSpec) {
 		DraggableListState(
 			listState = lazyListState,
 			onMove = onMove,
-			scope = scope
+			scope = scope,
+			settleSpec = settleSpec
 		)
 	}
 	LaunchedEffect(state) {
@@ -84,7 +94,8 @@ fun rememberDraggableListState(
 class DraggableListState internal constructor(
 	val listState: LazyListState,
 	private val scope: CoroutineScope,
-	private val onMove: (Int, Int) -> Unit
+	private val onMove: (Int, Int) -> Unit,
+	private val settleSpec: FiniteAnimationSpec<Float>
 ) {
 	var draggingItemIndex by mutableStateOf<Int?>(null)
 		private set
@@ -135,7 +146,7 @@ class DraggableListState internal constructor(
 				previousItemOffset.snapTo(startOffset)
 				previousItemOffset.animateTo(
 					0f,
-					spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 1f)
+					settleSpec
 				)
 				previousIndexOfDraggedItem = null
 			}
@@ -308,7 +319,7 @@ inline fun <T> LazyListScope.draggableItemsIndexed(
 			.zIndex(1f)
 			.graphicsLayer { translationY = state.previousItemOffset.value }
 	} else {
-		Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
+		animateItemIfEnabled(fadeInSpec = null, fadeOutSpec = null)
 	}
 	Box(modifier = draggingModifier) {
 		itemContent(index, item, isDragging)

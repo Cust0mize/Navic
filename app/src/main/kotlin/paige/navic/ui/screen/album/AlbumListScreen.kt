@@ -37,6 +37,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
 import paige.navic.R.string.info_no_albums
+import paige.navic.designsystem.theme.animateItemIfEnabled
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.settings.ListViewMode
 import paige.navic.preferences.PreferenceManager
@@ -193,7 +194,7 @@ fun AlbumListScreen(
 
 									if (selectedViewMode == ListViewMode.Grid) {
 										AlbumListScreenGridItem(
-											modifier = Modifier.animateItem(),
+											modifier = animateItemIfEnabled(),
 											album = album,
 											onLongClick = {
 												dialogViewModel.show(LibraryDialog.AlbumSheet(album))
@@ -201,7 +202,7 @@ fun AlbumListScreen(
 										)
 									} else {
 										AlbumListScreenListItem(
-											modifier = Modifier.animateItem(),
+											modifier = animateItemIfEnabled(),
 											album = album,
 											onLongClick = {
 												dialogViewModel.show(LibraryDialog.AlbumSheet(album))
@@ -219,7 +220,7 @@ fun AlbumListScreen(
 
 								if (selectedViewMode == ListViewMode.Grid) {
 									AlbumListScreenGridItem(
-										modifier = Modifier.animateItem(),
+										modifier = animateItemIfEnabled(),
 										album = album,
 										onLongClick = {
 											dialogViewModel.show(LibraryDialog.AlbumSheet(album))
@@ -227,7 +228,7 @@ fun AlbumListScreen(
 									)
 								} else {
 									AlbumListScreenListItem(
-										modifier = Modifier.animateItem(),
+										modifier = animateItemIfEnabled(),
 										album = album,
 										onLongClick = {
 											dialogViewModel.show(LibraryDialog.AlbumSheet(album))

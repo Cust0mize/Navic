@@ -1,12 +1,11 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.component.layout
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -48,16 +47,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.designsystem.theme.AdaptiveAnimatedVisibility
 import paige.navic.di.LocalNavStack
-import paige.navic.preferences.PreferenceManager
 import paige.navic.domain.model.settings.MiniPlayerProgressStyle
 import paige.navic.domain.model.settings.MiniPlayerStyle
-import paige.navic.playback.PlayerRepository
-import paige.navic.ui.component.common.CoverArt
-import paige.navic.ui.component.common.MarqueeText
 import paige.navic.icons.Icons
 import paige.navic.icons.filled.Note
 import paige.navic.icons.filled.SkipNext
+import paige.navic.playback.PlayerRepository
+import paige.navic.preferences.PreferenceManager
+import paige.navic.ui.component.common.CoverArt
+import paige.navic.ui.component.common.MarqueeText
 import paige.navic.ui.navigation.Screen
 import paige.navic.ui.util.appendArtists
 import paige.navic.ui.util.playPauseIconPainter
@@ -205,7 +205,9 @@ fun MiniPlayer(
 		}
 
 		Row(
-			modifier = Modifier.fillMaxWidth().padding(contentPadding),
+			modifier = Modifier
+				.fillMaxWidth()
+				.padding(contentPadding),
 			horizontalArrangement = Arrangement.spacedBy(MiniPlayerDefaults.InterItemSpacing),
 			verticalAlignment = Alignment.CenterVertically
 		) {
@@ -224,7 +226,7 @@ fun MiniPlayer(
 						tint = MaterialTheme.colorScheme.onSurface.copy(alpha = .38f)
 					)
 				}
-				this@Row.AnimatedVisibility(
+				this@Row.AdaptiveAnimatedVisibility(
 					visible = playerState.isLoading,
 					modifier = Modifier.matchParentSize(),
 					enter = scaleIn(MaterialTheme.motionScheme.defaultSpatialSpec())

@@ -6,7 +6,6 @@
 
 package paige.navic.ui.screen.settings
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.designsystem.theme.AdaptiveAnimatedVisibility
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.manager.session.supportsFeature
@@ -77,7 +77,7 @@ fun SettingsStreamingQualityScreen() {
 					.verticalScroll(rememberScrollState())
 					.padding(horizontal = 16.dp)
 			) {
-				AnimatedVisibility(visible = !supportsTranscodeOffset) {
+				AdaptiveAnimatedVisibility(visible = !supportsTranscodeOffset) {
 					Row(
 						modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
 						horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -95,7 +95,7 @@ fun SettingsStreamingQualityScreen() {
 					}
 				}
 
-				AnimatedVisibility(visible = !preferenceManager.isAdvancedTranscodingActive) {
+				AdaptiveAnimatedVisibility(visible = !preferenceManager.isAdvancedTranscodingActive) {
 					SettingsGroup(
 						modifier = Modifier
 							.selectableGroup()
@@ -120,7 +120,7 @@ fun SettingsStreamingQualityScreen() {
 					}
 				}
 
-				AnimatedVisibility(visible = !preferenceManager.isAdvancedTranscodingActive) {
+				AdaptiveAnimatedVisibility(visible = !preferenceManager.isAdvancedTranscodingActive) {
 					SettingsGroup(
 						modifier = Modifier
 							.selectableGroup()
@@ -160,7 +160,7 @@ fun SettingsStreamingQualityScreen() {
 					)
 				}
 
-				AnimatedVisibility(visible = preferenceManager.isAdvancedTranscodingActive) {
+				AdaptiveAnimatedVisibility(visible = preferenceManager.isAdvancedTranscodingActive) {
 					CustomOptions(
 						enabled = supportsTranscodeOffset,
 						onCustomFormatChanged = { customFormat ->
@@ -210,7 +210,7 @@ private fun RadioButtons(
 			content = { Text(quality.label()) },
 			supportingContent = {
 				quality.description()?.let { description ->
-					AnimatedVisibility(visible = selected) {
+					AdaptiveAnimatedVisibility(visible = selected) {
 						Text(description)
 					}
 				}

@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -30,6 +30,7 @@ import androidx.paging.compose.LazyPagingItems
 import kotlinx.collections.immutable.toImmutableList
 import paige.navic.R
 import paige.navic.database.dao.LetterCount
+import paige.navic.designsystem.theme.animateItemIfEnabled
 import paige.navic.domain.model.DomainArtist
 import paige.navic.domain.model.DomainArtistListType
 import paige.navic.domain.model.settings.ListViewMode
@@ -73,7 +74,8 @@ fun ArtistListScreenContent(
 	Box {
 		ArtGrid(
 			modifier = if (!nested)
-				Modifier.fillMaxSize()
+				Modifier
+					.fillMaxSize()
 					.nestedScroll(scrollBehavior.nestedScrollConnection)
 			else Modifier.fillMaxSize(),
 			state = gridState,
@@ -129,13 +131,13 @@ fun ArtistListScreenContent(
 
 							if (selectedViewMode == ListViewMode.Grid) {
 								ArtistListScreenGridItem(
-									modifier = Modifier.animateItem(),
+									modifier = animateItemIfEnabled(),
 									artist = artist,
 									onLongClick = { onSelectArtist(artist) }
 								)
 							} else {
 								ArtistListScreenListItem(
-									modifier = Modifier.animateItem(),
+									modifier = animateItemIfEnabled(),
 									artist = artist,
 									onLongClick = { onSelectArtist(artist) }
 								)
@@ -149,13 +151,13 @@ fun ArtistListScreenContent(
 
 						if (selectedViewMode == ListViewMode.Grid) {
 							ArtistListScreenGridItem(
-								modifier = Modifier.animateItem(),
+								modifier = animateItemIfEnabled(),
 								artist = artist,
 								onLongClick = { onSelectArtist(artist) }
 							)
 						} else {
 							ArtistListScreenListItem(
-								modifier = Modifier.animateItem(),
+								modifier = animateItemIfEnabled(),
 								artist = artist,
 								onLongClick = { onSelectArtist(artist) }
 							)

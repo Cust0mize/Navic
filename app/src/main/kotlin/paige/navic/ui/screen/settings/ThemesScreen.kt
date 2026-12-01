@@ -6,7 +6,6 @@
 
 package paige.navic.ui.screen.settings
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -63,6 +62,7 @@ import dev.zt64.compose.pipette.HsvColor
 import kotlinx.collections.immutable.toImmutableList
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.designsystem.theme.AdaptiveAnimatedVisibility
 import paige.navic.domain.model.settings.Theme
 import paige.navic.domain.model.settings.ThemeMode
 import paige.navic.domain.model.settings.ThemeStyle
@@ -161,7 +161,7 @@ fun SettingsThemesScreen() {
 						)
 					)
 
-					AnimatedVisibility(
+					AdaptiveAnimatedVisibility(
 						modifier = Modifier.fillMaxWidth(),
 						visible = isSeeded
 					) {
@@ -173,7 +173,7 @@ fun SettingsThemesScreen() {
 						)
 					}
 
-					AnimatedVisibility(
+					AdaptiveAnimatedVisibility(
 						modifier = Modifier.fillMaxWidth(),
 						visible = isSeeded
 					) {
@@ -190,7 +190,7 @@ fun SettingsThemesScreen() {
 						)
 					}
 
-					AnimatedVisibility(
+					AdaptiveAnimatedVisibility(
 						modifier = Modifier.fillMaxWidth(),
 						visible = isSeeded
 					) {

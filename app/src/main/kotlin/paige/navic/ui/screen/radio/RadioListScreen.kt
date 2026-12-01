@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -37,6 +37,7 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
 import paige.navic.R.string.info_no_radios
+import paige.navic.designsystem.theme.animateItemIfEnabled
 import paige.navic.di.LocalBottomBarScrollManager
 import paige.navic.domain.model.settings.BottomBarCollapseMode
 import paige.navic.icons.Icons
@@ -149,7 +150,7 @@ fun RadioListScreen(
 						val radio = lazyPagingItems[index]
 						if (radio != null) {
 							RadioListScreenCard(
-								modifier = Modifier.animateItem(),
+								modifier = animateItemIfEnabled(),
 								radio = radio,
 								onClick = { player.playRadio(radio) },
 								onLongClick = { viewModel.selected = radio }

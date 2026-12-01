@@ -1,12 +1,11 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.screen.share
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +31,8 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
+import paige.navic.designsystem.theme.AdaptiveCrossfade
+import paige.navic.designsystem.theme.animateItemIfEnabled
 import paige.navic.di.LocalSnackBarState
 import paige.navic.domain.manager.ui.ShareManager
 import paige.navic.ui.component.common.ContentUnavailable
@@ -72,7 +73,7 @@ fun ShareListScreen() {
 			onRefresh = { viewModel.refreshShares() },
 			key = state
 		) {
-			Crossfade(state) { stateValue ->
+			AdaptiveCrossfade(state) { stateValue ->
 				LazyVerticalGrid(
 					modifier = Modifier.fillMaxSize(),
 					columns = GridCells.Fixed(1),
@@ -93,7 +94,7 @@ fun ShareListScreen() {
 
 							items(items) { share ->
 								ShareListScreenItem(
-									modifier = Modifier.animateItem(fadeInSpec = null),
+									modifier = animateItemIfEnabled(fadeInSpec = null),
 									share = share,
 									onClick = { viewModel.selected = share },
 									onSwipeToDelete = { deletionId = share.id }

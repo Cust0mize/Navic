@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -27,12 +27,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import paige.navic.designsystem.theme.LocalPerformanceMode
 
 @Composable
 fun Waveform(
 	modifier: Modifier = Modifier,
 	isPlaying: Boolean
 ) {
+	val animated = LocalPerformanceMode.current.allowsInfiniteAnimations
 	val transition = rememberInfiniteTransition()
 	Row(
 		modifier = modifier.height(18.dp),
@@ -40,19 +42,25 @@ fun Waveform(
 		verticalAlignment = Alignment.CenterVertically
 	) {
 		repeat(5) { index ->
-			val fraction by transition.animateFloat(
-				initialValue = 0.2f,
-				targetValue = 1f,
-				animationSpec = infiniteRepeatable(
-					animation = tween(
-						durationMillis = 400 + (index * 150),
-						easing = FastOutSlowInEasing
-					),
-					repeatMode = RepeatMode.Reverse
+			val fraction = if (animated) {
+				val animatedFraction by transition.animateFloat(
+					initialValue = 0.2f,
+					targetValue = 1f,
+					animationSpec = infiniteRepeatable(
+						animation = tween(
+							durationMillis = 400 + (index * 150),
+							easing = FastOutSlowInEasing
+						),
+						repeatMode = RepeatMode.Reverse
+					)
 				)
-			)
+				animatedFraction
+			} else {
+				0.6f
+			}
 			val limit by animateFloatAsState(
-				if (isPlaying) 1f else .2f
+				targetValue = if (isPlaying) 1f else .2f,
+				animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()
 			)
 			Box(
 				modifier = Modifier

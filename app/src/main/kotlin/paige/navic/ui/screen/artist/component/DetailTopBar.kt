@@ -1,12 +1,11 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.screen.artist.component
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -27,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import kotlinx.collections.immutable.toPersistentList
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.designsystem.theme.AdaptiveAnimatedVisibility
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.MoreVert
 import paige.navic.playback.PlayerRepository
@@ -59,7 +59,7 @@ fun ArtistDetailScreenTopBar(
 				containerColor = MaterialTheme.colorScheme.surface.copy(alpha = alpha)
 			),
 			title = {
-				AnimatedVisibility(
+				AdaptiveAnimatedVisibility(
 					scrolled,
 					enter = scaleIn() + fadeIn(),
 					exit = scaleOut() + fadeOut()

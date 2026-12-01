@@ -1,12 +1,11 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.component.layout
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -45,15 +44,16 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
+import paige.navic.designsystem.theme.AdaptiveAnimatedVisibility
 import paige.navic.di.LocalNavStack
 import paige.navic.domain.model.settings.NavbarConfig
 import paige.navic.domain.model.settings.NavbarTab
-import paige.navic.playback.PlayerRepository
-import paige.navic.ui.component.common.CoverArt
 import paige.navic.icons.Icons
 import paige.navic.icons.filled.Note
 import paige.navic.icons.outlined.Menu
 import paige.navic.icons.outlined.MenuOpen
+import paige.navic.playback.PlayerRepository
+import paige.navic.ui.component.common.CoverArt
 import paige.navic.ui.navigation.NavigationTab
 import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.settings.viewmodel.NavtabsViewModel
@@ -169,10 +169,12 @@ private fun SideBarMiniPlayer(
 					)
 				}
 			}
-			AnimatedVisibility(
+			AdaptiveAnimatedVisibility(
 				visible = railExpanded,
-				enter = fadeIn() + expandHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()),
-				exit = fadeOut() + shrinkHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()),
+				enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
+					expandHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()),
+				exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+					shrinkHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()),
 			) {
 				Column(Modifier.padding(start = 12.dp)) {
 					Text(

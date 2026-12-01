@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.designsystem.theme.animateItemIfEnabled
 import paige.navic.di.LocalSizeClass
 import paige.navic.domain.model.settings.ListViewMode
 import paige.navic.icons.Icons
@@ -256,7 +257,7 @@ fun <T> LazyGridScope.artGridError(
 ) {
 	item(span = { GridItemSpan(maxLineSpan) }) {
 		ErrorBox(
-			modifier = Modifier.animateItem(fadeInSpec = null),
+			modifier = animateItemIfEnabled(fadeInSpec = null),
 			error = state
 		)
 	}

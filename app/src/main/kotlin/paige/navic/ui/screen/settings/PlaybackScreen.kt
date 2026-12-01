@@ -1,12 +1,11 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.screen.settings
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -30,6 +29,7 @@ import kotlinx.collections.immutable.toImmutableList
 import org.koin.compose.koinInject
 import paige.navic.BuildConfig
 import paige.navic.R
+import paige.navic.designsystem.theme.AdaptiveAnimatedVisibility
 import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSizeClass
 import paige.navic.domain.manager.session.SessionManager
@@ -150,7 +150,7 @@ fun SettingsPlaybackScreen() {
 							)
 						)
 
-						AnimatedVisibility(visible = enableDiscordIntegration) {
+						AdaptiveAnimatedVisibility(visible = enableDiscordIntegration) {
 							SettingsChoiceItem(
 								choices = DiscordStatusType.entries.toImmutableList(),
 								selectedChoice = preferenceManager.discordStatusType,
@@ -164,7 +164,7 @@ fun SettingsPlaybackScreen() {
 							)
 						}
 
-						AnimatedVisibility(visible = enableDiscordIntegration) {
+						AdaptiveAnimatedVisibility(visible = enableDiscordIntegration) {
 							SettingsInputItem(
 								value = preferenceManager.discordAppId,
 								onValueChanged = { preferenceManager.discordAppId = it.trim() },
@@ -178,7 +178,7 @@ fun SettingsPlaybackScreen() {
 							)
 						}
 
-						AnimatedVisibility(visible = enableDiscordIntegration) {
+						AdaptiveAnimatedVisibility(visible = enableDiscordIntegration) {
 							SettingsToggleItem(
 								checked = preferenceManager.disableRpcWhenPowerSaving,
 								onCheckedChange = {
@@ -192,7 +192,7 @@ fun SettingsPlaybackScreen() {
 							)
 						}
 
-						AnimatedVisibility(visible = enableDiscordIntegration) {
+						AdaptiveAnimatedVisibility(visible = enableDiscordIntegration) {
 							SettingsNavItem(
 								onClick = { coverArtProvidersSheetOpen = true },
 								content = { Text(stringResource(R.string.title_cover_art_providers)) },
@@ -223,7 +223,7 @@ fun SettingsPlaybackScreen() {
 							)
 						)
 
-						AnimatedVisibility(visible = enableScrobbling) {
+						AdaptiveAnimatedVisibility(visible = enableScrobbling) {
 							SettingsSliderItem(
 								value = preferenceManager.scrobblePercentage,
 								valueRange = 0f..1f,
@@ -237,7 +237,7 @@ fun SettingsPlaybackScreen() {
 							)
 						}
 
-						AnimatedVisibility(visible = enableScrobbling) {
+						AdaptiveAnimatedVisibility(visible = enableScrobbling) {
 							SettingsSliderItem(
 								value = preferenceManager.minDurationToScrobble,
 								valueRange = 0f..60f,

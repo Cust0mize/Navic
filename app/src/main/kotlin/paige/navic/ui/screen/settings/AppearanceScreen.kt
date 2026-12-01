@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -38,11 +38,10 @@ import org.koin.compose.koinInject
 import paige.navic.R
 import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSizeClass
+import paige.navic.domain.model.settings.AnimationPerformance
 import paige.navic.domain.model.settings.AnimationStyle
 import paige.navic.domain.model.settings.MarqueeSpeed
 import paige.navic.preferences.PreferenceManager
-import paige.navic.util.appLocale
-import paige.navic.util.setAppLocale
 import paige.navic.ui.component.common.SegmentedListItem
 import paige.navic.ui.component.common.SegmentedListItemDefaults
 import paige.navic.ui.component.layout.NestedTopBar
@@ -57,6 +56,8 @@ import paige.navic.ui.screen.settings.dialog.ArtworkShapeDialog
 import paige.navic.ui.screen.settings.dialog.GridSizeDialog
 import paige.navic.ui.screen.settings.dialog.GridSizePreview
 import paige.navic.ui.util.label
+import paige.navic.util.appLocale
+import paige.navic.util.setAppLocale
 import java.util.Locale
 
 @Composable
@@ -263,6 +264,17 @@ fun SettingsAppearanceScreen() {
 						onChoiceSelected = { preferenceManager.animationStyle = it },
 						label = { it.name },
 						shapes = SegmentedListItemDefaults.segmentedShapes(index = 5, count = 6)
+					)
+				}
+
+				SettingsGroup(title = { Text(stringResource(R.string.title_performance)) }) {
+					SettingsChoiceItem(
+						content = { Text(stringResource(R.string.option_animation_performance)) },
+						choices = AnimationPerformance.entries.toImmutableList(),
+						selectedChoice = preferenceManager.animationPerformance,
+						onChoiceSelected = { preferenceManager.animationPerformance = it },
+						label = { it.label() },
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 1)
 					)
 				}
 			}

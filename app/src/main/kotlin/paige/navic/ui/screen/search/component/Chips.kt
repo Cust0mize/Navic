@@ -1,12 +1,11 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.screen.search.component
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import paige.navic.designsystem.theme.animateContentSizeIfEnabled
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Check
 import paige.navic.ui.screen.search.SearchCategory
@@ -42,7 +42,7 @@ fun SearchScreenChips(
 			val isSelected = category == selectedCategory
 			FilterChip(
 				modifier = Modifier
-					.animateContentSize(
+					.animateContentSizeIfEnabled(
 						if (isSelected)
 							MaterialTheme.motionScheme.fastSpatialSpec()
 						else MaterialTheme.motionScheme.defaultEffectsSpec()
