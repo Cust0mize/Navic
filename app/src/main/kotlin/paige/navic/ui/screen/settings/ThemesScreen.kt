@@ -6,7 +6,6 @@
 
 package paige.navic.ui.screen.settings
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -70,6 +69,7 @@ import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Picker
 import paige.navic.preferences.PreferenceManager
 import paige.navic.preferences.colorScheme
+import paige.navic.ui.component.animation.AnimatedVisibility
 import paige.navic.ui.component.common.SegmentedListItem
 import paige.navic.ui.component.common.SegmentedListItemDefaults
 import paige.navic.ui.component.common.TooltipBox

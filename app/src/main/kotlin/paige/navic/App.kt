@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -93,6 +94,7 @@ import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SessionState
 import paige.navic.domain.manager.ui.BottomBarScrollManager
 import paige.navic.domain.manager.ui.SnackBarManager
+import paige.navic.domain.model.settings.AnimationStyle
 import paige.navic.domain.model.settings.BottomBarVisibilityMode
 import paige.navic.domain.model.settings.ExplicitContentPlayback
 import paige.navic.domain.model.snackbars.SnackBarEvent
@@ -202,6 +204,7 @@ fun App() {
 				backStack.clear()
 				backStack.add(Screen.Library())
 			}
+
 			else -> {}
 		}
 	}
@@ -266,6 +269,7 @@ fun App() {
 				is ServerCommand.DisplayMessage -> snackBarState.showSnackbar(
 					message = "Message from server: ${command.message}"
 				)
+
 				is ServerCommand.PlaybackCommand.Stop,
 				is ServerCommand.PlaybackCommand.Pause -> player.pause()
 
@@ -282,7 +286,8 @@ fun App() {
 	var nowPlayingExpanded by remember { mutableStateOf(false) }
 	val showBottomBar by remember(backStack, sizeClass, nowPlayingExpanded) {
 		derivedStateOf {
-			val allScreens = preferenceManager.bottomBarVisibilityMode == BottomBarVisibilityMode.AllScreens
+			val allScreens =
+				preferenceManager.bottomBarVisibilityMode == BottomBarVisibilityMode.AllScreens
 			val nowPlayingIndex = backStack.indexOfLast { it == Screen.NowPlaying }
 			val shouldShow = if (nowPlayingIndex >= 0 && !nowPlayingExpanded) {
 				backStack.getOrNull(nowPlayingIndex - 1).showsRootBottomBar(allScreens)
@@ -303,6 +308,7 @@ fun App() {
 			LocalSizeClass provides sizeClass
 		) {
 			NavicTheme {
+				val motionScheme = MaterialTheme.motionScheme
 				errorToShow?.let { error ->
 					AlertDialog(
 						onDismissRequest = { errorToShow = null },
@@ -315,7 +321,7 @@ fun App() {
 						}
 					)
 				}
-				Row(modifier = Modifier.fillMaxSize()) rowScope@ {
+				Row(modifier = Modifier.fillMaxSize()) rowScope@{
 					if (sizeClass.widthSizeClass >= WindowWidthSizeClass.Medium
 						&& !backStack.any { it is Screen.Login }
 					) {
@@ -342,7 +348,11 @@ fun App() {
 									),
 								backStack = backStack,
 								sceneStrategies = listOf(
-									remember { NowPlayingSceneStrategy { nowPlayingExpanded = it } },
+									remember {
+										NowPlayingSceneStrategy {
+											nowPlayingExpanded = it
+										}
+									},
 									remember { BottomSheetSceneStrategy() },
 									rememberListDetailSceneStrategy()
 								),
@@ -365,6 +375,10 @@ fun App() {
 								entryProvider = entryProvider(backStack),
 								sharedTransitionScope = this@SharedTransitionLayout,
 								transitionSpec = {
+									if (preferenceManager.animationStyle == AnimationStyle.Reduced) {
+										return@NavDisplay EnterTransition.None togetherWith ExitTransition.None
+									}
+
 									Material3Transitions.SharedXAxisEnterTransition(
 										density
 									) togetherWith Material3Transitions.SharedXAxisExitTransition(
@@ -372,6 +386,10 @@ fun App() {
 									)
 								},
 								popTransitionSpec = {
+									if (preferenceManager.animationStyle == AnimationStyle.Reduced) {
+										return@NavDisplay EnterTransition.None togetherWith ExitTransition.None
+									}
+
 									Material3Transitions.SharedXAxisPopEnterTransition(
 										density
 									) togetherWith Material3Transitions.SharedXAxisPopExitTransition(
@@ -379,21 +397,30 @@ fun App() {
 									)
 								},
 								predictivePopTransitionSpec = {// edge ->
-									if (preferenceManager.enablePredictiveBackAnimations) {
-										val multi = 1 // if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1
+									if (preferenceManager.enablePredictiveBackAnimations
+										&& preferenceManager.animationStyle != AnimationStyle.Reduced
+									) {
+										val multi =
+											1 // if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1
 										val enter = unveilIn()
 											.plus(scaleIn(initialScale = 0.25f))
 											.plus(
 												slideInHorizontally(
-												animationSpec = tween(500, easing = EaseOutQuart),
-												initialOffsetX = { (-it * 25) * multi }
-											))
+													animationSpec = tween(
+														500,
+														easing = EaseOutQuart
+													),
+													initialOffsetX = { (-it * 25) * multi }
+												))
 										val exit = scaleOut(targetScale = 0.9f)
 											.plus(
 												slideOutHorizontally(
-												animationSpec = tween(300, easing = EaseOutQuart),
-												targetOffsetX = { (it / 10) * multi }
-											))
+													animationSpec = tween(
+														300,
+														easing = EaseOutQuart
+													),
+													targetOffsetX = { (it / 10) * multi }
+												))
 										enter togetherWith exit
 									} else {
 										ContentTransform(EnterTransition.None, ExitTransition.None)
@@ -403,7 +430,8 @@ fun App() {
 							this@rowScope.AnimatedVisibility(
 								visible = showBottomBar,
 								modifier = Modifier.align(Alignment.BottomCenter),
-								enter = fadeIn(tween(220)) + slideInVertically(tween(220)) { it },
+								enter = fadeIn(motionScheme.fastEffectsSpec())
+									+ slideInVertically(motionScheme.fastEffectsSpec()) { it },
 								exit = ExitTransition.None
 							) {
 								RootBottomBar(

@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
@@ -24,8 +25,8 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import paige.navic.ui.util.SheetHideMotionSpec
-import paige.navic.ui.util.SheetShowMotionSpec
+import paige.navic.designsystem.theme.sheetHideMotionSpec
+import paige.navic.designsystem.theme.sheetShowMotionSpec
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,9 +68,11 @@ fun ModalBottomSheet(
 		content = content,
 	)
 
+	val motionScheme = MaterialTheme.motionScheme
+
 	@Suppress("INVISIBLE_REFERENCE")
 	LaunchedEffect(Unit) {
-		sheetState.showMotionSpec = SheetShowMotionSpec
-		sheetState.hideMotionSpec = SheetHideMotionSpec
+		sheetState.showMotionSpec = motionScheme.sheetShowMotionSpec()
+		sheetState.hideMotionSpec = motionScheme.sheetHideMotionSpec()
 	}
 }

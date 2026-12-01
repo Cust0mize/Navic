@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -26,7 +26,7 @@ import paige.navic.preferences.colorScheme
 import paige.navic.util.PlatformSupport
 
 @Composable
-public fun NavicTheme(
+fun NavicTheme(
 	colorScheme: ColorScheme? = null,
 	content: @Composable () -> Unit
 ) {
@@ -37,6 +37,7 @@ public fun NavicTheme(
 		when (preferenceManager.animationStyle) {
 			AnimationStyle.Expressive -> MotionScheme.expressive()
 			AnimationStyle.Standard -> MotionScheme.standard()
+			AnimationStyle.Reduced -> MotionScheme.reduced()
 		}
 	}
 	val inDarkTheme = isSystemInDarkTheme() || !PlatformSupport.SUPPORTS_DARK_THEME

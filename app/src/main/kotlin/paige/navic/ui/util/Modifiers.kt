@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -12,9 +12,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 fun Modifier.shimmerLoading(
 	durationMillis: Int = 1100,
 ): Modifier {
-	val transition = rememberInfiniteTransition(label = "")
+	val transition = rememberInfiniteTransition()
 
 	val translateAnimation by transition.animateFloat(
 		initialValue = -200f,
@@ -42,8 +42,7 @@ fun Modifier.shimmerLoading(
 				easing = LinearEasing,
 			),
 			repeatMode = RepeatMode.Restart,
-		),
-		label = "",
+		)
 	)
 
 	return drawBehind {

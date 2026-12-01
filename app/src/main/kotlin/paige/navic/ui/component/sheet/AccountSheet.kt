@@ -6,7 +6,6 @@
 
 package paige.navic.ui.component.sheet
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,6 +78,7 @@ import paige.navic.icons.outlined.Edit
 import paige.navic.icons.outlined.Forum
 import paige.navic.icons.outlined.Refresh
 import paige.navic.icons.outlined.Share
+import paige.navic.ui.component.animation.AnimatedVisibility
 import paige.navic.ui.component.common.MarqueeText
 import paige.navic.ui.component.common.Monogram
 import paige.navic.ui.component.common.SegmentedListItem

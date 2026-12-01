@@ -1,16 +1,12 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.component.layout
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +36,7 @@ import paige.navic.domain.model.settings.BottomBarCollapseMode
 import paige.navic.domain.model.settings.MiniPlayerStyle
 import paige.navic.playback.PlayerRepository
 import paige.navic.preferences.PreferenceManager
+import paige.navic.ui.component.animation.AnimatedVisibility
 import paige.navic.ui.navigation.Screen
 import paige.navic.ui.util.easedVerticalGradient
 
@@ -59,14 +56,11 @@ fun RootBottomBar(
 	val detached = preferenceManager.miniPlayerStyle == MiniPlayerStyle.Detached
 	val progress by animateFloatAsState(
 		targetValue = if (scrolled) 0f else 1f,
-		animationSpec = spring(
-			dampingRatio = Spring.DampingRatioLowBouncy,
-			stiffness = Spring.StiffnessMediumLow
-		)
+		animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
 	)
 	val shadowFadeProgress by animateFloatAsState(
 		targetValue = if (scrolled || !shadows) 0f else 1f,
-		animationSpec = tween(durationMillis = 600)
+		animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
 	)
 
 	val player = koinInject<PlayerRepository>()

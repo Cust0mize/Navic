@@ -124,6 +124,7 @@ fun ThemeMode.label() = when (this) {
 fun AnimationStyle.label() = when (this) {
 	AnimationStyle.Expressive -> stringResource(R.string.option_animation_style_expressive)
 	AnimationStyle.Standard -> stringResource(R.string.option_animation_style_standard)
+	AnimationStyle.Reduced -> stringResource(R.string.option_animation_style_standard)
 }
 
 @Composable

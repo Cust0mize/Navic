@@ -6,7 +6,6 @@
 
 package paige.navic.ui.screen.settings
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,6 +44,7 @@ import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Info
 import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
 import paige.navic.preferences.PreferenceManager
+import paige.navic.ui.component.animation.AnimatedVisibility
 import paige.navic.ui.component.common.SegmentedListItemDefaults
 import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.screen.settings.component.SettingsGroup

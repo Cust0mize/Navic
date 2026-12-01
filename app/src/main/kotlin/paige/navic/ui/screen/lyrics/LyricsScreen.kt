@@ -1,12 +1,11 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.screen.lyrics
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,10 +31,11 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSheetState
-import paige.navic.preferences.PreferenceManager
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.settings.ToolbarPosition
 import paige.navic.playback.PlayerRepository
+import paige.navic.preferences.PreferenceManager
+import paige.navic.ui.component.animation.AnimatedContent
 import paige.navic.ui.component.common.ErrorBox
 import paige.navic.ui.component.layout.SheetScaffold
 import paige.navic.ui.core.UiState

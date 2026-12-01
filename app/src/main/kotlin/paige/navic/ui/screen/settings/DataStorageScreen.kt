@@ -6,7 +6,6 @@
 
 package paige.navic.ui.screen.settings
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -70,6 +69,7 @@ import paige.navic.icons.outlined.Offline
 import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
 import paige.navic.preferences.AccountSettings
 import paige.navic.preferences.PreferenceManager
+import paige.navic.ui.component.animation.AnimatedVisibility
 import paige.navic.ui.component.common.HelpButton
 import paige.navic.ui.component.common.SegmentedListButton
 import paige.navic.ui.component.common.SegmentedListButtonDefaults

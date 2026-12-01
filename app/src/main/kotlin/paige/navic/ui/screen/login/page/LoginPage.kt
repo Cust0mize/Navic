@@ -6,13 +6,6 @@
 
 package paige.navic.ui.screen.login.page
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,6 +62,8 @@ import paige.navic.domain.server.ServerType
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.ArrowBack
 import paige.navic.icons.outlined.Error
+import paige.navic.ui.component.animation.AnimatedContent
+import paige.navic.ui.component.animation.Crossfade
 import paige.navic.ui.component.common.ErrorBox
 import paige.navic.ui.component.common.SegmentedListButton
 import paige.navic.ui.component.dialog.FormDialog
@@ -237,25 +232,11 @@ fun LoginPage(
 						.weight(1f)
 						.verticalScroll(rememberScrollState())
 				) {
-					val spatialSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
-					val effectSpec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
 					AnimatedContent(
 						errorState != null,
 						modifier = Modifier
 							.fillMaxWidth()
-							.padding(horizontal = 16.dp),
-						transitionSpec = {
-							(fadeIn(
-								animationSpec = effectSpec
-							) + scaleIn(
-								initialScale = 0.8f,
-								animationSpec = spatialSpec
-							)) togetherWith (fadeOut(
-								animationSpec = effectSpec
-							) + scaleOut(
-								animationSpec = spatialSpec
-							))
-						}
+							.padding(horizontal = 16.dp)
 					) {
 						if (it) {
 							errorState?.let { ex ->

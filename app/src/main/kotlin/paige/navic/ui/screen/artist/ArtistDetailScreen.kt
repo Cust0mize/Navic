@@ -1,17 +1,11 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.screen.artist
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +71,7 @@ import paige.navic.icons.outlined.Grid
 import paige.navic.icons.outlined.List
 import paige.navic.playback.PlayerRepository
 import paige.navic.preferences.PreferenceManager
+import paige.navic.ui.component.animation.AnimatedContent
 import paige.navic.ui.component.common.ErrorBox
 import paige.navic.ui.component.common.SongRow
 import paige.navic.ui.component.dialog.BulkDownloadDialog
@@ -129,9 +124,6 @@ fun ArtistDetailScreen(
 		}
 	).collectAsStateWithLifecycle(DownloadStatus.NOT_DOWNLOADED)
 
-	val spatialSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
-	val effectSpec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
-
 	val scrolled by remember {
 		derivedStateOf {
 			with(density) { viewModel.scrollState.value.toDp() } >= 200.dp
@@ -164,18 +156,6 @@ fun ArtistDetailScreen(
 		) { contentPadding ->
 			AnimatedContent(
 				targetState = artistState,
-				transitionSpec = {
-					(fadeIn(
-						animationSpec = effectSpec
-					) + scaleIn(
-						initialScale = 0.8f,
-						animationSpec = spatialSpec
-					)) togetherWith (fadeOut(
-						animationSpec = effectSpec
-					) + scaleOut(
-						animationSpec = spatialSpec
-					))
-				},
 				modifier = Modifier.fillMaxSize()
 			) { artistState ->
 				when (artistState) {
