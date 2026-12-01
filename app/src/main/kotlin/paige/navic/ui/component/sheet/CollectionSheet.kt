@@ -170,6 +170,23 @@ fun CollectionSheet(
 		val lastFmUrl = albumInfo?.lastFmUrl
 		val musicBrainzId = albumInfo?.musicBrainzId
 		Column(Modifier.verticalScroll(rememberScrollState())) {
+			if (starred != null && onSetStarred != null) {
+				ListItem(
+					content = {
+						Text(stringResource(if (starred) R.string.action_remove_star else R.string.action_star))
+					},
+					leadingContent = {
+						Icon(if (starred) Icons.Filled.Star else Icons.Outlined.Star, null)
+					},
+					onClick = {
+						onSetStarred(!starred)
+						onDismissRequest()
+					},
+					colors = colors,
+					contentPadding = contentPadding
+				)
+			}
+
 			if (lastFmUrl != null) {
 				ListItem(
 					content = { Text(stringResource(R.string.action_view_on_lastfm)) },
@@ -291,24 +308,6 @@ fun CollectionSheet(
 					leadingContent = { Icon(Icons.Outlined.Artist, null) },
 					onClick = {
 						onViewArtist()
-						onDismissRequest()
-					},
-					colors = colors,
-					contentPadding = contentPadding
-				)
-			}
-
-
-			if (starred != null && onSetStarred != null) {
-				ListItem(
-					content = {
-						Text(stringResource(if (starred) R.string.action_remove_star else R.string.action_star))
-					},
-					leadingContent = {
-						Icon(if (starred) Icons.Filled.Star else Icons.Outlined.Star, null)
-					},
-					onClick = {
-						onSetStarred(!starred)
 						onDismissRequest()
 					},
 					colors = colors,
