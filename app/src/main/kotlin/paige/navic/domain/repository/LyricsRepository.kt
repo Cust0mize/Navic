@@ -33,6 +33,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
+import org.mozilla.universalchardet.ReaderFactory
 import org.oxycblt.musikr.metadata.LyricsReader
 import paige.navic.database.dao.LyricDao
 import paige.navic.database.dao.SongDao
@@ -255,7 +256,10 @@ class LyricsRepository(
 		return listOf("$base.lrc", "$fileName.lrc")
 			.map { directory.resolve(it) }
 			.firstOrNull { it.isFile && it.canRead() }
-			?.readText()
+			?.readBytes()
+			?.let {
+				ReaderFactory.createBufferedReader(it).readText()
+			}
 	}
 
 	private fun readSidecarUri(uri: Uri): String? = runCatching {
@@ -273,8 +277,10 @@ class LyricsRepository(
 				runCatching {
 					val siblingUri =
 						DocumentsContract.buildDocumentUriUsingTree(treeUri, siblingId)
-					context.contentResolver.openInputStream(siblingUri)?.use {
-						it.readBytes().toString(Charsets.UTF_8)
+					context.contentResolver.openInputStream(siblingUri)?.use { inputStream ->
+						inputStream.readBytes().let {
+							ReaderFactory.createBufferedReader(it).readText()
+						}
 					}
 				}.getOrNull()
 			}

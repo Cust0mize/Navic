@@ -257,4 +257,5 @@ dependencies {
 	implementation(libs.jellyfin.model)
 	"defaultImplementation"(libs.antisocialcord)
 	implementation(libs.kotlinx.coroutines.guava)
+	implementation(libs.juniversalchardet)
 }
