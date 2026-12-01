@@ -235,12 +235,6 @@ fun LocalLibraryPage(
 					SettingsGroup(
 						title = { Text(stringResource(R.string.title_excluded_folders)) }
 					) {
-						Text(
-							text = stringResource(R.string.subtitle_excluded_folders),
-							modifier = Modifier.padding(horizontal = 12.dp),
-							style = MaterialTheme.typography.bodyMedium,
-							color = MaterialTheme.colorScheme.onSurfaceVariant
-						)
 						LocalFolderSelection(
 							modifier = Modifier.fillMaxWidth(),
 							folderUris = localExcludedFolderUris,

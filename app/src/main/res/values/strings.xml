@@ -592,7 +592,6 @@
 	<string name="title_music_folders">Music folders</string>
 	<string name="subtitle_music_folders">Folders indexed for your local library</string>
 	<string name="title_excluded_folders">Excluded folders</string>
-	<string name="subtitle_excluded_folders">Folders skipped when scanning your local library</string>
 	<string name="title_tag_separators">Tag separators</string>
 	<string name="subtitle_tag_separators">Characters that split multi-value tags such as artists and genres</string>
 	<string name="action_choose_music_folders">Choose music folders</string>
