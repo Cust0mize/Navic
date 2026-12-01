@@ -95,6 +95,33 @@ interface SongDao {
 	@Query("SELECT * FROM SongEntity WHERE starredAt IS NOT NULL")
 	fun getStarredSongs(): Flow<List<SongEntity>>
 
+	@Query("""
+		SELECT * FROM SongEntity WHERE songId IN (
+			SELECT songId FROM SongEntity WHERE starredAt IS NOT NULL
+			UNION
+			SELECT songId FROM SongEntity WHERE belongsToAlbumId IN (SELECT albumId FROM AlbumEntity WHERE starredAt IS NOT NULL)
+			UNION
+			SELECT songId FROM PlaylistSongCrossRef WHERE playlistId IN (SELECT playlistId FROM PlaylistEntity WHERE starredAt IS NOT NULL)
+			UNION
+			SELECT songId FROM SongEntity WHERE artistId IN (SELECT artistId FROM ArtistEntity WHERE starredAt IS NOT NULL)
+		)
+		ORDER BY title COLLATE NOCASE ASC
+	""")
+	fun getAllStarredSongsFlow(): Flow<List<SongEntity>>
+
+	@Query("""
+		SELECT DISTINCT songId FROM (
+			SELECT songId FROM SongEntity WHERE starredAt IS NOT NULL
+			UNION
+			SELECT songId FROM SongEntity WHERE belongsToAlbumId IN (SELECT albumId FROM AlbumEntity WHERE starredAt IS NOT NULL)
+			UNION
+			SELECT songId FROM PlaylistSongCrossRef WHERE playlistId IN (SELECT playlistId FROM PlaylistEntity WHERE starredAt IS NOT NULL)
+			UNION
+			SELECT songId FROM SongEntity WHERE artistId IN (SELECT artistId FROM ArtistEntity WHERE starredAt IS NOT NULL)
+		)
+	""")
+	fun getAllStarredSongIdsFlow(): Flow<List<String>>
+
 	@Query("SELECT belongsToAlbumId FROM SongEntity WHERE playCount > 0 GROUP BY belongsToAlbumId ORDER BY SUM(duration * playCount) DESC LIMIT :limit")
 	fun getTopAlbumIds(limit: Int): Flow<List<String>>
 
