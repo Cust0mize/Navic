@@ -8,12 +8,22 @@ package paige.navic.ui.screen.song
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -21,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -29,16 +40,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
 import paige.navic.R.string.info_no_songs
+import paige.navic.database.entity.toQueueSong
 import paige.navic.domain.manager.session.DownloadManager
+import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.domain.model.settings.ListViewMode
 import paige.navic.domain.model.toDomainFilters
+import paige.navic.icons.Icons
+import paige.navic.icons.filled.Play
+import paige.navic.icons.outlined.Shuffle
 import paige.navic.playback.PlayerRepository
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.ContentUnavailable
@@ -48,7 +65,6 @@ import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.component.layout.RootTopBar
 import paige.navic.ui.core.UiState
-import paige.navic.ui.core.toQueueSong
 import paige.navic.ui.navigation.PersistentViewModelStoreOwner
 import paige.navic.ui.screen.library.dialog.LibraryDialog
 import paige.navic.ui.screen.library.dialog.LibraryDialogActions
@@ -77,6 +93,8 @@ fun SongListScreen(
 	)
 	val preferenceManager = koinInject<PreferenceManager>()
 	val player = koinInject<PlayerRepository>()
+	val snackBarManager = koinInject<SnackBarManager>()
+	val scope = rememberCoroutineScope()
 	val dialogViewModel = koinViewModel<LibraryDialogViewModel>()
 	val dialog by dialogViewModel.dialog.collectAsStateWithLifecycle()
 	val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -99,6 +117,29 @@ fun SongListScreen(
 			player.addToQueueSingle(song.toQueueSong())
 		}
 	}
+
+	val playSongs: (String?, Boolean?) -> Unit = { startId, shuffle ->
+		scope.launch {
+			val songs = viewModel.getQueueSongsForPlayback()
+			if (songs.isEmpty()) {
+				snackBarManager.notify(info_no_songs)
+			} else {
+				shuffle?.let { player.setShuffle(it) }
+				val startIndex = if (shuffle == true) {
+					songs.indices.random()
+				} else {
+					startId
+						?.let { id -> songs.indexOfFirst { it.id == id } }
+						?.takeIf { it >= 0 }
+						?: 0
+				}
+				player.playNow(songs, startIndex)
+			}
+		}
+	}
+
+	val playAll: (Boolean) -> Unit = { shuffle -> playSongs(null, shuffle) }
+
 	val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
 	val actions: @Composable RowScope.() -> Unit = {
@@ -153,44 +194,75 @@ fun SongListScreen(
 			onRefresh = { viewModel.refreshSongs(true) },
 			key = state
 		) {
-			LazyColumn(
-				modifier = if (!nested)
-					Modifier
-						.fillMaxSize()
-						.nestedScroll(scrollBehavior.nestedScrollConnection)
-				else Modifier.fillMaxSize(),
-				contentPadding = innerPadding.withoutTop(),
-				verticalArrangement = if (itemCount == 0 && !isLoading)
-					Arrangement.Center
-				else Arrangement.spacedBy(12.dp),
-				state = listState
-			) {
+			Column(Modifier.fillMaxSize()) {
 				if (itemCount > 0 && lazyPagingItems != null) {
-					items(itemCount) { index ->
-						val song = lazyPagingItems[index] ?: return@items
+					Row(
+						modifier = Modifier
+							.fillMaxWidth()
+							.padding(horizontal = 16.dp, vertical = 8.dp),
+						horizontalArrangement = Arrangement.spacedBy(8.dp)
+					) {
+						Button(
+							modifier = Modifier
+								.weight(1f)
+								.height(42.dp),
+							onClick = { playAll(false) }
+						) {
+							Icon(Icons.Filled.Play, null, Modifier.size(20.dp))
+							Spacer(Modifier.width(8.dp))
+							Text(stringResource(R.string.action_play))
+						}
+						OutlinedButton(
+							modifier = Modifier
+								.weight(1f)
+								.height(42.dp),
+							onClick = { playAll(true) }
+						) {
+							Icon(Icons.Outlined.Shuffle, null, Modifier.size(20.dp))
+							Spacer(Modifier.width(8.dp))
+							Text(stringResource(R.string.action_shuffle))
+						}
+					}
+				}
+				LazyColumn(
+					modifier = (if (!nested)
+						Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+					else Modifier)
+						.weight(1f)
+						.fillMaxWidth(),
+					contentPadding = innerPadding.withoutTop(),
+					verticalArrangement = if (itemCount == 0 && !isLoading)
+						Arrangement.Center
+					else Arrangement.spacedBy(12.dp),
+					state = listState
+				) {
+					if (itemCount > 0 && lazyPagingItems != null) {
+						items(itemCount) { index ->
+							val song = lazyPagingItems[index] ?: return@items
 
-						val download = downloadsMap[song.id]
-						SongListScreenItem(
-							modifier = Modifier.animateItem(),
-							song = song,
-							onClick = { player.playNow(song.toQueueSong()) },
-							onLongClick = {
-								dialogViewModel.show(LibraryDialog.SongSheet(song))
-							},
-							onPlayNext = { queueSong(song, true) },
-							onAddToQueue = { queueSong(song, false) },
-							download = download
-						)
-					}
-				} else if (isLoading) {
-					items(10) {
-						ArtGridPlaceholder(viewMode = ListViewMode.List)
-					}
-				} else {
-					item {
-						ContentUnavailable(
-							label = stringResource(info_no_songs)
-						)
+							val download = downloadsMap[song.id]
+							SongListScreenItem(
+								modifier = Modifier.animateItem(),
+								song = song,
+								onClick = { playSongs(song.id, null) },
+								onLongClick = {
+									dialogViewModel.show(LibraryDialog.SongSheet(song))
+								},
+								onPlayNext = { queueSong(song, true) },
+								onAddToQueue = { queueSong(song, false) },
+								download = download
+							)
+						}
+					} else if (isLoading) {
+						items(10) {
+							ArtGridPlaceholder(viewMode = ListViewMode.List)
+						}
+					} else {
+						item {
+							ContentUnavailable(
+								label = stringResource(info_no_songs)
+							)
+						}
 					}
 				}
 			}

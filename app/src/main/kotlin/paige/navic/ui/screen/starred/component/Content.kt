@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.paging.compose.LazyPagingItems
 import kotlinx.collections.immutable.toImmutableList
 import paige.navic.R
+import paige.navic.database.entity.QueueSong
 import paige.navic.di.LocalNavStack
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainAlbumListType
@@ -49,7 +50,7 @@ import paige.navic.ui.navigation.Screen
 fun StarredScreenContent(
 	innerPadding: PaddingValues,
 	isLoading: Boolean = false,
-	allStarredSongs: List<DomainSong> = emptyList(),
+	allStarredSongs: List<QueueSong> = emptyList(),
 	allStarredSongIds: List<String> = emptyList(),
 
 	songs: LazyPagingItems<DomainSong>?,

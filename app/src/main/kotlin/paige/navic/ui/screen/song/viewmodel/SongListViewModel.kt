@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -9,17 +9,18 @@ package paige.navic.ui.screen.song.viewmodel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.cachedIn
 import kotlinx.coroutines.flow.MutableStateFlow
-import paige.navic.preferences.PreferenceManager
-import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
+import paige.navic.database.entity.QueueSong
 import paige.navic.domain.manager.session.SessionManager
-import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.manager.session.SessionState
+import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
+import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.model.DomainFilter
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.domain.model.toBitmask
 import paige.navic.domain.model.toDomainFilters
 import paige.navic.domain.repository.SongRepository
+import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.viewmodel.SelectableViewModel
 
 
@@ -57,6 +58,12 @@ class SongListViewModel(
 			selectedFilters.value
 		).cachedIn(viewModelScope)
 	}
+
+	suspend fun getQueueSongsForPlayback(): List<QueueSong> = repository.getQueueSongsForList(
+		selectedSorting.value,
+		selectedReversed.value,
+		selectedFilters.value
+	)
 
 	fun starSong(songId: String, isStarred: Boolean) {
 		launch {

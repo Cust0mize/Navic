@@ -16,7 +16,7 @@ import androidx.room3.RoomRawQuery
 import androidx.room3.Transaction
 import androidx.room3.Upsert
 import kotlinx.coroutines.flow.Flow
-import paige.navic.database.entity.PlayableSongRow
+import paige.navic.database.entity.QueueSong
 import paige.navic.database.entity.SongEntity
 import paige.navic.util.Logger
 import kotlin.time.Duration
@@ -44,6 +44,9 @@ interface SongDao {
 	@RawQuery
 	suspend fun getSongIdsByQuery(query: RoomRawQuery): List<String>
 
+	@RawQuery
+	suspend fun getQueueSongsByQuery(query: RoomRawQuery): List<QueueSong>
+
 	@Query("SELECT * FROM SongEntity WHERE songId = :songId LIMIT 1")
 	suspend fun getSongById(songId: String): SongEntity?
 
@@ -53,20 +56,20 @@ interface SongDao {
 	@Query("SELECT songId, filePath, duration FROM SongEntity")
 	suspend fun getAllSongPaths(): List<SongPathRow>
 
-	@Query("SELECT songId, title, artistName, albumTitle, belongsToAlbumId AS albumId, coverArtId, duration, filePath, artists, albumArtists FROM SongEntity WHERE songId = :songId LIMIT 1")
-	suspend fun getPlayableSongById(songId: String): PlayableSongRow?
+	@Query("SELECT songId AS id, title, artistName, artistId, albumTitle, belongsToAlbumId AS albumId, artists, albumArtists, duration, coverArtId, filePath, fileExtension, bitRate, bitDepth, sampleRate, year, playCount, isExternal, explicitStatus, replayGain FROM SongEntity WHERE songId = :songId LIMIT 1")
+	suspend fun getPlayableSongById(songId: String): QueueSong?
 
 	@Query("SELECT * FROM SongEntity ORDER BY artistName COLLATE NOCASE, albumTitle COLLATE NOCASE, discNumber, trackNumber, title COLLATE NOCASE LIMIT :limit OFFSET :offset")
 	suspend fun getSongsPage(limit: Int, offset: Int): List<SongEntity>
 
-	@Query("SELECT songId, title, artistName, albumTitle, belongsToAlbumId AS albumId, coverArtId, duration, filePath, artists, albumArtists FROM SongEntity ORDER BY artistName COLLATE NOCASE, albumTitle COLLATE NOCASE, discNumber, trackNumber, title COLLATE NOCASE LIMIT :limit OFFSET :offset")
-	suspend fun getPlayableSongsPage(limit: Int, offset: Int): List<PlayableSongRow>
+	@Query("SELECT songId AS id, title, artistName, artistId, albumTitle, belongsToAlbumId AS albumId, artists, albumArtists, duration, coverArtId, filePath, fileExtension, bitRate, bitDepth, sampleRate, year, playCount, isExternal, explicitStatus, replayGain FROM SongEntity ORDER BY artistName COLLATE NOCASE, albumTitle COLLATE NOCASE, discNumber, trackNumber, title COLLATE NOCASE LIMIT :limit OFFSET :offset")
+	suspend fun getPlayableSongsPage(limit: Int, offset: Int): List<QueueSong>
 
 	@Query("SELECT * FROM SongEntity WHERE starredAt IS NOT NULL ORDER BY starredAt DESC, title COLLATE NOCASE LIMIT :limit OFFSET :offset")
 	suspend fun getStarredSongsPage(limit: Int, offset: Int): List<SongEntity>
 
-	@Query("SELECT songId, title, artistName, albumTitle, belongsToAlbumId AS albumId, coverArtId, duration, filePath, artists, albumArtists FROM SongEntity WHERE starredAt IS NOT NULL ORDER BY starredAt DESC, title COLLATE NOCASE LIMIT :limit OFFSET :offset")
-	suspend fun getStarredPlayableSongsPage(limit: Int, offset: Int): List<PlayableSongRow>
+	@Query("SELECT songId AS id, title, artistName, artistId, albumTitle, belongsToAlbumId AS albumId, artists, albumArtists, duration, coverArtId, filePath, fileExtension, bitRate, bitDepth, sampleRate, year, playCount, isExternal, explicitStatus, replayGain FROM SongEntity WHERE starredAt IS NOT NULL ORDER BY starredAt DESC, title COLLATE NOCASE LIMIT :limit OFFSET :offset")
+	suspend fun getStarredPlayableSongsPage(limit: Int, offset: Int): List<QueueSong>
 
 	@Query("SELECT COUNT(*) FROM SongEntity")
 	suspend fun getSongCount(): Int
@@ -96,7 +99,7 @@ interface SongDao {
 	fun getStarredSongs(): Flow<List<SongEntity>>
 
 	@Query("""
-		SELECT * FROM SongEntity WHERE songId IN (
+		SELECT songId AS id, title, artistName, artistId, albumTitle, belongsToAlbumId AS albumId, artists, albumArtists, duration, coverArtId, filePath, fileExtension, bitRate, bitDepth, sampleRate, year, playCount, isExternal, explicitStatus, replayGain FROM SongEntity WHERE songId IN (
 			SELECT songId FROM SongEntity WHERE starredAt IS NOT NULL
 			UNION
 			SELECT songId FROM SongEntity WHERE belongsToAlbumId IN (SELECT albumId FROM AlbumEntity WHERE starredAt IS NOT NULL)
@@ -107,7 +110,7 @@ interface SongDao {
 		)
 		ORDER BY title COLLATE NOCASE ASC
 	""")
-	fun getAllStarredSongsFlow(): Flow<List<SongEntity>>
+	fun getAllStarredSongsFlow(): Flow<List<QueueSong>>
 
 	@Query("""
 		SELECT DISTINCT songId FROM (
@@ -209,14 +212,17 @@ interface SongDao {
 	@Query("SELECT * FROM SongEntity WHERE songId IN (:ids)")
 	suspend fun getSongsByIds(ids: List<String>): List<SongEntity>
 
-	@Query("SELECT * FROM SongEntity ORDER BY RANDOM() LIMIT :count")
-	suspend fun getRandomSongsList(count: Int): List<SongEntity>
+	@Query("SELECT songId AS id, title, artistName, artistId, albumTitle, belongsToAlbumId AS albumId, artists, albumArtists, duration, coverArtId, filePath, fileExtension, bitRate, bitDepth, sampleRate, year, playCount, isExternal, explicitStatus, replayGain FROM SongEntity WHERE songId IN (:ids)")
+	suspend fun getQueueSongsByIds(ids: List<String>): List<QueueSong>
+
+	@Query("SELECT songId AS id, title, artistName, artistId, albumTitle, belongsToAlbumId AS albumId, artists, albumArtists, duration, coverArtId, filePath, fileExtension, bitRate, bitDepth, sampleRate, year, playCount, isExternal, explicitStatus, replayGain FROM SongEntity ORDER BY RANDOM() LIMIT :count")
+	suspend fun getRandomSongsList(count: Int): List<QueueSong>
 
 	@Query("SELECT * FROM SongEntity WHERE title LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit OFFSET :offset")
 	suspend fun searchSongsPage(query: String, limit: Int, offset: Int): List<SongEntity>
 
-	@Query("SELECT songId, title, artistName, albumTitle, belongsToAlbumId AS albumId, coverArtId, duration, filePath, artists, albumArtists FROM SongEntity WHERE title LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit OFFSET :offset")
-	suspend fun searchPlayableSongsPage(query: String, limit: Int, offset: Int): List<PlayableSongRow>
+	@Query("SELECT songId AS id, title, artistName, artistId, albumTitle, belongsToAlbumId AS albumId, artists, albumArtists, duration, coverArtId, filePath, fileExtension, bitRate, bitDepth, sampleRate, year, playCount, isExternal, explicitStatus, replayGain FROM SongEntity WHERE title LIKE '%' || :query || '%' COLLATE NOCASE LIMIT :limit OFFSET :offset")
+	suspend fun searchPlayableSongsPage(query: String, limit: Int, offset: Int): List<QueueSong>
 
 	@Query("SELECT * FROM SongEntity WHERE title LIKE '%' || :query || '%' COLLATE NOCASE")
 	suspend fun searchSongsList(query: String): List<SongEntity>
@@ -233,12 +239,12 @@ interface SongDao {
 	suspend fun getAlbumSongs(albumId: String, limit: Int, offset: Int): List<SongEntity>
 
 	@Query("""
-		SELECT songId, title, artistName, albumTitle, belongsToAlbumId AS albumId, coverArtId, duration, filePath, artists, albumArtists FROM SongEntity
+		SELECT songId AS id, title, artistName, artistId, albumTitle, belongsToAlbumId AS albumId, artists, albumArtists, duration, coverArtId, filePath, fileExtension, bitRate, bitDepth, sampleRate, year, playCount, isExternal, explicitStatus, replayGain FROM SongEntity
 		WHERE belongsToAlbumId = :albumId
 		ORDER BY discNumber, trackNumber, title COLLATE NOCASE
 		LIMIT :limit OFFSET :offset
 	""")
-	suspend fun getAlbumPlayableSongs(albumId: String, limit: Int, offset: Int): List<PlayableSongRow>
+	suspend fun getAlbumPlayableSongs(albumId: String, limit: Int, offset: Int): List<QueueSong>
 
 	@Transaction
 	suspend fun updateSongsByAlbumId(albumId: String, remoteSongs: List<SongEntity>) {

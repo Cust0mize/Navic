@@ -31,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -39,16 +38,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.R
 import paige.navic.database.entity.DownloadStatus
+import paige.navic.database.entity.QueueSong
 import paige.navic.designsystem.theme.defaultFont
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.supportsDownloads
 import paige.navic.domain.manager.ui.SnackBarManager
-import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.settings.DownloadDeletionType
 import paige.navic.icons.Icons
 import paige.navic.icons.filled.Play
@@ -61,7 +61,6 @@ import paige.navic.icons.outlined.Shuffle
 import paige.navic.playback.PlayerRepository
 import paige.navic.ui.component.dialog.DeleteDownloadTarget
 import paige.navic.ui.component.dialog.rememberDownloadDeletionHandler
-import paige.navic.ui.core.toQueueSong
 
 @Composable
 fun StarredHeaderHero(
@@ -69,7 +68,7 @@ fun StarredHeaderHero(
 	albumCount: Int,
 	playlistCount: Int,
 	artistCount: Int,
-	allStarredSongs: List<DomainSong>,
+	allStarredSongs: List<QueueSong>,
 	allStarredSongIds: List<String>
 ) {
 	val player = koinInject<PlayerRepository>()
@@ -174,7 +173,7 @@ fun StarredHeaderHero(
 						.height(buttonHeight),
 					onClick = {
 						player.setShuffle(false)
-						player.playNow(allStarredSongs.map { it.toQueueSong() })
+						player.playNow(allStarredSongs)
 					},
 					enabled = hasSongs
 				) {
@@ -203,7 +202,7 @@ fun StarredHeaderHero(
 						.height(buttonHeight),
 					onClick = {
 						player.setShuffle(true)
-						player.playNow(allStarredSongs.map { it.toQueueSong() }, allStarredSongs.indices.random())
+						player.playNow(allStarredSongs, allStarredSongs.indices.random())
 					},
 					enabled = hasSongs
 				) {

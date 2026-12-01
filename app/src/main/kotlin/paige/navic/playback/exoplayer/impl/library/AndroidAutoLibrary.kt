@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -8,8 +8,8 @@ package paige.navic.playback.exoplayer.impl.library
 
 import android.app.ActivityManager
 import android.content.Context
-import androidx.core.net.toUri
 import androidx.annotation.OptIn
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
@@ -191,7 +191,7 @@ class AndroidAutoLibrary(
 					offset = 0
 				).mapIndexed { index, song ->
 					song.toMediaItem(
-						prefix = song.songId.entityIndex(
+						prefix = song.id.entityIndex(
 							ALBUM_PREFIX,
 							parentEntityId = parentId.stripPrefix(ALBUM_PREFIX),
 							index = index
@@ -205,7 +205,7 @@ class AndroidAutoLibrary(
 					offset = 0
 				).mapIndexed { index, song ->
 					song.toMediaItem(
-						prefix = song.songId.entityIndex(
+						prefix = song.id.entityIndex(
 							PLAYLIST_PREFIX,
 							parentEntityId = parentId.stripPrefix(PLAYLIST_PREFIX),
 							index = index

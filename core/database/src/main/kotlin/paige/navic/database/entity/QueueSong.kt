@@ -1,12 +1,11 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
-package paige.navic.ui.core
+package paige.navic.database.entity
 
-import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 import paige.navic.domain.model.DomainExplicitStatus
 import paige.navic.domain.model.DomainReplayGain
@@ -15,7 +14,6 @@ import paige.navic.domain.model.DomainSongArtist
 import paige.navic.domain.model.SongInfo
 import kotlin.time.Duration
 
-@Immutable
 @Serializable
 data class QueueSong(
 	override val id: String,

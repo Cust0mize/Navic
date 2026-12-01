@@ -48,6 +48,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
 import paige.navic.R.string.title_more_by_artist
+import paige.navic.database.entity.toQueueSong
 import paige.navic.designsystem.theme.NavicTheme
 import paige.navic.di.LocalNavStack
 import paige.navic.domain.manager.session.DownloadManager
@@ -70,7 +71,6 @@ import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.component.sheet.CollectionSheet
 import paige.navic.ui.core.UiState
-import paige.navic.ui.core.toQueueSong
 import paige.navic.ui.navigation.Screen.ArtistDetail
 import paige.navic.ui.navigation.Screen.CollectionDetail
 import paige.navic.ui.screen.collection.component.CollectionDetailScreenFooterRow

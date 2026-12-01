@@ -8,8 +8,8 @@ package paige.navic.domain.repository
 
 import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import paige.navic.database.dao.SongDao
+import paige.navic.database.entity.QueueSong
 import paige.navic.database.entity.SyncActionType
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.database.paging.createPagedFlow
@@ -27,8 +27,8 @@ class SongRepository(
 	private val syncManager: SyncManager,
 	private val sessionManager: SessionManager
 ) {
-	fun getAllStarredSongs(): Flow<List<DomainSong>> {
-		return songDao.getAllStarredSongsFlow().map { list -> list.map { it.toDomainModel() } }
+	fun getAllStarredSongs(): Flow<List<QueueSong>> {
+		return songDao.getAllStarredSongsFlow()
 	}
 
 	fun getAllStarredSongIds(): Flow<List<String>> {
@@ -55,8 +55,19 @@ class SongRepository(
 		.flatMap { songDao.getSongsByIds(it) }
 		.map { it.toDomainModel() }
 
-	suspend fun getRandomSongsList(count: Int): List<DomainSong> {
-		return songDao.getRandomSongsList(count).map { it.toDomainModel() }
+	suspend fun getQueueSongsByIds(ids: List<String>) = ids.chunked(500)
+		.flatMap { songDao.getQueueSongsByIds(it) }
+
+	suspend fun getQueueSongsForList(
+		listType: DomainSongListType,
+		reversed: Boolean,
+		filters: Set<DomainFilter>
+	) = songDao.getQueueSongsByQuery(
+		listType.toSqlQuery(reversed, filters, queueSongs = true)
+	)
+
+	suspend fun getRandomSongsList(count: Int): List<QueueSong> {
+		return songDao.getRandomSongsList(count)
 	}
 
 	private fun getLocalData(

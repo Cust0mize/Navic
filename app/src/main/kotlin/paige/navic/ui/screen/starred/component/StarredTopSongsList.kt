@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.paging.compose.LazyPagingItems
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.database.entity.toQueueSong
 import paige.navic.di.LocalNavStack
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
@@ -40,7 +41,6 @@ import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.toBitmask
 import paige.navic.playback.PlayerRepository
 import paige.navic.ui.component.common.SongRow
-import paige.navic.ui.core.toQueueSong
 import paige.navic.ui.navigation.Screen
 
 @Composable

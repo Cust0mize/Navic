@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -36,21 +36,21 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.R
-import paige.navic.preferences.PreferenceManager
+import paige.navic.database.entity.QueueSong
 import paige.navic.domain.model.DomainExplicitStatus
 import paige.navic.domain.model.settings.ExplicitContentPlayback
+import paige.navic.icons.Icons
+import paige.navic.icons.outlined.Delete
+import paige.navic.icons.outlined.DragHandle
+import paige.navic.icons.outlined.Lock
+import paige.navic.icons.outlined.Offline
+import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.CoverArt
 import paige.navic.ui.component.common.MarqueeText
 import paige.navic.ui.component.common.SegmentedListItem
 import paige.navic.ui.component.common.SegmentedListItemDefaults
 import paige.navic.ui.component.common.SwipeToDismissBox
 import paige.navic.ui.component.common.Waveform
-import paige.navic.ui.core.QueueSong
-import paige.navic.icons.Icons
-import paige.navic.icons.outlined.Delete
-import paige.navic.icons.outlined.DragHandle
-import paige.navic.icons.outlined.Lock
-import paige.navic.icons.outlined.Offline
 import paige.navic.ui.util.buildSongInfoString
 
 @Composable

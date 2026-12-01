@@ -25,6 +25,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import paige.navic.R
 import paige.navic.database.dao.AlbumDao
+import paige.navic.database.entity.QueueSong
+import paige.navic.database.entity.toQueueSong
 import paige.navic.domain.manager.playback.AudioGainManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
@@ -44,10 +46,7 @@ import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
 import paige.navic.playback.exoplayer.toMediaItem
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.core.PlayerUiState
-import paige.navic.ui.core.QueueSong
 import paige.navic.ui.core.SavedQueueSnapshot
-import paige.navic.ui.core.toDomainSong
-import paige.navic.ui.core.toQueueSong
 import paige.navic.util.Logger
 import java.util.WeakHashMap
 import kotlin.coroutines.CoroutineContext
@@ -179,7 +178,7 @@ class PlayerRepository(
 		if (remainingCount <= 1) {
 			launch {
 				val randomSongs = songRepository.getRandomSongsList(1)
-				appendQueueInternal(randomSongs.map { it.toQueueSong() }, notify = false)
+				appendQueueInternal(randomSongs, notify = false)
 			}
 		}
 	}

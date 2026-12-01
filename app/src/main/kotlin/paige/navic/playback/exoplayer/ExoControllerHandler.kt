@@ -33,7 +33,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import paige.navic.database.dao.AlbumDao
-import paige.navic.database.entity.PlayableSongRow
+import paige.navic.database.entity.QueueSong
+import paige.navic.database.entity.toDomainSong
+import paige.navic.database.entity.toQueueSong
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.domain.manager.playback.AudioGainManager
 import paige.navic.domain.manager.session.DownloadManager
@@ -55,9 +57,6 @@ import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
 import paige.navic.playback.exoplayer.impl.library.MediaSessionCallback.Companion.SHUFFLE_ORDER_KEY
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.core.PlayerUiState
-import paige.navic.ui.core.QueueSong
-import paige.navic.ui.core.toDomainSong
-import paige.navic.ui.core.toQueueSong
 import paige.navic.util.Logger
 import java.io.File
 import kotlin.time.Duration
@@ -270,16 +269,15 @@ class ExoControllerHandler(
 		if (unknownIds.isEmpty()) return
 
 		scope.launch {
-			val songs = runCatching { songRepository.getSongsByIds(unknownIds) }
+			val songs = runCatching { songRepository.getQueueSongsByIds(unknownIds) }
 				.onFailure { Logger.e("MediaPlayer", "failed to resolve songs", it) }
 				.getOrDefault(emptyList())
 
 			resolvingSongIds.removeAll(unknownIds.toSet())
 
 			if (songs.isNotEmpty()) {
-				rememberQueueSongs(songs.map { it.toQueueSong() })
+				rememberQueueSongs(songs)
 				songs.firstOrNull { it.id == controller.currentMediaItem?.mediaId }
-					?.toQueueSong()
 					?.let(rememberSong)
 				updatePlaybackState()
 			}
@@ -290,14 +288,15 @@ class ExoControllerHandler(
 		if (!resolvingSongIds.add(mediaId)) return
 
 		scope.launch {
-			val song = runCatching { songRepository.getSongsByIds(listOf(mediaId)).firstOrNull() }
+			val song =
+				runCatching { songRepository.getQueueSongsByIds(listOf(mediaId)).firstOrNull() }
 				.onFailure { Logger.e("MediaPlayer", "failed to resolve song", it) }
 				.getOrNull()
 
 			resolvingSongIds.remove(mediaId)
 
 			if (song != null && controller.currentMediaItem?.mediaId == mediaId) {
-				rememberSong(song.toQueueSong())
+				rememberSong(song)
 				updatePlaybackState()
 			}
 		}
@@ -642,21 +641,6 @@ fun DomainSong.toMediaItem(prefix: String? = null, artworkUri: Uri? = null): Med
 		albumArtists = albumArtists,
 		prefix = prefix,
 		artworkUri = artworkUri
-	)
-
-fun PlayableSongRow.toMediaItem(prefix: String? = null): MediaItem =
-	buildMediaItem(
-		id = songId,
-		title = title,
-		artistName = artistName,
-		albumTitle = albumTitle,
-		albumId = albumId,
-		coverArtId = coverArtId,
-		duration = duration,
-		filePath = filePath,
-		artists = artists,
-		albumArtists = albumArtists,
-		prefix = prefix
 	)
 
 fun QueueSong.toMediaItem(prefix: String? = null): MediaItem =

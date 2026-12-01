@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.dao.ArtistDao
+import paige.navic.database.entity.toQueueSong
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.model.DomainAlbum
@@ -27,7 +28,6 @@ import paige.navic.domain.repository.DbRepository
 import paige.navic.domain.repository.SongRepository
 import paige.navic.playback.PlayerRepository
 import paige.navic.ui.core.UiState
-import paige.navic.ui.core.toQueueSong
 import paige.navic.util.Logger
 
 @Immutable
