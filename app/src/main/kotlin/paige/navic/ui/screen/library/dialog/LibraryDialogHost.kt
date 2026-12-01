@@ -27,6 +27,7 @@ import paige.navic.ui.component.dialog.ShareSheet
 import paige.navic.ui.component.sheet.ArtistSheet
 import paige.navic.ui.component.sheet.CollectionSheet
 import paige.navic.ui.component.sheet.SongSheet
+import paige.navic.ui.core.toQueueSong
 import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.playlist.dialog.PlaylistCreateDialog
 import paige.navic.ui.screen.playlist.dialog.PlaylistUpdateDialog
@@ -132,17 +133,17 @@ fun LibraryDialogHost(
 					if (player.checkDuplicate(song.id, preferenceManager)) {
 						show(LibraryDialog.QueueDuplicate(song, playNext = true))
 					} else {
-						player.playNextSingle(song)
+						player.playNextSingle(song.toQueueSong())
 					}
 				},
 				onAddToQueue = {
 					if (player.checkDuplicate(song.id, preferenceManager)) {
 						show(LibraryDialog.QueueDuplicate(song, playNext = false))
 					} else {
-						player.addToQueueSingle(song)
+						player.addToQueueSingle(song.toQueueSong())
 					}
 				},
-				onInstantMix = { player.playInstantMix(song) },
+				onInstantMix = { player.playInstantMix(song.toQueueSong()) },
 				onTrackInfo = dropUnlessResumed {
 					backStack.add(Screen.SongDetailScreen(song.id, song.coverArtId))
 				},
@@ -192,9 +193,9 @@ fun LibraryDialogHost(
 			onDismissRequest = onDismiss,
 			onConfirm = {
 				if (dialog.playNext) {
-					player.playNextSingle(dialog.song)
+					player.playNextSingle(dialog.song.toQueueSong())
 				} else {
-					player.addToQueueSingle(dialog.song)
+					player.addToQueueSingle(dialog.song.toQueueSong())
 				}
 			}
 		)

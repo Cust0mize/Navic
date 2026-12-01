@@ -27,6 +27,7 @@ import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.core.UiState
+import paige.navic.ui.core.toQueueSong
 import paige.navic.ui.screen.album.viewmodel.AlbumListViewModel
 import paige.navic.ui.screen.genre.component.GenreDetailScreenContent
 import paige.navic.ui.screen.library.dialog.LibraryDialog
@@ -88,7 +89,7 @@ fun GenreDetailScreen(
 				allDownloads = allDownloads,
 				onSelectSong = { dialogViewModel.show(LibraryDialog.SongSheet(it)) },
 				onPlaySong = { index ->
-					player.playNow(songsLazyItems.itemSnapshotList.items, index)
+					player.playNow(songsLazyItems.itemSnapshotList.items.map { it.toQueueSong() }, index)
 				},
 
 				albumsState = albumsLazyItems,

@@ -48,6 +48,7 @@ import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.component.layout.RootTopBar
 import paige.navic.ui.core.UiState
+import paige.navic.ui.core.toQueueSong
 import paige.navic.ui.navigation.PersistentViewModelStoreOwner
 import paige.navic.ui.screen.library.dialog.LibraryDialog
 import paige.navic.ui.screen.library.dialog.LibraryDialogActions
@@ -93,9 +94,9 @@ fun SongListScreen(
 		if (player.checkDuplicate(song.id, preferenceManager)) {
 			dialogViewModel.show(LibraryDialog.QueueDuplicate(song, playNext))
 		} else if (playNext) {
-			player.playNextSingle(song)
+			player.playNextSingle(song.toQueueSong())
 		} else {
-			player.addToQueueSingle(song)
+			player.addToQueueSingle(song.toQueueSong())
 		}
 	}
 	val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -172,7 +173,7 @@ fun SongListScreen(
 						SongListScreenItem(
 							modifier = Modifier.animateItem(),
 							song = song,
-							onClick = { player.playNow(song) },
+							onClick = { player.playNow(song.toQueueSong()) },
 							onLongClick = {
 								dialogViewModel.show(LibraryDialog.SongSheet(song))
 							},

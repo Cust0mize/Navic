@@ -87,16 +87,13 @@ class PlayerRepository(
 	private var controllerHandler: ExoControllerHandler? = null
 
 	private val queueSongsById = WeakHashMap<String, QueueSong>()
-	private val currentSongsById = WeakHashMap<String, DomainSong>()
 
-	private fun rememberSongs(songs: List<DomainSong>) {
-		songs.forEach { queueSongsById[it.id] = it.toQueueSong() }
+	private fun rememberSongs(songs: List<QueueSong>) {
+		songs.forEach { queueSongsById[it.id] = it }
 	}
 
-	private fun rememberCurrentSong(song: DomainSong) {
-		currentSongsById.clear()
-		currentSongsById[song.id] = song
-		queueSongsById[song.id] = song.toQueueSong()
+	private fun rememberCurrentSong(song: QueueSong) {
+		queueSongsById[song.id] = song
 	}
 
 	private fun retainQueueSongs(ids: Collection<String>) {
@@ -118,29 +115,29 @@ class PlayerRepository(
 		connectService()
 	}
 
-	fun playNow(song: DomainSong) {
+	fun playNow(song: QueueSong) {
 		playNowInternal(listOf(song), 0)
 	}
 
 	fun playNow(collection: DomainSongCollection, startIndex: Int = 0) {
 		playNowInternal(
-			if (collection is DomainAlbum) collection.songs.sortedWith(
+			(if (collection is DomainAlbum) collection.songs.sortedWith(
 				compareBy(
 					{ it.discNumber },
 					{ it.trackNumber }
 				)
-			) else collection.songs,
+			) else collection.songs).map { it.toQueueSong() },
 			startIndex
 		)
 	}
 
-	fun playNow(songs: List<DomainSong>, startIndex: Int = 0) {
+	fun playNow(songs: List<QueueSong>, startIndex: Int = 0) {
 		playNowInternal(songs, startIndex)
 	}
 
 	private var lastQueueSnapshot: SavedQueueSnapshot? = null
 
-	private fun playNowInternal(songs: List<DomainSong>, startIndex: Int) =
+	private fun playNowInternal(songs: List<QueueSong>, startIndex: Int) =
 		launch {
 			lastQueueSnapshot = null
 			val index = startIndex.coerceIn(0, (songs.size - 1).coerceAtLeast(0))
@@ -149,7 +146,6 @@ class PlayerRepository(
 			songs.getOrNull(index)?.let(::rememberCurrentSong)
 			if (songs.isEmpty()) {
 				queueSongsById.clear()
-				currentSongsById.clear()
 			}
 
 			controller?.let { player ->
@@ -183,7 +179,7 @@ class PlayerRepository(
 		if (remainingCount <= 1) {
 			launch {
 				val randomSongs = songRepository.getRandomSongsList(1)
-				appendQueue(randomSongs, notify = false)
+				appendQueueInternal(randomSongs.map { it.toQueueSong() }, notify = false)
 			}
 		}
 	}
@@ -200,7 +196,7 @@ class PlayerRepository(
 
 		val savedState = stateRepository.getState().copy(isPaused = true, isLoading = false)
 		savedState.queue.forEach { queueSongsById[it.id] = it }
-		savedState.currentSong?.let(::rememberCurrentSong)
+		savedState.currentSong?.let { rememberCurrentSong(it.toQueueSong()) }
 		_uiState.value = savedState
 		return savedState
 	}
@@ -281,7 +277,6 @@ class PlayerRepository(
 					audioGainManager = audioGainManager,
 					streamCacheManager = streamCacheManager,
 					connectivityManager = connectivityManager,
-					songForId = currentSongsById::get,
 					queueSongForId = queueSongsById::get,
 					rememberSong = { rememberCurrentSong(it) },
 					rememberQueueSongs = ::rememberSongs,
@@ -299,7 +294,7 @@ class PlayerRepository(
 		}
 	}
 
-	fun addToQueueSingle(song: DomainSong, notify: Boolean = true) {
+	fun addToQueueSingle(song: QueueSong, notify: Boolean = true) {
 		rememberSongs(listOf(song))
 		if (uiState.value.queue.isEmpty()) rememberCurrentSong(song)
 		controller?.addMediaItem(song.toMediaItem())
@@ -307,18 +302,22 @@ class PlayerRepository(
 	}
 
 	fun appendQueue(collection: DomainSongCollection, notify: Boolean = true) {
-		appendQueue(
-			if (collection is DomainAlbum) collection.songs.sortedWith(
+		appendQueueInternal(
+			(if (collection is DomainAlbum) collection.songs.sortedWith(
 				compareBy(
 					{ it.discNumber },
 					{ it.trackNumber }
 				)
-			) else collection.songs,
+			) else collection.songs).map { it.toQueueSong() },
 			notify
 		)
 	}
 
-	fun appendQueue(songs: List<DomainSong>, notify: Boolean = true) {
+	fun appendQueue(songs: List<QueueSong>, notify: Boolean = true) {
+		appendQueueInternal(songs, notify)
+	}
+
+	private fun appendQueueInternal(songs: List<QueueSong>, notify: Boolean) {
 		val items = songs.map { it.toMediaItem() }
 		rememberSongs(songs)
 		if (uiState.value.queue.isEmpty()) songs.firstOrNull()?.let(::rememberCurrentSong)
@@ -359,16 +358,15 @@ class PlayerRepository(
 			progress = currentState.progress,
 			isPaused = currentState.isPaused,
 			isShuffleEnabled = currentState.isShuffleEnabled,
-			currentSong = currentState.currentSong
+			currentSong = currentState.currentSong?.toQueueSong()
 		)
 		lastQueueSnapshot = snapshot
 
 		if (activeQueue.size > 1) {
 			val activeIndex = currentState.activeIndex.coerceIn(0, activeQueue.size - 1)
 			val activeQueueSong = activeQueue[activeIndex]
-			val activeDomainSong = activeQueueSong.toDomainSong()
 
-			rememberCurrentSong(activeDomainSong)
+			rememberCurrentSong(activeQueueSong)
 			retainQueueSongs(listOf(activeQueueSong.id))
 
 			val player = controller
@@ -387,7 +385,6 @@ class PlayerRepository(
 		} else {
 			controller?.clearMediaItems()
 			queueSongsById.clear()
-			currentSongsById.clear()
 		}
 
 		snackBarManager.notifyWithAction(
@@ -402,8 +399,7 @@ class PlayerRepository(
 		lastQueueSnapshot = null
 
 		val player = controller ?: return@launch
-		val domainSongs = snapshot.songs.map { it.toDomainSong() }
-		rememberSongs(domainSongs)
+		rememberSongs(snapshot.songs)
 		snapshot.currentSong?.let(::rememberCurrentSong)
 
 		val items = withContext(Dispatchers.Default) {
@@ -449,7 +445,7 @@ class PlayerRepository(
 		}
 	}
 
-	fun playNextSingle(song: DomainSong) = launch {
+	fun playNextSingle(song: QueueSong) = launch {
 		val player = controller ?: return@launch
 		val item = withContext(Dispatchers.Default) { song.toMediaItem() }
 
@@ -464,12 +460,13 @@ class PlayerRepository(
 
 	fun playNext(collection: DomainSongCollection) = launch {
 		val (items, newCollection) = withContext(Dispatchers.Default) {
-			val newCollection =
+			val songs =
 				if (collection is DomainAlbum) collection.songs.sortedWith(
 					compareBy(
 						{ it.discNumber },
 						{ it.trackNumber }
 					)) else collection.songs
+			val newCollection = songs.map { it.toQueueSong() }
 			newCollection.map { it.toMediaItem() } to newCollection
 		}
 		val player = controller ?: return@launch
@@ -493,13 +490,13 @@ class PlayerRepository(
 		return if (next == C.INDEX_UNSET) mediaItemCount else next
 	}
 
-	fun playInstantMix(seed: DomainSong) = this@PlayerRepository.launch {
+	fun playInstantMix(seed: QueueSong) = this@PlayerRepository.launch {
 		val similar = songRepository.getSimilarSongs(seed.id).getOrElse {
 			Logger.e("MediaPlayer", "Failed to fetch similar songs: ${it.message}")
 			snackBarManager.notify(R.string.notice_instant_mix_failed)
 			return@launch
 		}
-		val mix = similar.filter { it.id != seed.id }
+		val mix = similar.filter { it.id != seed.id }.map { it.toQueueSong() }
 		if (mix.isEmpty()) {
 			snackBarManager.notify(R.string.notice_instant_mix_empty)
 			return@launch
@@ -548,7 +545,7 @@ class PlayerRepository(
 			artists = emptyList(),
 			albumArtists = emptyList(),
 			isExternal = false
-		)
+		).toQueueSong()
 
 		val mediaItem = MediaItem.Builder()
 			.setUri(radio.streamUrl)

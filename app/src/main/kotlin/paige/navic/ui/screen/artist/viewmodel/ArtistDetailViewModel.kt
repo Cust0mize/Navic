@@ -27,6 +27,7 @@ import paige.navic.domain.repository.DbRepository
 import paige.navic.domain.repository.SongRepository
 import paige.navic.playback.PlayerRepository
 import paige.navic.ui.core.UiState
+import paige.navic.ui.core.toQueueSong
 import paige.navic.util.Logger
 
 @Immutable
@@ -197,7 +198,7 @@ class ArtistDetailViewModel(
 			?: return
 
 		if (songs.isEmpty()) return
-		player.playNow(songs)
+		player.playNow(songs.map { it.toQueueSong() })
 	}
 
 	fun playArtistAlbumsShuffled(player: PlayerRepository) {
@@ -206,7 +207,7 @@ class ArtistDetailViewModel(
 			?: return
 
 		if (songs.isEmpty()) return
-		player.playNow(songs.shuffled())
+		player.playNow(songs.shuffled().map { it.toQueueSong() })
 	}
 
 }

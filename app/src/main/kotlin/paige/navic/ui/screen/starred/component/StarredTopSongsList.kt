@@ -40,6 +40,7 @@ import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.toBitmask
 import paige.navic.playback.PlayerRepository
 import paige.navic.ui.component.common.SongRow
+import paige.navic.ui.core.toQueueSong
 import paige.navic.ui.navigation.Screen
 
 @Composable
@@ -122,7 +123,7 @@ fun StarredTopSongsList(
 							song = song,
 							onClick = {
 								if (playerState.currentSong?.id != song.id) {
-									player.playNow(pagedSongs, index)
+									player.playNow(pagedSongs.map { it.toQueueSong() }, index)
 								} else {
 									player.togglePlay()
 								}

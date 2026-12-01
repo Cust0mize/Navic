@@ -70,6 +70,7 @@ import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.component.sheet.CollectionSheet
 import paige.navic.ui.core.UiState
+import paige.navic.ui.core.toQueueSong
 import paige.navic.ui.navigation.Screen.ArtistDetail
 import paige.navic.ui.navigation.Screen.CollectionDetail
 import paige.navic.ui.screen.collection.component.CollectionDetailScreenFooterRow
@@ -257,10 +258,10 @@ fun CollectionDetailScreen(
 												viewModel.selectSong(song, index)
 											},
 											onPlayNext = {
-												player.playNextSingle(song)
+												player.playNextSingle(song.toQueueSong())
 											},
 											onAddToQueue = {
-												player.addToQueueSingle(song)
+												player.addToQueueSingle(song.toQueueSong())
 											},
 											isStarred = song.starredAt != null,
 											download = download,
@@ -282,8 +283,8 @@ fun CollectionDetailScreen(
 											onDownload = { downloadManager.downloadSong(song.id) },
 											onCancelDownload = { downloadManager.cancelDownload(song.id) },
 											onDeleteDownload = { downloadManager.deleteDownload(song.id) },
-											onPlayNext = { player.playNextSingle(song) },
-											onAddToQueue = { player.addToQueueSingle(song) },
+											onPlayNext = { player.playNextSingle(song.toQueueSong()) },
+											onAddToQueue = { player.addToQueueSingle(song.toQueueSong()) },
 											rating = song.userRating ?: 0,
 											onSetRating = { viewModel.rateSelectedSong(it) }
 										)
@@ -315,10 +316,10 @@ fun CollectionDetailScreen(
 										viewModel.selectSong(song, index)
 									},
 									onPlayNext = {
-										player.playNextSingle(song)
+										player.playNextSingle(song.toQueueSong())
 									},
 									onAddToQueue = {
-										player.addToQueueSingle(song)
+										player.addToQueueSingle(song.toQueueSong())
 									},
 									isStarred = song.starredAt != null,
 									download = download,
@@ -339,8 +340,8 @@ fun CollectionDetailScreen(
 									onDownload = { downloadManager.downloadSong(song.id) },
 									onCancelDownload = { downloadManager.cancelDownload(song.id) },
 									onDeleteDownload = { downloadManager.deleteDownload(song.id) },
-									onPlayNext = { player.playNextSingle(song) },
-									onAddToQueue = { player.addToQueueSingle(song) },
+									onPlayNext = { player.playNextSingle(song.toQueueSong()) },
+									onAddToQueue = { player.addToQueueSingle(song.toQueueSong()) },
 									rating = song.userRating ?: 0,
 									onSetRating = { viewModel.rateSelectedSong(it) }
 								)

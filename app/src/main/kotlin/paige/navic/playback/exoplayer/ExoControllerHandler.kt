@@ -57,6 +57,7 @@ import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.core.PlayerUiState
 import paige.navic.ui.core.QueueSong
 import paige.navic.ui.core.toDomainSong
+import paige.navic.ui.core.toQueueSong
 import paige.navic.util.Logger
 import java.io.File
 import kotlin.time.Duration
@@ -75,10 +76,9 @@ class ExoControllerHandler(
 	private val audioGainManager: AudioGainManager,
 	private val streamCacheManager: StreamCacheManager,
 	private val connectivityManager: ConnectivityManager,
-	private val songForId: (String) -> DomainSong?,
 	private val queueSongForId: (String) -> QueueSong?,
-	private val rememberSong: (DomainSong) -> Unit,
-	private val rememberQueueSongs: (List<DomainSong>) -> Unit,
+	private val rememberSong: (QueueSong) -> Unit,
+	private val rememberQueueSongs: (List<QueueSong>) -> Unit,
 	private val retainQueueSongs: (Collection<String>) -> Unit,
 	private val albumDao: AlbumDao,
 	private val songRepository: SongRepository,
@@ -120,7 +120,7 @@ class ExoControllerHandler(
 
 					scope.launch(Dispatchers.IO) {
 						val currentSong = state.value.currentSong
-						val isTranscoded = format.isTranscoded(currentSong)
+						val isTranscoded = format.isTranscoded(currentSong?.toQueueSong())
 
 						state.update { current ->
 							current.copy(
@@ -153,7 +153,7 @@ class ExoControllerHandler(
 	 * the extractor reports what the server actually sent, so a container that doesn't
 	 * match the file on disk means the server transcoded it
 	 */
-	private fun Format.isTranscoded(song: DomainSong?): Boolean {
+	private fun Format.isTranscoded(song: QueueSong?): Boolean {
 		val sent = sampleMimeType?.let(PlaybackUtils::getPrettyFormatName) ?: return false
 		val stored = song?.fileExtension?.lowercase() ?: return false
 		return sent != stored
@@ -222,11 +222,10 @@ class ExoControllerHandler(
 		val queue = mediaIds.mapNotNull(queueSongForId)
 		if (mediaIds.isNotEmpty()) retainQueueSongs(mediaIds)
 		val currentId = mediaIds.getOrNull(index)
-		val currentFullSong = currentId?.let(songForId)
-		val currentSong = currentFullSong ?: currentId?.let(queueSongForId)?.toDomainSong()
+		val currentSong = currentId?.let(queueSongForId)?.toDomainSong()
 
 		resolveQueueSongs(mediaIds)
-		if (currentId != null && currentFullSong == null) {
+		if (currentId != null && currentSong == null) {
 			resolveCurrentSong(currentId)
 		}
 
@@ -278,8 +277,9 @@ class ExoControllerHandler(
 			resolvingSongIds.removeAll(unknownIds.toSet())
 
 			if (songs.isNotEmpty()) {
-				rememberQueueSongs(songs)
+				rememberQueueSongs(songs.map { it.toQueueSong() })
 				songs.firstOrNull { it.id == controller.currentMediaItem?.mediaId }
+					?.toQueueSong()
 					?.let(rememberSong)
 				updatePlaybackState()
 			}
@@ -297,7 +297,7 @@ class ExoControllerHandler(
 			resolvingSongIds.remove(mediaId)
 
 			if (song != null && controller.currentMediaItem?.mediaId == mediaId) {
-				rememberSong(song)
+				rememberSong(song.toQueueSong())
 				updatePlaybackState()
 			}
 		}
@@ -478,7 +478,7 @@ class ExoControllerHandler(
 
 	override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
 		val currentItem = controller.currentMediaItem ?: return
-		val currentSong = currentItem.mediaId.let(songForId) ?: return
+		val currentSong = currentItem.mediaId.let(queueSongForId)?.toDomainSong() ?: return
 		if (currentSong.id.startsWith("radio_")) {
 			val rawTitle = mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
 			val rawArtist = mediaMetadata.artist?.toString()
@@ -505,7 +505,7 @@ class ExoControllerHandler(
 			)
 
 			if (updatedSong != currentSong) {
-				rememberSong(updatedSong)
+				rememberSong(updatedSong.toQueueSong())
 				updatePlaybackState()
 			}
 		}

@@ -87,6 +87,7 @@ import paige.navic.ui.component.layout.ArtCarousel
 import paige.navic.ui.component.layout.ArtCarouselItem
 import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.core.UiState
+import paige.navic.ui.core.toQueueSong
 import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.album.component.AlbumListScreenGridItem
 import paige.navic.ui.screen.album.component.AlbumListScreenListItem
@@ -503,7 +504,7 @@ private fun TopSongsList(
 							song = song,
 							onClick = {
 								if (playerState.currentSong?.id != song.id) {
-									player.playNow(songs, index)
+									player.playNow(songs.map { it.toQueueSong() }, index)
 								} else {
 									player.togglePlay()
 								}
@@ -565,7 +566,7 @@ private fun AppearsOnList(
 				song = song,
 				onClick = {
 					if (playerState.currentSong?.id != song.id) {
-						player.playNow(songs, songs.indexOf(song))
+						player.playNow(songs.map { it.toQueueSong() }, songs.indexOf(song))
 					} else {
 						player.togglePlay()
 					}

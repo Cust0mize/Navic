@@ -61,6 +61,7 @@ import paige.navic.icons.outlined.Shuffle
 import paige.navic.playback.PlayerRepository
 import paige.navic.ui.component.dialog.DeleteDownloadTarget
 import paige.navic.ui.component.dialog.rememberDownloadDeletionHandler
+import paige.navic.ui.core.toQueueSong
 
 @Composable
 fun StarredHeaderHero(
@@ -173,7 +174,7 @@ fun StarredHeaderHero(
 						.height(buttonHeight),
 					onClick = {
 						player.setShuffle(false)
-						player.playNow(allStarredSongs)
+						player.playNow(allStarredSongs.map { it.toQueueSong() })
 					},
 					enabled = hasSongs
 				) {
@@ -202,7 +203,7 @@ fun StarredHeaderHero(
 						.height(buttonHeight),
 					onClick = {
 						player.setShuffle(true)
-						player.playNow(allStarredSongs, allStarredSongs.indices.random())
+						player.playNow(allStarredSongs.map { it.toQueueSong() }, allStarredSongs.indices.random())
 					},
 					enabled = hasSongs
 				) {

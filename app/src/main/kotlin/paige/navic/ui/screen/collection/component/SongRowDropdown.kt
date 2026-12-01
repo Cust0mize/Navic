@@ -21,6 +21,7 @@ import paige.navic.domain.model.DomainSong
 import paige.navic.playback.PlayerRepository
 import paige.navic.ui.component.dialog.QueueDuplicateDialog
 import paige.navic.ui.component.sheet.SongSheet
+import paige.navic.ui.core.toQueueSong
 import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.playlist.dialog.PlaylistUpdateDialog
 
@@ -77,7 +78,7 @@ fun CollectionDetailScreenSongRowDropdown(
 					onAddToQueue()
 				}
 			},
-			onInstantMix = { player.playInstantMix(song) },
+			onInstantMix = { player.playInstantMix(song.toQueueSong()) },
 			onTrackInfo = dropUnlessResumed {
 				backStack.add(Screen.SongDetailScreen(song.id, song.coverArtId))
 			},

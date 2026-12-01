@@ -35,6 +35,7 @@ import paige.navic.ui.component.sheet.SleepTimerSheet
 import paige.navic.ui.component.sheet.SongSheet
 import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.playlist.dialog.PlaylistUpdateDialog
+import paige.navic.ui.core.toQueueSong
 import paige.navic.ui.util.rememberColorSchemeFromCoverArt
 
 @Composable
@@ -73,7 +74,7 @@ fun NowPlayingMoreButton(
 				song = song,
 				isPlaylist = playerState.currentCollection is DomainPlaylist,
 				onInstantMix = if (song.id.startsWith("radio_")) null else {
-					{ player.playInstantMix(song) }
+					{ player.playInstantMix(song.toQueueSong()) }
 				},
 				onViewAlbum = dropUnlessResumed {
 					playerState.currentCollection?.let { collection ->

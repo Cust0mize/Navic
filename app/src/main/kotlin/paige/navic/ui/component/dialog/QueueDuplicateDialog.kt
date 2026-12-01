@@ -31,6 +31,7 @@ import paige.navic.domain.model.DomainSong
 import paige.navic.playback.PlayerRepository
 import paige.navic.ui.component.common.SegmentedListButton
 import paige.navic.ui.component.common.SegmentedListButtonDefaults
+import paige.navic.ui.core.toQueueSong
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.PlaylistAdd
 
@@ -89,7 +90,7 @@ fun QueueDuplicateDialog(
 						if (onConfirm != null) {
 							onConfirm()
 						} else if (song != null) {
-							player.addToQueueSingle(song)
+							player.addToQueueSingle(song.toQueueSong())
 						}
 						onDismissRequest()
 					},

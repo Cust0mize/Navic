@@ -30,10 +30,11 @@ import org.koin.core.component.inject
 import paige.navic.discord.CoverArtUploadManager
 import paige.navic.preferences.PreferenceManager
 import paige.navic.domain.model.DomainAlbum
-import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.settings.DiscordStatusType
 import paige.navic.domain.repository.AlbumRepository
 import paige.navic.domain.repository.SongRepository
+import paige.navic.ui.core.QueueSong
+import paige.navic.ui.core.toQueueSong
 
 class ExoDiscordIntegrationImpl(val player: Player) : ExoDiscordIntegration {
 	private val context: Context by inject()
@@ -160,7 +161,7 @@ class ExoDiscordIntegrationImpl(val player: Player) : ExoDiscordIntegration {
 				val album = song?.albumId?.let { albumRepository.getAlbumById(it) }
 
 				if (song != null) {
-					val activity = createDiscordActivity(song = song, album = album)
+					val activity = createDiscordActivity(song = song.toQueueSong(), album = album)
 					client.setActivity(activity)
 					return@withLock
 				}
@@ -177,7 +178,7 @@ class ExoDiscordIntegrationImpl(val player: Player) : ExoDiscordIntegration {
 		}
 	}
 
-	private suspend fun createDiscordActivity(song: DomainSong, album: DomainAlbum?): Activity {
+	private suspend fun createDiscordActivity(song: QueueSong, album: DomainAlbum?): Activity {
 		val nowMs = System.currentTimeMillis()
 		val currentPosMs = player.currentPosition.coerceAtLeast(0L)
 		val startSec = (nowMs - currentPosMs)

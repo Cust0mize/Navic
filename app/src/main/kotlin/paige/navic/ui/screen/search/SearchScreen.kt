@@ -59,6 +59,7 @@ import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.component.layout.artGridPlaceholder
 import paige.navic.ui.component.layout.horizontalSection
 import paige.navic.ui.core.UiState
+import paige.navic.ui.core.toQueueSong
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Close
 import paige.navic.icons.outlined.History
@@ -125,9 +126,9 @@ fun SearchScreen(
 		if (player.checkDuplicate(song.id, preferenceManager)) {
 			dialogViewModel.show(LibraryDialog.QueueDuplicate(song, playNext))
 		} else if (playNext) {
-			player.playNextSingle(song)
+			player.playNextSingle(song.toQueueSong())
 		} else {
-			player.addToQueueSingle(song)
+			player.addToQueueSingle(song.toQueueSong())
 		}
 	}
 
@@ -223,7 +224,7 @@ fun SearchScreen(
 									SongListScreenItem(
 										modifier = Modifier.animateItem(),
 										song = song,
-										onClick = { player.playNow(song) },
+										onClick = { player.playNow(song.toQueueSong()) },
 										onLongClick = {
 											dialogViewModel.show(LibraryDialog.SongSheet(song))
 										},
