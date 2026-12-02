@@ -28,6 +28,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +75,10 @@ fun LocalLibraryPage(
 ) {
 	val loginManager = koinInject<LoginManager>()
 	val permissionManager = koinInject<PermissionManager>()
+
+	DisposableEffect(Unit) {
+		onDispose { loginManager.cancelLogin() }
+	}
 	val backStack = LocalNavStack.current
 	val snackBarState = LocalSnackBarState.current
 	val resources = LocalResources.current
@@ -137,7 +142,10 @@ fun LocalLibraryPage(
 					navigationIcon = {
 						TopBarButton(
 							modifier = Modifier.padding(horizontal = 12.dp),
-							onClick = onNavigateBack
+							onClick = {
+								loginManager.cancelLogin()
+								onNavigateBack()
+							}
 						) {
 							Icon(
 								Icons.Outlined.ArrowBack,

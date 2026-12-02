@@ -9,6 +9,7 @@ package paige.navic.ui.screen.login
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -47,6 +48,12 @@ fun LoginScreen(
 	val pagerScope = rememberCoroutineScope()
 
 	val focusManager = LocalFocusManager.current
+
+	LaunchedEffect(pagerState.settledPage) {
+		if (pagerState.settledPage == Page.Server.ordinal) {
+			loginManager.cancelLogin()
+		}
+	}
 
 	NavigableHorizontalPager(
 		modifier = Modifier.fillMaxSize(),

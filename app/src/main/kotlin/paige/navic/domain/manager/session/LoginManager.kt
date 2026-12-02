@@ -13,8 +13,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -140,6 +142,8 @@ class LoginManager(
 	private val _events = MutableSharedFlow<LoginEvent>(extraBufferCapacity = 1)
 	val events: SharedFlow<LoginEvent> = _events.asSharedFlow()
 
+	private var loginJob: Job? = null
+
 	private fun normalizeUrl(url: String): String {
 		val trimmed = url.trim().removeSuffix("/")
 		return if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
@@ -200,7 +204,8 @@ class LoginManager(
 			return
 		}
 
-		scope.launch {
+		loginJob?.cancel()
+		loginJob = scope.launch {
 			val previousAccountId = sessionManager.activeAccountId
 
 			val account = try {
@@ -231,6 +236,8 @@ class LoginManager(
 						serverType
 					)
 				}
+			} catch (e: CancellationException) {
+				throw e
 			} catch (_: InvalidCredentialsException) {
 				_events.tryEmit(LoginEvent.InvalidCredentials)
 				return@launch
@@ -248,6 +255,15 @@ class LoginManager(
 
 			syncManager.startPeriodicSync()
 			_events.tryEmit(LoginEvent.Success)
+		}
+	}
+
+	fun cancelLogin() {
+		val job = loginJob ?: return
+		loginJob = null
+		if (job.isActive) {
+			job.cancel()
+			_events.tryEmit(LoginEvent.Cancelled)
 		}
 	}
 
