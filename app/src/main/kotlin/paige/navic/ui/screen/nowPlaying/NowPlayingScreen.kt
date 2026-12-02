@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -24,12 +24,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,14 +49,6 @@ import org.koin.core.parameter.parametersOf
 import paige.navic.R
 import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSheetState
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import paige.navic.domain.fcast.FCastConnectionState
 import paige.navic.domain.model.settings.NowPlayingBackgroundStyle
 import paige.navic.domain.model.settings.ToolbarPosition
@@ -63,12 +63,12 @@ import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.BlendBackground
 import paige.navic.ui.component.layout.SheetScaffold
 import paige.navic.ui.component.layout.TopBarButton
-import paige.navic.ui.component.sheet.FCastDevicePickerSheet
 import paige.navic.ui.component.toolbar.SheetActionButton
 import paige.navic.ui.component.toolbar.SheetToolbar
 import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.nowPlaying.component.controls.NowPlayingArtworkPager
 import paige.navic.ui.screen.nowPlaying.component.rows.NowPlayingControlsRow
+import paige.navic.ui.screen.nowPlaying.sheet.CastSheet
 import paige.navic.ui.screen.nowPlaying.viewmodel.NowPlayingViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,7 +92,7 @@ fun NowPlayingScreen() {
 	val songRating by viewModel.songRating.collectAsStateWithLifecycle()
 
 	val fcastConnectionState by player.fcastManager.connectionState.collectAsStateWithLifecycle()
-	var fcastSheetShown by rememberSaveable { mutableStateOf(false) }
+	var castSheetOpen by rememberSaveable { mutableStateOf(false) }
 
 	val sheetState = LocalSheetState.current
 	val closeScope = rememberCoroutineScope()
@@ -134,7 +134,7 @@ fun NowPlayingScreen() {
 							Icons.Outlined.Cast
 						},
 						contentDescription = "FCast",
-						onClick = { fcastSheetShown = true },
+						onClick = { castSheetOpen = true },
 						isStartRounded = true
 					)
 					SheetActionButton(
@@ -270,9 +270,9 @@ fun NowPlayingScreen() {
 		}
 	}
 
-	if (fcastSheetShown) {
-		FCastDevicePickerSheet(
-			onDismissRequest = { fcastSheetShown = false }
+	if (castSheetOpen) {
+		CastSheet(
+			onDismissRequest = { castSheetOpen = false }
 		)
 	}
 }

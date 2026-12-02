@@ -266,6 +266,13 @@ object SegmentedListItemDefaults {
 	)
 
 	@Composable
+	fun segmentedTonalColors() = segmentedColors(
+		containerColor = MaterialTheme.colorScheme.primaryContainer,
+		contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+		supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+	)
+
+	@Composable
 	fun segmentedShapes() = segmentedShapes(index = 0, count = 1)
 
 	@Composable
