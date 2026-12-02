@@ -146,7 +146,9 @@ fun CastSheet(
 			}
 
 			LazyColumn(
-				modifier = Modifier.animateContentSize(),
+				modifier = Modifier
+					.fillMaxWidth()
+					.animateContentSize(),
 				verticalArrangement = Arrangement.spacedBy(SegmentedListItemDefaults.segmentedGap())
 			) {
 				itemsIndexed(
