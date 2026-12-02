@@ -22,6 +22,7 @@ import paige.navic.domain.model.toDomainFilters
 import paige.navic.domain.repository.SongRepository
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.viewmodel.SelectableViewModel
+import kotlin.random.Random
 
 
 class SongListViewModel(
@@ -43,6 +44,7 @@ class SongListViewModel(
 	)
 
 	val isReachable = reachability.isReachable
+	private var shuffleSeed = Random.nextInt()
 
 	init {
 		launch {
@@ -51,18 +53,23 @@ class SongListViewModel(
 	}
 
 	fun refreshSongs(fullRefresh: Boolean) = launch {
+		if (selectedSorting.value == DomainSongListType.Random) {
+			shuffleSeed = Random.nextInt()
+		}
 		items = repository.getSongs(
 			fullRefresh,
 			selectedSorting.value,
 			selectedReversed.value,
-			selectedFilters.value
+			selectedFilters.value,
+			shuffleSeed
 		).cachedIn(viewModelScope)
 	}
 
 	suspend fun getQueueSongsForPlayback(): List<QueueSong> = repository.getQueueSongsForList(
 		selectedSorting.value,
 		selectedReversed.value,
-		selectedFilters.value
+		selectedFilters.value,
+		shuffleSeed
 	)
 
 	fun starSong(songId: String, isStarred: Boolean) {

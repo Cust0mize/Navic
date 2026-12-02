@@ -19,6 +19,7 @@ import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.model.DomainFilter
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongListType
+import kotlin.random.Random
 import kotlin.time.Clock
 
 class SongRepository(
@@ -61,10 +62,21 @@ class SongRepository(
 	suspend fun getQueueSongsForList(
 		listType: DomainSongListType,
 		reversed: Boolean,
-		filters: Set<DomainFilter>
-	) = songDao.getQueueSongsByQuery(
-		listType.toSqlQuery(reversed, filters, queueSongs = true)
-	)
+		filters: Set<DomainFilter>,
+		randomSeed: Int
+	): List<QueueSong> {
+		if (listType != DomainSongListType.Random) {
+			return songDao.getQueueSongsByQuery(
+				listType.toSqlQuery(reversed, filters, queueSongs = true)
+			)
+		}
+
+		val ids = songDao.getSongIdsByQuery(
+			listType.toSqlQuery(filters = filters, idsOnly = true)
+		).shuffled(Random(randomSeed))
+		val order = ids.withIndex().associate { (index, id) -> id to index }
+		return getQueueSongsByIds(ids).sortedBy { order[it.id] ?: Int.MAX_VALUE }
+	}
 
 	suspend fun getRandomSongsList(count: Int): List<QueueSong> {
 		return songDao.getRandomSongsList(count)
@@ -73,7 +85,8 @@ class SongRepository(
 	private fun getLocalData(
 		listType: DomainSongListType,
 		reversed: Boolean = false,
-		filters: Set<DomainFilter> = emptySet()
+		filters: Set<DomainFilter> = emptySet(),
+		randomSeed: Int? = null
 	): Flow<PagingData<DomainSong>> = createPagedFlow(
 		isRandom = (listType == DomainSongListType.Random),
 		getRandomIds = {
@@ -87,28 +100,36 @@ class SongRepository(
 		getEntityId = { it.songId },
 		fetchByIds = songDao::getSongsByIds,
 		getStandardQuery = { songDao.getPagedSongsByQuery(listType.toSqlQuery(reversed, filters)) },
-		toDomain = { it.toDomainModel() }
+		toDomain = { it.toDomainModel() },
+		randomSeed = randomSeed
 	)
 
 	private suspend fun refreshLocalData(
 		listType: DomainSongListType,
 		reversed: Boolean = false,
-		filters: Set<DomainFilter> = emptySet()
+		filters: Set<DomainFilter> = emptySet(),
+		randomSeed: Int? = null
 	): Flow<PagingData<DomainSong>> {
-		if (sessionManager.server == null) return getLocalData(listType, reversed, filters)
+		if (sessionManager.server == null) return getLocalData(
+			listType,
+			reversed,
+			filters,
+			randomSeed
+		)
 		dbRepository.syncLibrarySongs().collectOrThrow()
-		return getLocalData(listType, reversed, filters)
+		return getLocalData(listType, reversed, filters, randomSeed)
 	}
 
 	suspend fun getSongs(
 		fullRefresh: Boolean,
 		listType: DomainSongListType,
 		reversed: Boolean,
-		filters: Set<DomainFilter>
+		filters: Set<DomainFilter>,
+		randomSeed: Int? = null
 	): Flow<PagingData<DomainSong>> {
-		val localData = getLocalData(listType, reversed, filters)
+		val localData = getLocalData(listType, reversed, filters, randomSeed)
 		return if (fullRefresh) {
-			refreshLocalData(listType, reversed, filters)
+			refreshLocalData(listType, reversed, filters, randomSeed)
 		} else {
 			localData
 		}

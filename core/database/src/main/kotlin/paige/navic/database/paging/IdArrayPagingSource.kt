@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.random.Random
 
 fun <Entity : Any, Domain : Any> createPagedFlow(
 	isRandom: Boolean,
@@ -24,13 +25,15 @@ fun <Entity : Any, Domain : Any> createPagedFlow(
 	getEntityId: (Entity) -> String,
 	fetchByIds: suspend (List<String>) -> List<Entity>,
 	getStandardQuery: () -> PagingSource<Int, Entity>,
-	toDomain: (Entity) -> Domain
+	toDomain: (Entity) -> Domain,
+	randomSeed: Int? = null
 ): Flow<PagingData<Domain>> {
 	val pagingSourceFactory: () -> PagingSource<Int, Entity> = if (isRandom) {
 		createRandomPagingSourceFactory(
 			getIds = getRandomIds,
 			getId = getEntityId,
-			fetchByIds = fetchByIds
+			fetchByIds = fetchByIds,
+			seed = randomSeed
 		)
 	} else {
 		getStandardQuery
@@ -45,11 +48,12 @@ fun <Entity : Any, Domain : Any> createPagedFlow(
 fun <Value : Any> createRandomPagingSourceFactory(
 	getIds: suspend () -> List<String>,
 	getId: (Value) -> String,
-	fetchByIds: suspend (List<String>) -> List<Value>
+	fetchByIds: suspend (List<String>) -> List<Value>,
+	seed: Int? = null
 ): () -> PagingSource<Int, Value> {
 	return {
 		val shuffledIds = runBlocking(Dispatchers.Default) {
-			getIds().shuffled()
+			getIds().shuffled(seed?.let(::Random) ?: Random.Default)
 		}
 		IdArrayPagingSource(
 			ids = shuffledIds,

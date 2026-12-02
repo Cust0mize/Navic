@@ -51,7 +51,7 @@ fun DomainSongListType.toSqlQuery(
 	}
 
 	if (idsOnly) {
-		val sql = "SELECT songId FROM SongEntity$whereSql"
+		val sql = "SELECT songId FROM SongEntity$whereSql ORDER BY songId"
 		return createRoomRawQuery(sql, args)
 	}
 
