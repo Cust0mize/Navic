@@ -440,7 +440,7 @@ class ExoStateHolder(
 		createMediaSession()
 
 		// the service can start without the UI, so restore the last mode here too
-		val savedState = stateRepository.getState()
+		val savedState = stateRepository.getSavedState()
 		player.shuffleModeEnabled = savedState.isShuffleEnabled
 		player.repeatMode = savedState.repeatMode
 		// seed our order so later playlist changes clone it instead of the default one

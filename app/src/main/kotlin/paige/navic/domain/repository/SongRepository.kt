@@ -59,6 +59,10 @@ class SongRepository(
 	suspend fun getQueueSongsByIds(ids: List<String>) = ids.chunked(500)
 		.flatMap { songDao.getQueueSongsByIds(it) }
 
+	suspend fun getExistingSongIds(ids: List<String>): Set<String> = ids.chunked(500)
+		.flatMap { songDao.getExistingSongIds(it) }
+		.toSet()
+
 	suspend fun getQueueSongsForList(
 		listType: DomainSongListType,
 		reversed: Boolean,

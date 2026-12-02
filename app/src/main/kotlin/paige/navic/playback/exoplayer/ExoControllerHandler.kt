@@ -64,6 +64,8 @@ import kotlin.time.Duration.Companion.milliseconds
 
 internal const val ALBUM_ID_EXTRA = "paige.navic.albumId"
 
+private const val RESOLVE_CHUNK_SIZE = 50
+
 @androidx.annotation.OptIn(UnstableApi::class)
 class ExoControllerHandler(
 	private val context: Context,
@@ -265,18 +267,39 @@ class ExoControllerHandler(
 	}
 
 	private fun resolveQueueSongs(mediaIds: List<String>) {
-		val unknownIds = mediaIds.filter { queueSongForId(it) == null && resolvingSongIds.add(it) }
-		if (unknownIds.isEmpty()) return
+		val unknown = mediaIds.withIndex()
+			.filter { (_, id) -> queueSongForId(id) == null && resolvingSongIds.add(id) }
+		if (unknown.isEmpty()) return
 
 		scope.launch {
-			val songs = runCatching { songRepository.getQueueSongsByIds(unknownIds) }
-				.onFailure { Logger.e("MediaPlayer", "failed to resolve songs", it) }
-				.getOrDefault(emptyList())
+			// resolve in chunks so the queue fills in while playback already started
+			unknown.chunked(RESOLVE_CHUNK_SIZE).forEach { chunk ->
+				val ids = chunk.map { it.value }
+				val songs = runCatching { songRepository.getQueueSongsByIds(ids) }
+					.onFailure { Logger.e("MediaPlayer", "failed to resolve songs", it) }
+					.getOrDefault(emptyList())
 
-			resolvingSongIds.removeAll(unknownIds.toSet())
+				resolvingSongIds.removeAll(ids.toSet())
 
-			if (songs.isNotEmpty()) {
+				if (songs.isEmpty()) return@forEach
+
 				rememberQueueSongs(songs)
+
+				val songsById = songs.associateBy { it.id }
+				val replacements = withContext(Dispatchers.Default) {
+					chunk.mapNotNull { (index, id) ->
+						songsById[id]?.let { index to it.toMediaItem() }
+					}
+				}
+				val count = controller.mediaItemCount
+				replacements.forEach { (index, item) ->
+					if (index in 0 until count &&
+						controller.getMediaItemAt(index).mediaId == item.mediaId
+					) {
+						controller.replaceMediaItem(index, item)
+					}
+				}
+
 				songs.firstOrNull { it.id == controller.currentMediaItem?.mediaId }
 					?.let(rememberSong)
 				updatePlaybackState()
@@ -657,6 +680,13 @@ fun QueueSong.toMediaItem(prefix: String? = null): MediaItem =
 		albumArtists = albumArtists,
 		prefix = prefix
 	)
+
+// playable before the song metadata is resolved from the database
+internal fun String.toBareMediaItem(): MediaItem =
+	MediaItem.Builder()
+		.setUri(buildSongUri())
+		.setMediaId(this)
+		.build()
 
 private fun buildMediaItem(
 	id: String,

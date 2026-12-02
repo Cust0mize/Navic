@@ -212,6 +212,9 @@ interface SongDao {
 	@Query("SELECT * FROM SongEntity WHERE songId IN (:ids)")
 	suspend fun getSongsByIds(ids: List<String>): List<SongEntity>
 
+	@Query("SELECT songId FROM SongEntity WHERE songId IN (:ids)")
+	suspend fun getExistingSongIds(ids: List<String>): List<String>
+
 	@Query("SELECT songId AS id, title, artistName, artistId, albumTitle, belongsToAlbumId AS albumId, artists, albumArtists, duration, coverArtId, filePath, fileExtension, bitRate, bitDepth, sampleRate, year, playCount, isExternal, explicitStatus, replayGain FROM SongEntity WHERE songId IN (:ids)")
 	suspend fun getQueueSongsByIds(ids: List<String>): List<QueueSong>
 
