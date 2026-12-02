@@ -64,7 +64,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 internal const val ALBUM_ID_EXTRA = "paige.navic.albumId"
 
-private const val RESOLVE_CHUNK_SIZE = 50
+private const val RESOLVE_CHUNK_SIZE = 500
 
 @androidx.annotation.OptIn(UnstableApi::class)
 class ExoControllerHandler(
@@ -286,18 +286,31 @@ class ExoControllerHandler(
 				rememberQueueSongs(songs)
 
 				val songsById = songs.associateBy { it.id }
+				val count = controller.mediaItemCount
+				// skip items that already carry metadata
+				val pending = chunk.filter { (index, id) ->
+					index in 0 until count &&
+							controller.getMediaItemAt(index).let {
+								it.mediaId == id && it.mediaMetadata.title == null
+							}
+				}
 				val replacements = withContext(Dispatchers.Default) {
-					chunk.mapNotNull { (index, id) ->
+					pending.mapNotNull { (index, id) ->
 						songsById[id]?.let { index to it.toMediaItem() }
 					}
 				}
-				val count = controller.mediaItemCount
-				replacements.forEach { (index, item) ->
-					if (index in 0 until count &&
-						controller.getMediaItemAt(index).mediaId == item.mediaId
+				var i = 0
+				while (i < replacements.size) {
+					val from = replacements[i].first
+					var end = i + 1
+					while (end < replacements.size &&
+						replacements[end].first == replacements[end - 1].first + 1
 					) {
-						controller.replaceMediaItem(index, item)
+						end++
 					}
+					val run = replacements.subList(i, end).map { it.second }
+					controller.replaceMediaItems(from, from + run.size, run)
+					i = end
 				}
 
 				songs.firstOrNull { it.id == controller.currentMediaItem?.mediaId }

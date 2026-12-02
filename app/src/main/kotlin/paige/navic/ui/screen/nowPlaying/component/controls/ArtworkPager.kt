@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -58,7 +58,7 @@ fun NowPlayingArtworkPager(
 	// swipe animation avoids a long animateScrollToPage+snap on big queues
 	var lastSongId by remember { mutableStateOf(playerState.currentSong?.id) }
 
-	LaunchedEffect(playerState.activeIndex) {
+	LaunchedEffect(playerState.activeIndex, playerState.queue.size) {
 		val songId = playerState.currentSong?.id
 		val sameSong = songId != null && songId == lastSongId
 		lastSongId = songId
@@ -67,12 +67,13 @@ fun NowPlayingArtworkPager(
 
 		semaphore.withPermit {
 			val target = playerState.activeIndex
-			if (target != pagerState.currentPage && target != -1) {
-				if (sameSong) {
-					pagerState.scrollToPage(target)
-				} else {
-					pagerState.animateScrollToPage(target)
-				}
+			if (target == -1 || target == pagerState.currentPage) return@withPermit
+			if (playerState.activeQueue.getOrNull(target)?.id != songId) return@withPermit
+
+			if (sameSong) {
+				pagerState.scrollToPage(target)
+			} else {
+				pagerState.animateScrollToPage(target)
 			}
 		}
 	}
