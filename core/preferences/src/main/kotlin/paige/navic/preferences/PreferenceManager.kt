@@ -96,6 +96,7 @@ class PreferenceManager(
 
 	var downloadStorage by preference(DownloadStorage.Internal)
 	var downloadQuality by preference(StreamingQuality.Lossless)
+	var pauseDownloadsOnMetered by preference(false)
 	var isAdvancedDownloadTranscodingActive by preference(false)
 	var customDownloadMaxBitrate by preference(0)
 	var customDownloadFormat by preference("")

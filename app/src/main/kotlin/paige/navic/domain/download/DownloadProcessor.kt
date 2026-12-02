@@ -15,6 +15,7 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.contentLength
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -224,7 +225,11 @@ class DownloadProcessor(
 			request.execute { response ->
 				mimeType = response.headers[HttpHeaders.ContentType] ?: mimeType
 				Logger.i("DownloadProcessor", "writing download for ${song.id}")
-				storageManager.saveFile(tempPath, response.bodyAsChannel())
+				storageManager.saveFile(
+					tempPath,
+					response.bodyAsChannel(),
+					response.contentLength()
+				)
 				Logger.i("DownloadProcessor", "wrote download for ${song.id}")
 			}
 

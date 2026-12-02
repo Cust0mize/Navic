@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -31,17 +31,19 @@ import org.koin.compose.koinInject
 import paige.navic.R
 import paige.navic.database.entity.DownloadEntity
 import paige.navic.database.entity.DownloadStatus
-import paige.navic.preferences.PreferenceManager
+import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.model.DomainExplicitStatus
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.settings.ExplicitContentPlayback
-import paige.navic.playback.PlayerRepository
 import paige.navic.icons.Icons
 import paige.navic.icons.filled.Star
 import paige.navic.icons.outlined.Check
 import paige.navic.icons.outlined.DownloadOff
 import paige.navic.icons.outlined.Lock
 import paige.navic.icons.outlined.Offline
+import paige.navic.icons.outlined.SdCardAlert
+import paige.navic.playback.PlayerRepository
+import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.util.InlineExplicitIcon
 import paige.navic.ui.util.buildSongInfoString
 
@@ -57,8 +59,11 @@ fun SongRow(
 	val preferenceManager = koinInject<PreferenceManager>()
 	val player = koinInject<PlayerRepository>()
 	val playerState by player.uiState.collectAsStateWithLifecycle()
+	val downloadManager = koinInject<DownloadManager>()
+	val unavailableSongs by downloadManager.unavailableSongs.collectAsStateWithLifecycle()
 
 	val isDownloaded = download?.status == DownloadStatus.DOWNLOADED
+	val isDownloadUnavailable = isDownloaded && song.id in unavailableSongs
 	val isCurrentTrack = playerState.currentSong?.id == song.id
 	val isExplicit = song.explicitStatus == DomainExplicitStatus.Explicit
 		&& preferenceManager.explicitContentPlayback != ExplicitContentPlayback.Allowed
@@ -144,12 +149,21 @@ fun SongRow(
 						}
 
 						DownloadStatus.DOWNLOADED -> {
-							Icon(
-								Icons.Outlined.Check,
-								contentDescription = stringResource(R.string.info_downloaded),
-								modifier = Modifier.size(16.dp),
-								tint = MaterialTheme.colorScheme.primary
-							)
+							if (isDownloadUnavailable) {
+								Icon(
+									Icons.Outlined.SdCardAlert,
+									contentDescription = stringResource(R.string.info_download_storage_unavailable),
+									modifier = Modifier.size(16.dp),
+									tint = MaterialTheme.colorScheme.error
+								)
+							} else {
+								Icon(
+									Icons.Outlined.Check,
+									contentDescription = stringResource(R.string.info_downloaded),
+									modifier = Modifier.size(16.dp),
+									tint = MaterialTheme.colorScheme.primary
+								)
+							}
 							Spacer(Modifier.width(8.dp))
 						}
 

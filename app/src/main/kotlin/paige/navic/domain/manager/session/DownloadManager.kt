@@ -37,6 +37,7 @@ import paige.navic.domain.manager.runtime.NotificationIds
 import paige.navic.domain.manager.runtime.NotificationManager
 import paige.navic.domain.manager.runtime.StorageManager
 import paige.navic.domain.model.settings.DownloadStorage
+import paige.navic.preferences.PreferenceManager
 import paige.navic.util.Logger
 import paige.navic.domain.work.DownloadMigrationWorker
 import paige.navic.domain.work.DownloadWorker
@@ -51,6 +52,7 @@ class DownloadManager(
 	private val storageManager: StorageManager,
 	private val notificationManager: NotificationManager,
 	private val sessionManager: SessionManager,
+	private val preferenceManager: PreferenceManager,
 	context: Context
 ) {
 	private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -65,6 +67,9 @@ class DownloadManager(
 	val downloadedSongs: StateFlow<Map<String, String>>
 		field = MutableStateFlow(emptyMap())
 
+	val unavailableSongs: StateFlow<Set<String>>
+		field = MutableStateFlow(emptySet())
+
 	val isDownloadingLibrary: StateFlow<Boolean>
 		field = MutableStateFlow(false)
 
@@ -76,6 +81,10 @@ class DownloadManager(
 			downloadDao.getDownloadedEntitiesFlow().collectLatest { downloads ->
 				downloadedSongs.value = downloads
 					.associate { it.songId to it.filePath!! }
+				unavailableSongs.value = downloads
+					.filter { it.filePath?.let { path -> !File(path).exists() } == true }
+					.map { it.songId }
+					.toSet()
 			}
 		}
 
@@ -110,7 +119,7 @@ class DownloadManager(
 	}
 
 	suspend fun getDownloadedFilePath(songId: String): String? {
-		return downloadDao.getDownloadById(songId)?.filePath
+		return downloadDao.getDownloadById(songId)?.filePath?.takeIf { File(it).exists() }
 	}
 
 	fun getCoverArtFile(coverArtId: String): File? {
@@ -175,10 +184,15 @@ class DownloadManager(
 	}
 
 	private fun enqueueWorker() {
+		val networkType = if (preferenceManager.pauseDownloadsOnMetered) {
+			NetworkType.UNMETERED
+		} else {
+			NetworkType.CONNECTED
+		}
 		val request = OneTimeWorkRequestBuilder<DownloadWorker>()
 			.setConstraints(
 				Constraints.Builder()
-					.setRequiredNetworkType(NetworkType.CONNECTED)
+					.setRequiredNetworkType(networkType)
 					.build()
 			)
 			.setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
@@ -190,6 +204,15 @@ class DownloadManager(
 			ExistingWorkPolicy.APPEND_OR_REPLACE,
 			request
 		)
+	}
+
+	fun applyDownloadConstraint() {
+		scope.launch {
+			if (downloadDao.getDownloadsByStatus(DownloadStatus.DOWNLOADING).isEmpty()) return@launch
+
+			workManager.cancelUniqueWork(WorkNames.DOWNLOAD_QUEUE).await()
+			enqueueWorker()
+		}
 	}
 
 	fun cancelAllActiveDownloads() {
