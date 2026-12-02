@@ -15,7 +15,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -52,12 +54,25 @@ fun NowPlayingArtworkPager(
 		pageCount = { playerState.queue.size }
 	)
 
+	// shuffle/reorder only changes the display index, not the song: jumping without the
+	// swipe animation avoids a long animateScrollToPage+snap on big queues
+	var lastSongId by remember { mutableStateOf(playerState.currentSong?.id) }
+
 	LaunchedEffect(playerState.activeIndex) {
+		val songId = playerState.currentSong?.id
+		val sameSong = songId != null && songId == lastSongId
+		lastSongId = songId
+
 		if (pagerState.isScrollInProgress) return@LaunchedEffect
 
 		semaphore.withPermit {
-			if (playerState.activeIndex != pagerState.currentPage && playerState.activeIndex != -1) {
-				pagerState.animateScrollToPage(playerState.activeIndex)
+			val target = playerState.activeIndex
+			if (target != pagerState.currentPage && target != -1) {
+				if (sameSong) {
+					pagerState.scrollToPage(target)
+				} else {
+					pagerState.animateScrollToPage(target)
+				}
 			}
 		}
 	}

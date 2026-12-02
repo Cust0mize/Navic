@@ -319,7 +319,6 @@ private fun QueueInfoText(
 ) {
 	val preferenceManager = koinInject<PreferenceManager>()
 	val queueInfoType = preferenceManager.queueInfoType
-	val state = player.uiState.collectAsStateWithLifecycle()
 
 	val songCountText = when (queueInfoType) {
 		QueueInfoType.Full -> pluralStringResource(R.plurals.count_songs, queue.size, queue.size)
@@ -347,7 +346,7 @@ private fun QueueInfoText(
 		}.distinctUntilChanged()
 	}.collectAsStateWithLifecycle(
 		initialValue =
-			(state.value.progress * currentTrackMillis).toLong() / 1000 * 1000
+			(player.uiState.value.progress * currentTrackMillis).toLong() / 1000 * 1000
 	)
 	val durationText = remember(
 		queueInfoType,

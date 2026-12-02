@@ -30,17 +30,20 @@ data class PlayerUiState(
 	val playbackSampleRate: Int? = null,
 	val playbackMimeType: String? = null
 ) {
-	val isShuffled: Boolean
-		get() = isShuffleEnabled && shuffleOrder.size == queue.size &&
+	val isShuffled: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
+		isShuffleEnabled && shuffleOrder.size == queue.size &&
 			shuffleOrder.isNotEmpty() && shuffleOrder.toSet().size == queue.size &&
 			shuffleOrder.all { it in queue.indices }
+	}
 
-	val activeQueue: List<QueueSong>
-		get() = if (isShuffled) shuffleOrder.map(queue::get) else queue
+	val activeQueue: List<QueueSong> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+		if (isShuffled) shuffleOrder.map(queue::get) else queue
+	}
 
-	val activeIndex: Int
-		get() = if (!isShuffled) currentIndex
+	val activeIndex: Int by lazy(LazyThreadSafetyMode.PUBLICATION) {
+		if (!isShuffled) currentIndex
 		else shuffleOrder.indexOf(currentIndex).takeIf { it >= 0 } ?: currentIndex
+	}
 
 	fun normalIndex(index: Int): Int =
 		if (isShuffled) shuffleOrder.getOrElse(index) { index } else index
