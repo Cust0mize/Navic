@@ -75,6 +75,7 @@ class FCastManager(
 	fun startDiscovery() {
 		if (isDiscovering.value) return
 		isDiscovering.value = true
+		Log.d(TAG, "Starting device discovery")
 
 		runCatching {
 			val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
@@ -127,6 +128,7 @@ class FCastManager(
 				if (it.isHeld) it.release()
 			}
 			multicastLock = null
+			Log.d(TAG, "Stopped device discovery")
 		}.onFailure { e ->
 			Log.e(TAG, "Error stopping discovery", e)
 		}

@@ -33,7 +33,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -45,11 +48,15 @@ import org.koin.compose.koinInject
 import paige.navic.R
 import paige.navic.domain.fcast.FCastConnectionState
 import paige.navic.domain.fcast.FCastManager
+import paige.navic.domain.manager.runtime.PermissionManager
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Cast
+import paige.navic.icons.outlined.Error
 import paige.navic.icons.outlined.VolumeUp
+import paige.navic.ui.component.common.SegmentedListButton
 import paige.navic.ui.component.common.SegmentedListItem
 import paige.navic.ui.component.common.SegmentedListItemDefaults
+import paige.navic.ui.component.dialog.FormDialog
 import paige.navic.ui.component.sheet.ModalBottomSheet
 import paige.navic.ui.screen.nowPlaying.component.controls.VolumeSlider
 
@@ -63,8 +70,18 @@ fun CastSheet(
 	val connectionState by fcastManager.connectionState.collectAsStateWithLifecycle()
 	val playbackState by fcastManager.playbackState.collectAsStateWithLifecycle()
 
-	DisposableEffect(Unit) {
+	val permissionManager = koinInject<PermissionManager>()
+	var localNetworkDenied by rememberSaveable { mutableStateOf(false) }
+
+	LaunchedEffect(Unit) {
+		if (!permissionManager.requestLocalNetworkPermission()) {
+			localNetworkDenied = true
+			return@LaunchedEffect
+		}
 		fcastManager.startDiscovery()
+	}
+
+	DisposableEffect(Unit) {
 		onDispose {
 			fcastManager.stopDiscovery()
 		}
@@ -88,6 +105,31 @@ fun CastSheet(
 					onDismissRequest()
 				}
 			}
+	}
+
+	if (localNetworkDenied) {
+		FormDialog(
+			onDismissRequest = {
+				localNetworkDenied = false
+				animateToDismiss()
+			},
+			icon = { Icon(Icons.Outlined.Error, null) },
+			title = { Text(stringResource(R.string.notice_local_network_denied)) },
+			content = { Text(stringResource(R.string.subtitle_nearby_devices_denied)) },
+			buttons = {
+				SegmentedListButton(
+					modifier = Modifier.fillMaxWidth(),
+					onClick = {
+						localNetworkDenied = false
+						animateToDismiss()
+						permissionManager.openPermissionsSettings()
+					}
+				) {
+					Text(stringResource(R.string.action_open_settings))
+				}
+			}
+		)
+		return
 	}
 
 	ModalBottomSheet(

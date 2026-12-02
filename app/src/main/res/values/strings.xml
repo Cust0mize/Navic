@@ -125,6 +125,7 @@
 	<string name="subtitle_dynamic_theming">Dynamically theme the album and artist view based on the cover art</string>
 	<string name="subtitle_app_icon_designer">Designed by: %1$s</string>
 	<string name="subtitle_local_network_denied">You need to grant Navic access to your local network in order for your server to be reachable.</string>
+	<string name="subtitle_nearby_devices_denied">You need to grant Navic access to nearby devices in order to use casting.</string>
 	<string name="subtitle_notifications_denied">You need to grant Navic notification permissions to receive download and sync notifications.</string>
 	<string name="subtitle_equalizer">Tune &amp; enhance audio</string>
 	<string name="subtitle_equalizer_disabled">Not available when audio offload is enabled</string>
