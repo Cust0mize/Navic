@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -51,6 +52,7 @@ import paige.navic.R.string.title_more_by_artist
 import paige.navic.database.entity.toQueueSong
 import paige.navic.designsystem.theme.NavicTheme
 import paige.navic.di.LocalNavStack
+import paige.navic.domain.manager.runtime.ShortcutManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.supportsDownloads
@@ -84,6 +86,7 @@ import paige.navic.ui.screen.collection.viewmodel.CollectionDetailViewModel
 import paige.navic.ui.screen.playlist.dialog.PlaylistUpdateDialog
 import paige.navic.ui.util.rememberColorSchemeFromCoverArt
 import paige.navic.ui.util.withoutTop
+import paige.navic.util.AppIntents
 
 @Composable
 fun CollectionDetailScreen(
@@ -156,6 +159,19 @@ fun CollectionDetailScreen(
 		)
 	} else {
 		null
+	}
+
+	val shortcutManager = koinInject<ShortcutManager>()
+	LaunchedEffect(collection) {
+		(collection as? DomainPlaylist)?.let { collection ->
+			val name = collection.name ?: return@let
+			shortcutManager.pushShortcut(
+				id = collection.id,
+				coverArtId = collection.coverArtId,
+				title = name,
+				destination = AppIntents.DESTINATION_PLAYLIST
+			)
+		}
 	}
 
 	NavicTheme(colorScheme) {

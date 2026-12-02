@@ -27,6 +27,7 @@ import paige.navic.domain.manager.playback.EqualizerManager
 import paige.navic.domain.manager.playback.SleepTimerManager
 import paige.navic.domain.manager.runtime.NotificationManager
 import paige.navic.domain.manager.runtime.PermissionManager
+import paige.navic.domain.manager.runtime.ShortcutManager
 import paige.navic.domain.manager.runtime.StorageManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.LoginManager
@@ -154,6 +155,7 @@ val managerModule = module {
 	singleOf(::LoginManager)
 	singleOf(::NotificationManager)
 	singleOf(::PermissionManager)
+	singleOf(::ShortcutManager)
 	singleOf(::PreferenceManager)
 	singleOf(::ReachabilityFlow)
 	singleOf(::SessionManager)

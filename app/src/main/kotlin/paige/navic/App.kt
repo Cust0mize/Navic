@@ -158,6 +158,7 @@ import paige.navic.ui.screen.starred.StarredScreen
 import paige.navic.ui.screen.stats.StatisticsScreen
 import paige.navic.ui.util.Material3Transitions
 import paige.navic.update.UpdateSupport
+import paige.navic.util.AppIntents
 
 @OptIn(ExperimentalSerializationApi::class)
 private val config = SavedStateConfiguration {
@@ -198,6 +199,22 @@ fun App(
 
 	LaunchedEffect(currentIntent, sessionState) {
 		val intent = currentIntent ?: return@LaunchedEffect
+
+		if (sessionState !is SessionState.Unauthenticated) {
+			val destination = intent.getStringExtra("destination")
+			when (destination) {
+				AppIntents.DESTINATION_ARTIST -> {
+					val id = intent.getStringExtra("id")!!
+					backStack.add(Screen.ArtistDetail(artist = id))
+				}
+
+				AppIntents.DESTINATION_PLAYLIST -> {
+					val id = intent.getStringExtra("id")!!
+					backStack.add(Screen.CollectionDetail(collectionId = id))
+				}
+			}
+		}
+
 		if (intent.getBooleanExtra(ExoStateHolder.EXTRA_OPEN_NOW_PLAYING, false)) {
 			if (sessionState !is SessionState.Unauthenticated) {
 				if (Screen.NowPlaying !in backStack) {

@@ -41,6 +41,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +68,7 @@ import paige.navic.database.entity.DownloadStatus
 import paige.navic.database.entity.toQueueSong
 import paige.navic.designsystem.theme.NavicTheme
 import paige.navic.di.LocalNavStack
+import paige.navic.domain.manager.runtime.ShortcutManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.model.DomainSong
@@ -101,6 +103,7 @@ import paige.navic.ui.screen.library.dialog.LibraryDialogHost
 import paige.navic.ui.screen.library.dialog.LibraryDialogViewModel
 import paige.navic.ui.util.label
 import paige.navic.ui.util.rememberColorSchemeFromCoverArt
+import paige.navic.util.AppIntents
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -149,6 +152,18 @@ fun ArtistDetailScreen(
 		)
 	} else {
 		null
+	}
+
+	val shortcutManager = koinInject<ShortcutManager>()
+	LaunchedEffect(artistState) {
+		artistState.data?.let { (artist) ->
+			shortcutManager.pushShortcut(
+				id = artist.id,
+				coverArtId = artist.coverArtId,
+				title = artist.name,
+				destination = AppIntents.DESTINATION_ARTIST
+			)
+		}
 	}
 
 	NavicTheme(colorScheme) {
