@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -94,6 +95,7 @@ import paige.navic.di.LocalSizeClass
 import paige.navic.di.LocalSnackBarState
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SessionState
+import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.manager.ui.BottomBarScrollManager
 import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.model.settings.BottomBarVisibilityMode
@@ -104,6 +106,7 @@ import paige.navic.playback.PlayerRepository
 import paige.navic.playback.exoplayer.ExoStateHolder
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.ErrorCodeBlock
+import paige.navic.ui.component.common.SyncProgressBar
 import paige.navic.ui.component.dialog.AlertDialog
 import paige.navic.ui.component.layout.RootBottomBar
 import paige.navic.ui.component.layout.SideBar
@@ -183,6 +186,9 @@ fun App(
 	val sessionManager = koinInject<SessionManager>()
 	val preferenceManager = koinInject<PreferenceManager>()
 	val player = koinInject<PlayerRepository>()
+	val syncManager = koinInject<SyncManager>()
+
+	val syncState by syncManager.syncState.collectAsStateWithLifecycle()
 
 	val sessionState by sessionManager.sessionState.collectAsStateWithLifecycle()
 	val backStack = rememberNavBackStack(
@@ -365,6 +371,17 @@ fun App(
 					@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 					Scaffold(
 						modifier = Modifier.nestedScroll(scrollManager.connection),
+						topBar = {
+							SyncProgressBar(
+								modifier = Modifier.systemBarsPadding(),
+								visible = syncState.isSyncing,
+								progress = if (syncState.isSyncing) {
+									syncState.progress.takeIf { it > 0f }
+								} else {
+									null
+								}
+							)
+						},
 						snackbarHost = {
 							SwipeableSnackBarHost(hostState = snackBarState) { snackBarData, offset ->
 								NavicSnackBar(

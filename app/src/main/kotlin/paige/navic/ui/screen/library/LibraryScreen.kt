@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -31,7 +30,6 @@ import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtistListType
 import paige.navic.playback.PlayerRepository
-import paige.navic.ui.component.common.SyncProgressBar
 import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.component.layout.RootTopBar
@@ -125,15 +123,6 @@ fun LibraryScreen() {
 				{
 					Text(stringResource(R.string.title_library))
 				}, scrollBehavior
-			)
-			SyncProgressBar(
-				modifier = Modifier.systemBarsPadding(),
-				visible = syncState.isSyncing || listsLoading,
-				progress = if (syncState.isSyncing) {
-					syncState.progress.takeIf { it > 0f }
-				} else {
-					null
-				}
 			)
 		},
 		bottomBar = { RootBottomBarSpace() }
