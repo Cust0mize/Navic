@@ -82,6 +82,10 @@ import paige.navic.playback.exoplayer.impl.listeners.ScrobbleExoListener
 import paige.navic.playback.exoplayer.impl.playback.ExoAudioGainProcessor
 import paige.navic.playback.exoplayer.impl.playback.ExoEqualizerManager
 import paige.navic.playback.exoplayer.impl.source.NavicMediaSourceFactory
+import android.os.Looper
+import paige.navic.domain.fcast.FCastManager
+import paige.navic.domain.fcast.FCastPlayer
+import paige.navic.domain.fcast.LocalMediaServer
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 
@@ -98,7 +102,9 @@ class ExoStateHolder(
 	private val sessionManager: SessionManager,
 	private val connectivityManager: ConnectivityManager,
 	private val downloadManager: DownloadManager,
-	private val streamCacheManager: StreamCacheManager
+	private val streamCacheManager: StreamCacheManager,
+	private val fcastManager: FCastManager,
+	private val localMediaServer: LocalMediaServer
 ) {
 	private val mutex = Mutex()
 	private val listenerScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -111,6 +117,8 @@ class ExoStateHolder(
 
 	// ExoPlaybackService and AudioGainManager depends on these fields below
 	lateinit var player: ExoPlayer
+	lateinit var fcastPlayer: FCastPlayer
+	lateinit var routingPlayer: RoutingPlayer
 	lateinit var mediaSession: MediaLibraryService.MediaLibrarySession
 	private var mediaSessionCallback: MediaSessionCallback? = null
 
@@ -412,7 +420,7 @@ class ExoStateHolder(
 				PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 			)
 
-			this.player.let {
+			this.routingPlayer.let {
 				val callback = MediaSessionCallback(
 					stateRepository,
 					instance = it,
@@ -433,10 +441,67 @@ class ExoStateHolder(
 			return mediaSession
 		}
 
+	private suspend fun getStreamUrlForMediaItem(mediaItem: MediaItem): String? {
+		val songId = mediaItem.mediaId
+		return runCatching {
+			if (songId.startsWith("radio_")) {
+				mediaItem.localConfiguration?.uri?.toString()
+			} else {
+				val maxBitrate = if (preferenceManager.isAdvancedTranscodingActive) {
+					preferenceManager.customMaxBitrate.takeIf { it > 0 }
+				} else {
+					preferenceManager.streamingQualityWifi.bitrate.takeIf { it > 0 }
+				}
+				val format = if (preferenceManager.isAdvancedTranscodingActive) {
+					preferenceManager.customFormat.takeIf { it.isNotBlank() }
+				} else {
+					preferenceManager.streamingQualityWifi.container
+				}
+				val stream = sessionManager.provider.getPlaybackStream(songId, maxBitrate ?: 0, format)
+				val streamUrl = stream.url
+				if (streamUrl.startsWith("http://") || streamUrl.startsWith("https://")) {
+					streamUrl
+				} else {
+					localMediaServer.getStreamUrl(songId) ?: streamUrl
+				}
+			}
+		}.getOrNull()
+	}
+
+	private suspend fun getCoverUrlForMediaItem(mediaItem: MediaItem): String? {
+		val artworkUri = mediaItem.mediaMetadata.artworkUri ?: return null
+		val coverArtId = when {
+			artworkUri.scheme == "content" && artworkUri.authority?.contains("cover-art") == true -> artworkUri.lastPathSegment
+			artworkUri.scheme == "navic" && artworkUri.host == "cover" -> artworkUri.lastPathSegment
+			!artworkUri.lastPathSegment.isNullOrEmpty() -> artworkUri.lastPathSegment
+			else -> null
+		} ?: return null
+		val url = runCatching { sessionManager.getCoverArtUrl(coverArtId) }.getOrNull()
+		return if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
+			url
+		} else {
+			localMediaServer.getCoverUrl(coverArtId)
+		}
+	}
+
 	fun initState() = runBlocking {
 		if (isInitialized) return@runBlocking
 
 		createPlayerInstance()
+
+		fcastPlayer = FCastPlayer(
+			looper = Looper.getMainLooper(),
+			fcastManager = fcastManager,
+			getStreamUrlForMediaItem = ::getStreamUrlForMediaItem,
+			getCoverUrlForMediaItem = ::getCoverUrlForMediaItem
+		)
+
+		routingPlayer = RoutingPlayer(
+			localPlayer = player,
+			fcastPlayer = fcastPlayer,
+			fcastManager = fcastManager
+		)
+
 		createMediaSession()
 
 		// the service can start without the UI, so restore the last mode here too
@@ -475,12 +540,6 @@ class ExoStateHolder(
 			it.release()
 		}
 		isInitialized = !isInitialized
-	}
-
-	fun restartPlayback() {
-		if (!isInitialized) return
-		destroySession()
-		initState()
 	}
 
 	fun reloadNetworkDataSource() {

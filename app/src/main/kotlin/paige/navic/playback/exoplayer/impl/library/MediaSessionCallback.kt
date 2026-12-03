@@ -30,7 +30,7 @@ import paige.navic.playback.exoplayer.toMediaItem
 @OptIn(UnstableApi::class)
 internal class MediaSessionCallback(
 	private val stateRepository: PlayerStateRepository,
-	private val instance: ExoPlayer,
+	private val instance: Player,
 	private val library: AndroidAutoLibrary,
 ) : MediaLibraryService.MediaLibrarySession.Callback {
 	private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -123,7 +123,9 @@ internal class MediaSessionCallback(
 					// no order means the notification button, toggle the mode
 					instance.shuffleModeEnabled = !instance.shuffleModeEnabled
 				} else if (order.size == instance.mediaItemCount) {
-					instance.shuffleOrder = BetterShuffleOrder(order)
+					if (instance is ExoPlayer) {
+						instance.shuffleOrder = BetterShuffleOrder(order)
+					}
 				}
 			}
 

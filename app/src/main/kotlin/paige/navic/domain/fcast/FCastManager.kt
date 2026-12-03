@@ -245,6 +245,7 @@ class FCastManager(
 
 	fun play() {
 		val device = activeCastingDevice ?: return
+		playbackState.value = playbackState.value.copy(state = PlaybackState.PLAYING)
 		scope.launch(Dispatchers.IO) {
 			runCatching { device.resumePlayback() }
 		}
@@ -252,6 +253,15 @@ class FCastManager(
 
 	fun pause() {
 		val device = activeCastingDevice ?: return
+		playbackState.value = playbackState.value.copy(state = PlaybackState.PAUSED)
+		scope.launch(Dispatchers.IO) {
+			runCatching { device.pausePlayback() }
+		}
+	}
+
+	fun stop() {
+		val device = activeCastingDevice ?: return
+		playbackState.value = playbackState.value.copy(state = PlaybackState.IDLE)
 		scope.launch(Dispatchers.IO) {
 			runCatching { device.pausePlayback() }
 		}
@@ -259,6 +269,7 @@ class FCastManager(
 
 	fun seekTo(positionSeconds: Double) {
 		val device = activeCastingDevice ?: return
+		playbackState.value = playbackState.value.copy(positionSeconds = positionSeconds)
 		scope.launch(Dispatchers.IO) {
 			runCatching { device.seek(positionSeconds) }
 		}
@@ -271,14 +282,6 @@ class FCastManager(
 		scope.launch(Dispatchers.IO) {
 			runCatching { device.changeVolume(coerced) }
 		}
-	}
-
-	fun volumeUp(step: Double = 0.05) {
-		setVolume(playbackState.value.volume + step)
-	}
-
-	fun volumeDown(step: Double = 0.05) {
-		setVolume(playbackState.value.volume - step)
 	}
 
 	companion object {
