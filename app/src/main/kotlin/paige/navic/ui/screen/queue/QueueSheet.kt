@@ -94,6 +94,7 @@ import paige.navic.ui.component.common.ContentUnavailable
 import paige.navic.ui.component.sheet.ModalBottomSheet
 import paige.navic.ui.component.snackbar.NavicSnackBar
 import paige.navic.ui.component.snackbar.SwipeableSnackBarHost
+import paige.navic.ui.core.PlayerUiState
 import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.playlist.dialog.PlaylistCreateDialog
 import paige.navic.ui.screen.queue.component.QueueScreenItem
@@ -111,7 +112,7 @@ fun QueueSheet(onDismissRequest: () -> Unit) {
 			.map { it.copy(progress = 0f) }
 			.distinctUntilChanged()
 	}.collectAsStateWithLifecycle(
-		initialValue = player.uiState.value.copy(progress = 0f)
+		initialValue = PlayerUiState()
 	)
 	val sheetState = rememberBottomSheetState(
 		initialValue = SheetValue.Hidden,
@@ -372,8 +373,7 @@ private fun QueueInfoText(
 			(it.progress * currentTrackMillis).toLong() / 1000 * 1000
 		}.distinctUntilChanged()
 	}.collectAsStateWithLifecycle(
-		initialValue =
-			(player.uiState.value.progress * currentTrackMillis).toLong() / 1000 * 1000
+		initialValue = 0
 	)
 	val durationText = remember(
 		queueInfoType,
