@@ -155,10 +155,16 @@ private fun AccountRow(
 			)
 		} else {
 			if (serverType != null) {
-				ServerTypeIcon(
-					serverType = account.serverType,
-					modifier = Modifier.size(36.dp)
-				)
+				Column(
+					modifier = Modifier.size(avatarSize),
+					verticalArrangement = Arrangement.Center,
+					horizontalAlignment = Alignment.CenterHorizontally
+				) {
+					ServerTypeIcon(
+						serverType = account.serverType,
+						modifier = Modifier.size(avatarSize - 8.dp)
+					)
+				}
 			}
 		}
 	}
