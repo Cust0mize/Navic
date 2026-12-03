@@ -6,6 +6,7 @@
 
 package paige.navic.domain.manager.session
 
+import android.content.Context
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -42,7 +43,7 @@ import paige.navic.ui.core.LoginEvent
 import paige.navic.ui.core.LoginField
 import paige.navic.ui.core.LoginFormState
 import paige.navic.ui.util.AddressUtil
-import paige.navic.util.AppRestarter
+import paige.navic.util.rebirth
 
 class LoginManager(
 	private val sessionManager: SessionManager,
@@ -52,7 +53,7 @@ class LoginManager(
 	private val accountStore: AccountStore,
 	private val accountSettings: AccountSettings,
 	private val preferenceManager: PreferenceManager,
-	private val appRestarter: AppRestarter
+	private val context: Context
 ) {
 	val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 	private val mainScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
@@ -290,7 +291,7 @@ class LoginManager(
 
 			if (isActive) {
 				preferenceManager.lastFullSyncTime = 0
-				appRestarter.restart()
+				context.rebirth()
 			}
 		}
 	}
@@ -299,6 +300,6 @@ class LoginManager(
 		downloadManager.cancelAllActiveDownloadsAndWait()
 		preferenceManager.lastFullSyncTime = 0
 		sessionManager.setActiveAccount(accountId)
-		appRestarter.restart()
+		context.rebirth()
 	}
 }

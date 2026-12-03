@@ -56,13 +56,14 @@ import paige.navic.ui.screen.settings.dialog.GridSizeDialog
 import paige.navic.ui.screen.settings.dialog.GridSizePreview
 import paige.navic.ui.util.label
 import paige.navic.util.appLocale
+import paige.navic.util.getSupportedLocales
 import paige.navic.util.setAppLocale
 import java.util.Locale
+import java.util.Locale.getDefault
 
 @Composable
 fun SettingsAppearanceScreen() {
 	val preferenceManager = koinInject<PreferenceManager>()
-
 
 	val backStack = LocalNavStack.current
 	val sizeClass = LocalSizeClass.current
@@ -72,6 +73,11 @@ fun SettingsAppearanceScreen() {
 	var showArtworkShapeDialog by rememberSaveable { mutableStateOf(false) }
 	var showArtistImageShapeDialog by rememberSaveable { mutableStateOf(false) }
 	var showGridSizeDialog by rememberSaveable { mutableStateOf(false) }
+
+	val context = LocalContext.current
+	val languageTags = context.getSupportedLocales()
+		.map { it.toLanguageTag() }
+		.sortedByDescending { it.getLocalePrettyName() }
 
 	Scaffold(
 		topBar = {
@@ -101,7 +107,7 @@ fun SettingsAppearanceScreen() {
 					val currentLanguage = context.appLocale()
 					SettingsChoiceItem(
 						content = { Text(stringResource(R.string.option_language)) },
-						choices = languageTags.toImmutableList(),
+						choices = (listOf(null) + languageTags).toImmutableList(),
 						selectedChoice = languageTags.find {
 							it != null && Locale.forLanguageTag(it)
 								.toLanguageTag() == currentLanguage
@@ -294,13 +300,10 @@ private fun String.getLocalePrettyName(): String {
 	return when (this) {
 		"qpv" -> "Viossa"
 		else -> Locale.forLanguageTag(this).getDisplayName(Locale.forLanguageTag(this))
+	}.replaceFirstChar {
+		if (it.isLowerCase())
+			it.titlecase(getDefault())
+		else
+			it.toString()
 	}
 }
-
-// keep in sync with the app's res/values-* folders
-private val languageTags = listOf<String?>(null) + listOf(
-	"en-US", "ar", "bg", "bn", "ca", "de", "de-CH", "el", "en-AU", "en-CA",
-	"en-GB", "es", "et", "fr", "in", "it", "iw", "ja", "ko", "la", "lv",
-	"nb-NO", "nl", "nn", "pl", "pt-BR", "ro", "ru", "sv", "ta", "tr", "uk",
-	"vi", "zh-CN", "zh-TW", "qpv"
-)

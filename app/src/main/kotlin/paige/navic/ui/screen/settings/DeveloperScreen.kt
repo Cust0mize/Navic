@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -43,7 +44,7 @@ import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.settings.component.SettingsGroup
 import paige.navic.ui.screen.settings.component.SettingsGroupDefaults
 import paige.navic.ui.screen.settings.component.SettingsNavItem
-import paige.navic.util.AppRestarter
+import paige.navic.util.rebirth
 
 @Composable
 fun SettingsDeveloperScreen() {
@@ -53,7 +54,7 @@ fun SettingsDeveloperScreen() {
 	var exceptionConfirmationShown by rememberSaveable { mutableStateOf(false) }
 	val preferenceManager = koinInject<PreferenceManager>()
 	val snackBarManager = koinInject<SnackBarManager>()
-	val appRestarter = koinInject<AppRestarter>()
+	val context = LocalContext.current
 
 	Scaffold(
 		topBar = {
@@ -113,7 +114,7 @@ fun SettingsDeveloperScreen() {
 					)
 					SegmentedListItem(
 						onClick = {
-							appRestarter.restart()
+							context.rebirth()
 						},
 						content = { Text(stringResource(R.string.action_restart_application)) },
 						shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 3)

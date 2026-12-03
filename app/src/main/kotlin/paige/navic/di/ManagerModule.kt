@@ -58,7 +58,6 @@ import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
 import paige.navic.playback.exoplayer.impl.library.AndroidAutoLibrary
 import paige.navic.preferences.AccountSettings
 import paige.navic.preferences.PreferenceManager
-import paige.navic.util.AppRestarter
 import paige.navic.util.network.CronetSupport
 import paige.navic.util.network.CronetSupportImpl
 import paige.navic.util.network.NavicAddressHelper
@@ -140,7 +139,6 @@ val managerModule = module {
 		}.build()
 	}
 
-	singleOf(::AppRestarter)
 	single { AccountSettings(get(), get<AccountStore>().keyPrefix) }
 	singleOf(::AppIconManager)
 	singleOf(::AudioGainManager)
