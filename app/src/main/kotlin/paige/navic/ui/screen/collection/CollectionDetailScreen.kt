@@ -108,7 +108,6 @@ fun CollectionDetailScreen(
 	val collection = state.data?.collection
 
 	val selectedAlbum = state.data?.selectedAlbum
-	val isReachable by viewModel.isReachable.collectAsStateWithLifecycle()
 
 	var shareId by remember { mutableStateOf<String?>(null) }
 
@@ -281,7 +280,6 @@ fun CollectionDetailScreen(
 											},
 											isStarred = song.starredAt != null,
 											download = download,
-											isOffline = !isReachable,
 											showArtist = song.artists.toSet() != song.albumArtists.toSet()
 										)
 										CollectionDetailScreenSongRowDropdown(
@@ -338,8 +336,7 @@ fun CollectionDetailScreen(
 										player.addToQueueSingle(song.toQueueSong())
 									},
 									isStarred = song.starredAt != null,
-									download = download,
-									isOffline = !isReachable
+									download = download
 								)
 								CollectionDetailScreenSongRowDropdown(
 									expanded = state.data?.selectedIndex == index && state.data?.selectedSong?.id == song.id,

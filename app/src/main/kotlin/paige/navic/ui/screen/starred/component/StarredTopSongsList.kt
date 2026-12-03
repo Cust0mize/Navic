@@ -35,7 +35,6 @@ import paige.navic.R
 import paige.navic.database.entity.toQueueSong
 import paige.navic.di.LocalNavStack
 import paige.navic.domain.manager.session.DownloadManager
-import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.model.DomainFilter
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.toBitmask
@@ -49,9 +48,6 @@ fun StarredTopSongsList(
 	onSongSelected: (DomainSong) -> Unit
 ) {
 	val backStack = LocalNavStack.current
-
-	val reachabilityFlow = koinInject<ReachabilityFlow>()
-	val isReachable by reachabilityFlow.isReachable.collectAsStateWithLifecycle()
 
 	val downloadManager = koinInject<DownloadManager>()
 	val allDownloads by downloadManager.allDownloads.collectAsStateWithLifecycle(
@@ -129,8 +125,7 @@ fun StarredTopSongsList(
 								}
 							},
 							onLongClick = { onSongSelected(song) },
-							download = download,
-							isOnline = isReachable
+							download = download
 						)
 					}
 				}

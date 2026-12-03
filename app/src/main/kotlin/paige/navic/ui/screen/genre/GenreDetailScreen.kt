@@ -62,7 +62,6 @@ fun GenreDetailScreen(
 	val allDownloads by downloadManager.allDownloads.collectAsStateWithLifecycle(
 		initialValue = emptyList()
 	)
-	val isReachable by songsViewModel.isReachable.collectAsStateWithLifecycle()
 
 	Scaffold(
 		topBar = { NestedTopBar({ Text(genreName) }) },
@@ -83,7 +82,6 @@ fun GenreDetailScreen(
 			GenreDetailScreenContent(
 				genreName = genreName,
 				innerPadding = innerPadding,
-				isOnline = isReachable,
 
 				songs = songsLazyItems,
 				allDownloads = allDownloads,

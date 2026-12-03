@@ -70,7 +70,6 @@ import paige.navic.designsystem.theme.NavicTheme
 import paige.navic.di.LocalNavStack
 import paige.navic.domain.manager.runtime.ShortcutManager
 import paige.navic.domain.manager.session.DownloadManager
-import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.domain.model.settings.ArtistAlbumViewMode
@@ -455,9 +454,6 @@ private fun TopSongsList(
 ) {
 	val backStack = LocalNavStack.current
 
-	val reachabilityFlow = koinInject<ReachabilityFlow>()
-	val isReachable by reachabilityFlow.isReachable.collectAsStateWithLifecycle()
-
 	val downloadManager = koinInject<DownloadManager>()
 	val allDownloads by downloadManager.allDownloads.collectAsStateWithLifecycle(
 		initialValue = emptyList()
@@ -525,8 +521,7 @@ private fun TopSongsList(
 								}
 							},
 							onLongClick = { onSongSelected(song) },
-							download = download,
-							isOnline = isReachable
+							download = download
 						)
 					}
 				}
@@ -540,9 +535,6 @@ private fun AppearsOnList(
 	songs: ImmutableList<DomainSong>,
 	onSongSelected: (DomainSong) -> Unit
 ) {
-	val reachabilityFlow = koinInject<ReachabilityFlow>()
-	val isReachable by reachabilityFlow.isReachable.collectAsStateWithLifecycle()
-
 	val downloadManager = koinInject<DownloadManager>()
 	val allDownloads by downloadManager.allDownloads.collectAsStateWithLifecycle(
 		initialValue = emptyList()
@@ -587,8 +579,7 @@ private fun AppearsOnList(
 					}
 				},
 				onLongClick = { onSongSelected(song) },
-				download = download,
-				isOnline = isReachable
+				download = download
 			)
 		}
 	}

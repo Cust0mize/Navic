@@ -121,7 +121,6 @@ val viewModelModule = module {
 			repository = get(),
 			sessionManager = get(),
 			preferenceManager = get(),
-			reachability = get(),
 			snackBarManager = get()
 		)
 	}
@@ -181,8 +180,7 @@ val viewModelModule = module {
 			albumRepository = get(),
 			playlistRepository = get(),
 			sessionManager = get(),
-			snackBarManager = get(),
-			reachability = get()
+			snackBarManager = get()
 		)
 	}
 	viewModelOf(::SongDetailViewModel)

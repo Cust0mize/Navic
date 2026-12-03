@@ -111,7 +111,6 @@ fun QueueScreen() {
 	val sheetState = LocalSheetState.current
 	val setSheetGesturesEnabled = LocalSetSheetGesturesEnabled.current
 
-	val isReachable by viewModel.isReachable.collectAsStateWithLifecycle()
 	val downloadedSongs by viewModel.downloadedSongs.collectAsStateWithLifecycle()
 	val queue = playerState.activeQueue
 	val haptic = LocalHapticFeedback.current
@@ -260,7 +259,6 @@ fun QueueScreen() {
 						queue = queue,
 						currentIndex = playerState.activeIndex,
 						isPaused = playerState.isPaused,
-						isOnline = isReachable,
 						downloadedSongs = downloadedSongs,
 						onPlay = { index ->
 							if (playerState.activeIndex != index) {
@@ -456,7 +454,6 @@ private class QueueRecyclerAdapter(
 	private var queue = emptyList<QueueSong>()
 	private var currentIndex = 0
 	private var isPaused = true
-	private var isOnline = true
 	private var downloadedSongs = emptyMap<String, String>()
 	private var onPlay: (Int) -> Unit = {}
 	private var onRemove: (Int) -> Unit = {}
@@ -549,7 +546,6 @@ private class QueueRecyclerAdapter(
 		queue: List<QueueSong>,
 		currentIndex: Int,
 		isPaused: Boolean,
-		isOnline: Boolean,
 		downloadedSongs: Map<String, String>,
 		onPlay: (Int) -> Unit,
 		onRemove: (Int) -> Unit,
@@ -565,13 +561,11 @@ private class QueueRecyclerAdapter(
 		val itemStateChanged =
 			this.currentIndex != currentIndex ||
 				this.isPaused != isPaused ||
-				this.isOnline != isOnline ||
 				this.downloadedSongs != downloadedSongs
 
 		shouldScrollToCurrentIndex = this.currentIndex != currentIndex
 		this.currentIndex = currentIndex
 		this.isPaused = isPaused
-		this.isOnline = isOnline
 		this.downloadedSongs = downloadedSongs
 
 		if (queueChanged) {
@@ -620,7 +614,6 @@ private class QueueRecyclerAdapter(
 					holder.bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION }
 						?.let(onRemove)
 				},
-				isOffline = !isOnline,
 				isDownloaded = downloadedSongs.containsKey(song.id)
 			)
 		}

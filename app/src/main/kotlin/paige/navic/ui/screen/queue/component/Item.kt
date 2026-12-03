@@ -33,10 +33,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.R
 import paige.navic.database.entity.QueueSong
+import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.model.DomainExplicitStatus
 import paige.navic.domain.model.settings.ExplicitContentPlayback
 import paige.navic.icons.Icons
@@ -64,13 +66,14 @@ fun QueueScreenItem(
 	onDrag: () -> Unit,
 	onClick: () -> Unit,
 	onRemove: () -> Unit,
-	isOffline: Boolean = false,
 	isDownloaded: Boolean = false
 ) {
 	val preferenceManager = koinInject<PreferenceManager>()
+	val reachability = koinInject<ReachabilityFlow>()
+	val isReachable by reachability.isReachable.collectAsStateWithLifecycle()
 	val isExplicit = song.explicitStatus == DomainExplicitStatus.Explicit
 		&& preferenceManager.explicitContentPlayback != ExplicitContentPlayback.Allowed
-	val maybeUnavailable = isOffline && !isDownloaded
+	val maybeUnavailable = !isReachable && !isDownloaded
 
 	val elevation by animateDpAsState(
 		targetValue = if (isDragging) 8.dp else 0.dp,

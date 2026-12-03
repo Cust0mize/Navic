@@ -49,6 +49,7 @@ import paige.navic.database.entity.DownloadEntity
 import paige.navic.database.entity.DownloadStatus
 import paige.navic.preferences.PreferenceManager
 import paige.navic.domain.manager.session.DownloadManager
+import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.model.DomainExplicitStatus
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.settings.ExplicitContentPlayback
@@ -86,10 +87,11 @@ fun CollectionDetailScreenSongRow(
 	onAddToQueue: (() -> Unit),
 	isStarred: Boolean,
 	download: DownloadEntity? = null,
-	isOffline: Boolean = false,
 	showArtist: Boolean = true
 ) {
 	val preferenceManager = koinInject<PreferenceManager>()
+	val reachability = koinInject<ReachabilityFlow>()
+	val isReachable by reachability.isReachable.collectAsStateWithLifecycle()
 
 	val player = koinInject<PlayerRepository>()
 	val playerState by player.uiState.collectAsStateWithLifecycle()
@@ -101,7 +103,7 @@ fun CollectionDetailScreenSongRow(
 	val isCurrentTrack = playerState.currentSong?.id == song.id
 	val isExplicit = song.explicitStatus == DomainExplicitStatus.Explicit
 		&& preferenceManager.explicitContentPlayback != ExplicitContentPlayback.Allowed
-	val maybeUnavailable = isOffline && !isDownloaded
+	val maybeUnavailable = !isReachable && !isDownloaded
 
 	val dismissState = rememberSwipeToDismissBoxState()
 	val scope = rememberCoroutineScope()

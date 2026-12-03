@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import paige.navic.database.entity.QueueSong
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SessionState
-import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.model.DomainFilter
 import paige.navic.domain.model.DomainSong
@@ -31,7 +30,6 @@ class SongListViewModel(
 	private val repository: SongRepository,
 	private val sessionManager: SessionManager,
 	private val preferenceManager: PreferenceManager,
-	reachability: ReachabilityFlow,
 	snackBarManager: SnackBarManager
 ) : SelectableViewModel<DomainSong>(snackBarManager) {
 
@@ -43,7 +41,6 @@ class SongListViewModel(
 		initialFilters ?: preferenceManager.songFilters.toDomainFilters()
 	)
 
-	val isReachable = reachability.isReachable
 	private var shuffleSeed = Random.nextInt()
 
 	init {

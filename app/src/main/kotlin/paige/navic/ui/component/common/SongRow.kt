@@ -32,6 +32,7 @@ import paige.navic.R
 import paige.navic.database.entity.DownloadEntity
 import paige.navic.database.entity.DownloadStatus
 import paige.navic.domain.manager.session.DownloadManager
+import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.model.DomainExplicitStatus
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.settings.ExplicitContentPlayback
@@ -53,10 +54,11 @@ fun SongRow(
 	song: DomainSong,
 	onClick: () -> Unit,
 	onLongClick: () -> Unit,
-	isOnline: Boolean = false,
 	download: DownloadEntity? = null
 ) {
 	val preferenceManager = koinInject<PreferenceManager>()
+	val reachability = koinInject<ReachabilityFlow>()
+	val isReachable by reachability.isReachable.collectAsStateWithLifecycle()
 	val player = koinInject<PlayerRepository>()
 	val playerState by player.uiState.collectAsStateWithLifecycle()
 	val downloadManager = koinInject<DownloadManager>()
@@ -67,7 +69,7 @@ fun SongRow(
 	val isCurrentTrack = playerState.currentSong?.id == song.id
 	val isExplicit = song.explicitStatus == DomainExplicitStatus.Explicit
 		&& preferenceManager.explicitContentPlayback != ExplicitContentPlayback.Allowed
-	val maybeUnavailable = !isOnline && !isDownloaded
+	val maybeUnavailable = !isReachable && !isDownloaded
 
 	ListItem(
 		modifier = modifier

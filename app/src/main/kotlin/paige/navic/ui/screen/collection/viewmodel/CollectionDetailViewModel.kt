@@ -23,7 +23,6 @@ import kotlinx.coroutines.withContext
 import paige.navic.R
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SessionState
-import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainAlbumInfo
@@ -57,8 +56,7 @@ class CollectionDetailViewModel(
 	private val albumRepository: AlbumRepository,
 	private val playlistRepository: PlaylistRepository,
 	private val sessionManager: SessionManager,
-	private val snackBarManager: SnackBarManager,
-	reachability: ReachabilityFlow
+	private val snackBarManager: SnackBarManager
 ) : AsyncViewModel<CollectionViewState>(snackBarManager = snackBarManager) {
 
 	init {
@@ -70,8 +68,6 @@ class CollectionDetailViewModel(
 	}
 
 	val listState = LazyListState()
-
-	val isReachable = reachability.isReachable
 
 	val pagedSongs: Flow<PagingData<DomainSong>> = repository
 		.getPagedPlaylistSongs(collectionId)
