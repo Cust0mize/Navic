@@ -147,9 +147,6 @@ class PreferenceManager(
 	var paletteAccentS by preference(1f)
 	var paletteAccentV by preference(1f)
 
-	// sync related settings
-	var lastFullSyncTime by preference(0L)
-
 	// sorting/view mode preferences
 	var albumListViewMode by preference(ListViewMode.Grid)
 	var playlistListViewMode by preference(ListViewMode.List)

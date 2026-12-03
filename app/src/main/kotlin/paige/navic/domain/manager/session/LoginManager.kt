@@ -38,7 +38,6 @@ import paige.navic.domain.server.InvalidCredentialsException
 import paige.navic.domain.server.ServerType
 import paige.navic.domain.server.UserCredentials
 import paige.navic.preferences.AccountSettings
-import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.core.LoginEvent
 import paige.navic.ui.core.LoginField
 import paige.navic.ui.core.LoginFormState
@@ -52,7 +51,6 @@ class LoginManager(
 	private val storageManager: StorageManager,
 	private val accountStore: AccountStore,
 	private val accountSettings: AccountSettings,
-	private val preferenceManager: PreferenceManager,
 	private val context: Context
 ) {
 	val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -290,7 +288,6 @@ class LoginManager(
 			sessionManager.removeAccount(accountId)
 
 			if (isActive) {
-				preferenceManager.lastFullSyncTime = 0
 				context.rebirth()
 			}
 		}
@@ -298,7 +295,6 @@ class LoginManager(
 
 	private suspend fun activate(accountId: String) {
 		downloadManager.cancelAllActiveDownloadsAndWait()
-		preferenceManager.lastFullSyncTime = 0
 		sessionManager.setActiveAccount(accountId)
 		context.rebirth()
 	}
