@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -41,8 +41,6 @@ import paige.navic.di.LocalSizeClass
 import paige.navic.domain.model.settings.AnimationStyle
 import paige.navic.domain.model.settings.MarqueeSpeed
 import paige.navic.preferences.PreferenceManager
-import paige.navic.util.appLocale
-import paige.navic.util.setAppLocale
 import paige.navic.ui.component.common.SegmentedListItem
 import paige.navic.ui.component.common.SegmentedListItemDefaults
 import paige.navic.ui.component.layout.NestedTopBar
@@ -57,6 +55,8 @@ import paige.navic.ui.screen.settings.dialog.ArtworkShapeDialog
 import paige.navic.ui.screen.settings.dialog.GridSizeDialog
 import paige.navic.ui.screen.settings.dialog.GridSizePreview
 import paige.navic.ui.util.label
+import paige.navic.util.appLocale
+import paige.navic.util.setAppLocale
 import java.util.Locale
 
 @Composable
@@ -103,13 +103,14 @@ fun SettingsAppearanceScreen() {
 						content = { Text(stringResource(R.string.option_language)) },
 						choices = languageTags.toImmutableList(),
 						selectedChoice = languageTags.find {
-							it != null && Locale.forLanguageTag(it).toLanguageTag() == currentLanguage
+							it != null && Locale.forLanguageTag(it)
+								.toLanguageTag() == currentLanguage
 						},
 						onChoiceSelected = { tag ->
 							activity?.let { setAppLocale(it, tag) }
 						},
 						label = { tag ->
-							tag?.let { Locale.forLanguageTag(it).getDisplayName(Locale.forLanguageTag(it)) }
+							tag?.getLocalePrettyName()
 								?: stringResource(R.string.option_system_default)
 						},
 						closeOnChoiceSelected = true,
@@ -289,10 +290,17 @@ fun SettingsAppearanceScreen() {
 	)
 }
 
+private fun String.getLocalePrettyName(): String {
+	return when (this) {
+		"qpv" -> "Viossa"
+		else -> Locale.forLanguageTag(this).getDisplayName(Locale.forLanguageTag(this))
+	}
+}
+
 // keep in sync with the app's res/values-* folders
 private val languageTags = listOf<String?>(null) + listOf(
 	"en-US", "ar", "bg", "bn", "ca", "de", "de-CH", "el", "en-AU", "en-CA",
 	"en-GB", "es", "et", "fr", "in", "it", "iw", "ja", "ko", "la", "lv",
 	"nb-NO", "nl", "nn", "pl", "pt-BR", "ro", "ru", "sv", "ta", "tr", "uk",
-	"vi", "zh-CN", "zh-TW"
+	"vi", "zh-CN", "zh-TW", "qpv"
 )
