@@ -70,6 +70,8 @@ import paige.navic.designsystem.theme.NavicTheme
 import paige.navic.di.LocalNavStack
 import paige.navic.domain.manager.runtime.ShortcutManager
 import paige.navic.domain.manager.session.DownloadManager
+import paige.navic.domain.manager.session.SessionManager
+import paige.navic.domain.manager.session.supportsDownloads
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.domain.model.settings.ArtistAlbumViewMode
@@ -121,6 +123,7 @@ fun ArtistDetailScreen(
 	val dialog by dialogViewModel.dialog.collectAsStateWithLifecycle()
 
 	val downloadManager = koinInject<DownloadManager>()
+	val sessionManager = koinInject<SessionManager>()
 	val density = LocalDensity.current
 	val backStack = LocalNavStack.current
 	val layoutDirection = LocalLayoutDirection.current
@@ -260,6 +263,7 @@ fun ArtistDetailScreen(
 								},
 								downloadStatus = downloadStatus,
 								playEnabled = state.albums.isNotEmpty(),
+								showDownloadButton = sessionManager.supportsDownloads(),
 								modifier = Modifier.padding(top = 8.dp)
 							)
 							Column(
