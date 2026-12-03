@@ -266,9 +266,6 @@ class PlayerRepository(
 
 		controller.seekTo(index, positionMs)
 		controller.prepare()
-		if (!restored.isPaused) {
-			controller.play()
-		}
 		checkAndAutoFillQueue()
 
 		// the controller fills the queue in progressively, only then persist it again
