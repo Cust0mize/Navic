@@ -6,6 +6,7 @@
 
 package paige.navic.di
 
+import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 import paige.navic.domain.repository.AlbumRepository
@@ -15,6 +16,8 @@ import paige.navic.domain.repository.DbRepository
 import paige.navic.domain.repository.GenreRepository
 import paige.navic.domain.repository.LyricsRepository
 import paige.navic.domain.repository.PlayerStateRepository
+import paige.navic.domain.repository.QueueRepository
+import paige.navic.domain.repository.QueueStore
 import paige.navic.domain.repository.PlaylistRepository
 import paige.navic.domain.repository.RadioRepository
 import paige.navic.domain.repository.SearchRepository
@@ -29,6 +32,8 @@ val repositoryModule = module {
 	singleOf(::GenreRepository)
 	singleOf(::LyricsRepository)
 	singleOf(::PlayerStateRepository)
+	single { QueueStore(androidContext(), get()) }
+	singleOf(::QueueRepository)
 	singleOf(::PlaylistRepository)
 	singleOf(::RadioRepository)
 	singleOf(::SearchRepository)

@@ -244,6 +244,7 @@ dependencies {
 	// Paging
 	implementation(libs.androidx.paging.common)
 	implementation(libs.androidx.paging.compose)
+	implementation(libs.androidx.paging.runtime)
 	implementation(libs.androidx.room3.paging)
 
 	// Misc

@@ -69,7 +69,7 @@ class SleepTimerManager(
 		stopTimer()
 		val state = player.uiState.value
 		remainingSongs = if (state.activeIndex != -1) {
-			state.activeQueue.size - state.activeIndex
+			state.queueSize - state.activeIndex
 		} else {
 			0
 		}

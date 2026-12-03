@@ -55,6 +55,7 @@ val viewModelModule = module {
 		PlayerRepository(
 			application = androidApplication(),
 			stateRepository = get(),
+			queueRepository = get(),
 			songRepository = get(),
 			albumDao = get(),
 			downloadManager = get(),

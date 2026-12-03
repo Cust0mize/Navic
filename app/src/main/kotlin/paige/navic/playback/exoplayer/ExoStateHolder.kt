@@ -71,6 +71,7 @@ import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.repository.PlayerStateRepository
+import paige.navic.domain.repository.QueueRepository
 import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
 import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
@@ -92,6 +93,7 @@ class ExoStateHolder(
 	private val dataSource: NavicDataSource.NavicDataSourceFactory,
 	private val androidAutoLibrary: AndroidAutoLibrary,
 	private val stateRepository: PlayerStateRepository,
+	private val queueRepository: QueueRepository,
 	private val equalizerManager: EqualizerManager,
 	private val reachability: ReachabilityFlow,
 	private val syncManager: SyncManager,
@@ -415,6 +417,7 @@ class ExoStateHolder(
 			this.player.let {
 				val callback = MediaSessionCallback(
 					stateRepository,
+					queueRepository,
 					instance = it,
 					library = androidAutoLibrary
 				)

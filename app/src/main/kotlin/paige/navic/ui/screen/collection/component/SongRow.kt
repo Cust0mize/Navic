@@ -116,14 +116,14 @@ fun CollectionDetailScreenSongRow(
 		gesturesEnabled = !isExplicit,
 		onDismiss = {
 			if (it == SwipeToDismissBoxValue.StartToEnd) {
-				if (!preferenceManager.shushQueueDuplicateDialog && playerState.queue.any { item -> item.id == song.id }) {
+				if (player.checkDuplicate(song.id, preferenceManager)) {
 					isPlayNextPending = false
 				} else {
 					onAddToQueue()
 				}
 			}
 			if (it == SwipeToDismissBoxValue.EndToStart) {
-				if (!preferenceManager.shushQueueDuplicateDialog && playerState.queue.any { item -> item.id == song.id }) {
+				if (player.checkDuplicate(song.id, preferenceManager)) {
 					isPlayNextPending = true
 				} else {
 					onPlayNext()

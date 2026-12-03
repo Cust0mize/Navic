@@ -9,7 +9,6 @@
 package paige.navic.ui.screen.queue
 
 import android.annotation.SuppressLint
-import android.content.Context
 import android.graphics.Rect
 import android.view.MotionEvent
 import android.view.View
@@ -28,7 +27,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -47,6 +45,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,10 +67,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.PagingData
+import androidx.paging.PagingDataAdapter
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -122,6 +125,18 @@ fun QueueSheet(onDismissRequest: () -> Unit) {
 	}.collectAsStateWithLifecycle(
 		initialValue = initialState ?: PlayerUiState()
 	)
+	val songs by remember(player) {
+		player.queue
+	}.collectAsStateWithLifecycle()
+
+	val queue = remember(
+		songs,
+		playerState.queueSize,
+		playerState.isShuffleEnabled,
+		playerState.shuffleOrder
+	) {
+		playerState.activeQueue(songs)
+	}
 
 	val sheetState = rememberBottomSheetState(
 		initialValue = SheetValue.Hidden,
@@ -131,7 +146,6 @@ fun QueueSheet(onDismissRequest: () -> Unit) {
 	val setSheetGesturesEnabled: (Boolean) -> Unit = { sheetGesturesEnabled = it }
 
 	val downloadedSongs by viewModel.downloadedSongs.collectAsStateWithLifecycle()
-	val queue = playerState.activeQueue
 	val haptic = LocalHapticFeedback.current
 	val preferenceManager = koinInject<PreferenceManager>()
 	val backStack = LocalNavStack.current
@@ -244,80 +258,35 @@ fun QueueSheet(onDismissRequest: () -> Unit) {
 						}
 					}
 
-					AndroidView(
+					QueueList(
 						modifier = Modifier
-							.padding(horizontal = 12.dp)
 							.fillMaxSize()
-							.navigationBarsPadding()
-							.clipToBounds()
-							.systemGestureExclusion {
-								androidx.compose.ui.geometry.Rect(
-									left = 5f,
-									top = 0f,
-									right = 5f,
-									bottom = 0f
+							.navigationBarsPadding(),
+						pagingData = viewModel.queue,
+						queueSize = playerState.queueSize,
+						sheetState = sheetState,
+						currentIndex = playerState.activeIndex,
+						currentSongId = playerState.currentSong?.id,
+						isPaused = playerState.isPaused,
+						downloadedSongs = downloadedSongs,
+						onPlay = { index ->
+							if (playerState.activeIndex != index) {
+								player.playAt(
+									index = playerState.normalIndex(index),
+									restart = true
 								)
-							},
-						factory = { context ->
-							QueueRecyclerView(context, sheetState, setSheetGesturesEnabled).apply {
-								overScrollMode = View.OVER_SCROLL_NEVER
-								layoutManager = LinearLayoutManager(context)
-								isNestedScrollingEnabled = true
-								clipToOutline = true
-								addItemDecoration(object : RecyclerView.ItemDecoration() {
-									override fun getItemOffsets(
-										outRect: Rect,
-										view: View,
-										parent: RecyclerView,
-										state: RecyclerView.State
-									) {
-										if (parent.getChildAdapterPosition(view) > 0) {
-											outRect.top = (3 * resources.displayMetrics.density).toInt()
-										}
-									}
-								})
-								val adapter = QueueRecyclerAdapter(
-									onDragStateChanged = { dragging ->
-										isItemDragging = dragging
-										parent?.requestDisallowInterceptTouchEvent(dragging)
-										setSheetGesturesEnabled(!dragging)
-									}
-								)
-								this.adapter = adapter
-								val touchHelper = ItemTouchHelper(adapter.touchCallback)
-								touchHelper.attachToRecyclerView(this)
-								adapter.attachTouchHelper(touchHelper)
 							}
 						},
-						update = { recyclerView ->
-							val adapter = recyclerView.adapter as QueueRecyclerAdapter
-							adapter.update(
-								queue = queue,
-								currentIndex = playerState.activeIndex,
-								currentSongId = playerState.currentSong?.id,
-								isPaused = playerState.isPaused,
-								downloadedSongs = downloadedSongs,
-								onPlay = { index ->
-									if (playerState.activeIndex != index) {
-										player.playAt(
-											index = playerState.normalIndex(index),
-											restart = true
-										)
-									}
-								},
-								onRemove = { index ->
-									haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-									player.removeFromQueue(index)
-								},
-								onMove = { from, to ->
-									haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-									player.moveQueueItem(from, to)
-								})
-							if (adapter.shouldScrollToCurrentIndex) {
-								recyclerView.scrollToPosition(playerState.activeIndex.coerceAtLeast(0))
-								adapter.shouldScrollToCurrentIndex = false
-							}
-						})
+						onRemove = { index ->
+							haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+							player.removeFromQueue(index)
+						},
+						onMove = { from, to ->
+							haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+							player.moveQueueItem(from, to)
+						},
+						setSheetGesturesEnabled = setSheetGesturesEnabled
+					)
 				}
 
 				Box(
@@ -345,6 +314,360 @@ fun QueueSheet(onDismissRequest: () -> Unit) {
 			onDismissRequest = { playlistDialogShown = false },
 			onRefresh = {}
 		)
+	}
+}
+
+@Composable
+private fun QueueList(
+	modifier: Modifier,
+	pagingData: Flow<PagingData<QueueSong>>,
+	queueSize: Int,
+	sheetState: SheetState,
+	currentIndex: Int,
+	currentSongId: String?,
+	isPaused: Boolean,
+	downloadedSongs: Map<String, String>,
+	onPlay: (Int) -> Unit,
+	onRemove: (Int) -> Unit,
+	onMove: (Int, Int) -> Unit,
+	setSheetGesturesEnabled: (Boolean) -> Unit
+) {
+	if (queueSize == 0) {
+		ContentUnavailable(
+			label = stringResource(R.string.info_no_queue),
+			modifier = modifier
+		)
+		return
+	}
+
+	val adapter = remember { QueuePagingAdapter() }
+
+	LaunchedEffect(adapter, pagingData) {
+		pagingData.collectLatest { adapter.submitData(it) }
+	}
+
+	SideEffect {
+		adapter.update(
+			currentIndex = currentIndex,
+			totalCount = queueSize,
+			currentSongId = currentSongId,
+			isPaused = isPaused,
+			downloadedSongs = downloadedSongs,
+			onPlay = onPlay,
+			onRemove = onRemove,
+			onMove = onMove
+		)
+	}
+
+	AndroidView(
+		modifier = modifier
+			.padding(horizontal = 12.dp)
+			.clipToBounds(),
+		factory = { context ->
+			QueueRecyclerView(context, sheetState, setSheetGesturesEnabled).apply {
+				overScrollMode = View.OVER_SCROLL_NEVER
+				layoutManager = LinearLayoutManager(context)
+				isNestedScrollingEnabled = true
+				clipToOutline = true
+				addItemDecoration(object : RecyclerView.ItemDecoration() {
+					override fun getItemOffsets(
+						outRect: Rect,
+						view: View,
+						parent: RecyclerView,
+						state: RecyclerView.State
+					) {
+						if (parent.getChildAdapterPosition(view) > 0) {
+							outRect.top = (3 * resources.displayMetrics.density).toInt()
+						}
+					}
+				})
+				this.adapter = adapter
+				adapter.onDragStateChanged = { dragging ->
+					isItemDragging = dragging
+					parent?.requestDisallowInterceptTouchEvent(dragging)
+					setSheetGesturesEnabled(!dragging)
+				}
+				val touchHelper = ItemTouchHelper(adapter.touchCallback)
+				touchHelper.attachToRecyclerView(this)
+				adapter.attachTouchHelper(touchHelper)
+			}
+		}
+	)
+}
+
+// this almost helped me, almost...
+// https://stackoverflow.com/questions/56012918/recyclerview-in-bottomsheet-not-working-as-expected
+@SuppressLint("ViewConstructor")
+private class QueueRecyclerView(
+	context: android.content.Context,
+	private val sheetState: SheetState,
+	private val setSheetGesturesEnabled: (Boolean) -> Unit
+) : RecyclerView(context) {
+	private var lastY = 0f
+	var isItemDragging = false
+
+	override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+		if (isItemDragging) {
+			parent?.requestDisallowInterceptTouchEvent(true)
+			setSheetGesturesEnabled(false)
+			return super.onInterceptTouchEvent(event)
+		}
+
+		when (event.actionMasked) {
+			MotionEvent.ACTION_DOWN -> {
+				lastY = event.y
+				parent?.requestDisallowInterceptTouchEvent(
+					canScrollVertically(-1) || canScrollVertically(1)
+				)
+			}
+			MotionEvent.ACTION_MOVE -> {
+				val draggingDown = event.y - lastY > 0
+				lastY = event.y
+
+				if (draggingDown && !canScrollVertically(-1)) {
+					parent?.requestDisallowInterceptTouchEvent(false)
+					setSheetGesturesEnabled(true)
+				} else {
+					setSheetGesturesEnabled(false)
+				}
+			}
+			MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+				parent?.requestDisallowInterceptTouchEvent(false)
+		}
+		return super.onInterceptTouchEvent(event)
+	}
+
+	override fun startNestedScroll(axes: Int, type: Int): Boolean =
+		!isItemDragging && !sheetState.isAnimationRunning && super.startNestedScroll(axes, type)
+}
+
+private class QueuePagingAdapter :
+	PagingDataAdapter<QueueSong, QueuePagingAdapter.ViewHolder>(QueueSongDiff) {
+	var onDragStateChanged: (Boolean) -> Unit = {}
+
+	private var currentIndex = 0
+	private var totalCount = 0
+	private var currentSongId: String? = null
+	private var isPaused = true
+	private var downloadedSongs = emptyMap<String, String>()
+	private var onPlay: (Int) -> Unit = {}
+	private var onRemove: (Int) -> Unit = {}
+	private var onMove: (Int, Int) -> Unit = { _, _ -> }
+	private var scrollToCurrentPending = false
+
+	// local order while dragging, paging can't be reordered in place
+	private var dragItems: List<QueueSong>? = null
+	private var dragStartPosition = RecyclerView.NO_POSITION
+	private var draggingPosition = RecyclerView.NO_POSITION
+	private var touchHelper: ItemTouchHelper? = null
+	private var recyclerView: RecyclerView? = null
+
+	init {
+		// the current song may only be known after the first page loads
+		addOnPagesUpdatedListener {
+			if (scrollToCurrentPending) scrollToCurrent()
+		}
+	}
+
+	override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+		this.recyclerView = recyclerView
+		if (scrollToCurrentPending) scrollToCurrent()
+	}
+
+	override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+		this.recyclerView = null
+	}
+
+	fun attachTouchHelper(touchHelper: ItemTouchHelper) {
+		this.touchHelper = touchHelper
+	}
+
+	val touchCallback = object : ItemTouchHelper.SimpleCallback(
+		ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0
+	) {
+		override fun onMove(
+			recyclerView: RecyclerView,
+			viewHolder: RecyclerView.ViewHolder,
+			target: RecyclerView.ViewHolder
+		): Boolean {
+			val from = viewHolder.bindingAdapterPosition
+			val to = target.bindingAdapterPosition
+			val items = dragItems
+			if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION ||
+				from == to || items == null
+			) return false
+
+			val mutableItems = items.toMutableList()
+			mutableItems.add(to, mutableItems.removeAt(from))
+			dragItems = mutableItems
+			currentIndex = when (currentIndex) {
+				from -> to
+				in (from + 1)..to -> currentIndex - 1
+				in to..<from -> currentIndex + 1
+				else -> currentIndex
+			}
+			draggingPosition = to
+			notifyItemMoved(from, to)
+			refreshBoundItems()
+			return true
+		}
+
+		override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
+			super.onSelectedChanged(viewHolder, actionState)
+			if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && viewHolder != null) {
+				onDragStateChanged(true)
+				dragStartPosition = viewHolder.bindingAdapterPosition
+				draggingPosition = dragStartPosition
+				dragItems = snapshot().filterNotNull()
+				(viewHolder as? ViewHolder)?.isItemDragging = true
+				viewHolder.itemView.elevation = 8f
+			}
+		}
+
+		override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+			super.clearView(recyclerView, viewHolder)
+			onDragStateChanged(false)
+			viewHolder.itemView.elevation = 0f
+			(viewHolder as? ViewHolder)?.isItemDragging = false
+
+			val from = dragStartPosition
+			val to = viewHolder.bindingAdapterPosition
+
+			dragStartPosition = RecyclerView.NO_POSITION
+			draggingPosition = RecyclerView.NO_POSITION
+			dragItems = null
+
+			refreshBoundItems()
+
+			if (from != RecyclerView.NO_POSITION && to != RecyclerView.NO_POSITION && from != to) {
+				onMove(from, to)
+			}
+		}
+
+		override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
+	}
+
+	fun update(
+		currentIndex: Int,
+		totalCount: Int,
+		currentSongId: String?,
+		isPaused: Boolean,
+		downloadedSongs: Map<String, String>,
+		onPlay: (Int) -> Unit,
+		onRemove: (Int) -> Unit,
+		onMove: (Int, Int) -> Unit
+	) {
+		this.onPlay = onPlay
+		this.onRemove = onRemove
+		this.onMove = onMove
+
+		val songChanged = this.currentSongId != currentSongId
+		val stateChanged = this.currentIndex != currentIndex ||
+			this.totalCount != totalCount ||
+			this.isPaused != isPaused ||
+			this.downloadedSongs != downloadedSongs
+		this.currentIndex = currentIndex
+		this.totalCount = totalCount
+		this.currentSongId = currentSongId
+		this.isPaused = isPaused
+		this.downloadedSongs = downloadedSongs
+
+		if (stateChanged) refreshBoundItems()
+		if (songChanged && currentIndex >= 0) {
+			scrollToCurrentPending = true
+			scrollToCurrent()
+		}
+	}
+
+	private fun scrollToCurrent() {
+		val recyclerView = recyclerView ?: return
+		val count = itemCount
+		if (count == 0) return
+		scrollToCurrentPending = false
+		val target = currentIndex.coerceIn(0, count - 1)
+		recyclerView.post { recyclerView.scrollToPosition(target) }
+	}
+
+	private fun songAt(position: Int): QueueSong? =
+		dragItems?.getOrNull(position) ?: getItem(position)
+
+	private fun refreshBoundItems() {
+		val recyclerView = recyclerView ?: return
+		for (i in 0 until recyclerView.childCount) {
+			val holder = recyclerView.getChildViewHolder(recyclerView.getChildAt(i)) as? ViewHolder
+				?: continue
+			val position = holder.bindingAdapterPosition
+			if (position == RecyclerView.NO_POSITION) continue
+			holder.boundIndex = position
+			holder.boundCount = totalCount
+			holder.setPosition(position, currentIndex, isPaused)
+			holder.isDownloaded = songAt(position)
+				?.let { downloadedSongs.containsKey(it.id) } ?: false
+		}
+	}
+
+	override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+		val composeView = ComposeView(parent.context)
+		return ViewHolder(composeView)
+	}
+
+	override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+		val song = songAt(position) ?: return
+		holder.boundIndex = position
+		holder.boundCount = totalCount
+		holder.setPosition(position, currentIndex, isPaused)
+		holder.isDownloaded = downloadedSongs.containsKey(song.id)
+		holder.isItemDragging = draggingPosition == position
+		holder.view.setContent {
+			val liveIndex = holder.boundIndex.takeIf { it != RecyclerView.NO_POSITION } ?: position
+			QueueScreenItem(
+				index = liveIndex,
+				count = holder.boundCount,
+				song = song,
+				isPlaying = holder.isPlaying,
+				isSelected = holder.isSelected,
+				isDragging = holder.isItemDragging,
+				onDrag = {
+					onDragStateChanged(true)
+					touchHelper?.startDrag(holder)
+				},
+				onClick = {
+					holder.bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION }
+						?.let(onPlay)
+				},
+				onRemove = {
+					holder.bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION }
+						?.let(onRemove)
+				},
+				isDownloaded = holder.isDownloaded
+			)
+		}
+	}
+
+	class ViewHolder(val view: ComposeView) : RecyclerView.ViewHolder(view) {
+		var boundIndex by mutableIntStateOf(RecyclerView.NO_POSITION)
+		var boundCount by mutableIntStateOf(0)
+		var isSelected by mutableStateOf(false)
+		var isPlaying by mutableStateOf(false)
+		var isDownloaded by mutableStateOf(false)
+		var isItemDragging by mutableStateOf(false)
+
+		fun setPosition(position: Int, currentIndex: Int, isPaused: Boolean) {
+			boundIndex = position
+			isSelected = position == currentIndex
+			isPlaying = position == currentIndex && !isPaused
+		}
+	}
+
+	private companion object {
+		val QueueSongDiff = object : DiffUtil.ItemCallback<QueueSong>() {
+			// ids can repeat in the queue, so identity is the whole row
+			override fun areItemsTheSame(oldItem: QueueSong, newItem: QueueSong) =
+				oldItem == newItem
+
+			override fun areContentsTheSame(oldItem: QueueSong, newItem: QueueSong) =
+				oldItem == newItem
+		}
 	}
 }
 
@@ -437,282 +760,5 @@ private fun QueueInfoText(
 			maxLines = 1,
 			overflow = TextOverflow.Ellipsis
 		)
-	}
-}
-
-// this almost helped me, almost...
-// https://stackoverflow.com/questions/56012918/recyclerview-in-bottomsheet-not-working-as-expected
-@SuppressLint("ViewConstructor")
-private class QueueRecyclerView(
-	context: Context,
-	private val sheetState: SheetState,
-	private val setSheetGesturesEnabled: (Boolean) -> Unit
-) : RecyclerView(context) {
-	private var lastY = 0f
-	var isItemDragging = false
-
-	override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
-		if (isItemDragging) {
-			parent?.requestDisallowInterceptTouchEvent(true)
-			setSheetGesturesEnabled(false)
-			return super.onInterceptTouchEvent(event)
-		}
-
-		when (event.actionMasked) {
-			MotionEvent.ACTION_DOWN -> {
-				lastY = event.y
-				parent?.requestDisallowInterceptTouchEvent(
-					canScrollVertically(-1) || canScrollVertically(1)
-				)
-			}
-			MotionEvent.ACTION_MOVE -> {
-				val draggingDown = event.y - lastY > 0
-				lastY = event.y
-
-				if (draggingDown && !canScrollVertically(-1)) {
-					parent?.requestDisallowInterceptTouchEvent(false)
-					setSheetGesturesEnabled(true)
-				} else {
-					setSheetGesturesEnabled(false)
-				}
-			}
-			MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
-				parent?.requestDisallowInterceptTouchEvent(false)
-		}
-		return super.onInterceptTouchEvent(event)
-	}
-
-	override fun startNestedScroll(axes: Int, type: Int): Boolean =
-		!isItemDragging && !sheetState.isAnimationRunning && super.startNestedScroll(axes, type)
-}
-
-private class QueueRecyclerAdapter(
-	private val onDragStateChanged: (Boolean) -> Unit
-) : RecyclerView.Adapter<QueueRecyclerAdapter.ViewHolder>() {
-	private var queue = emptyList<QueueSong>()
-	private var currentIndex = 0
-	private var currentSongId: String? = null
-	private var isPaused = true
-	private var downloadedSongs = emptyMap<String, String>()
-	private var onPlay: (Int) -> Unit = {}
-	private var onRemove: (Int) -> Unit = {}
-	private var onMove: (Int, Int) -> Unit = { _, _ -> }
-	private var dragStartPosition = RecyclerView.NO_POSITION
-	private var draggingPosition = RecyclerView.NO_POSITION
-	private var touchHelper: ItemTouchHelper? = null
-	private var recyclerView: RecyclerView? = null
-	var shouldScrollToCurrentIndex = false
-
-	override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
-		this.recyclerView = recyclerView
-	}
-
-	override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
-		this.recyclerView = null
-	}
-
-	val touchCallback = object : ItemTouchHelper.SimpleCallback(
-		ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0
-	) {
-		override fun onMove(
-			recyclerView: RecyclerView,
-			viewHolder: RecyclerView.ViewHolder,
-			target: RecyclerView.ViewHolder
-		): Boolean {
-			val from = viewHolder.bindingAdapterPosition
-			val to = target.bindingAdapterPosition
-			if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION || from == to) {
-				return false
-			}
-
-			val mutableQueue = queue.toMutableList()
-			mutableQueue.add(to, mutableQueue.removeAt(from))
-			queue = mutableQueue
-
-			currentIndex = when (currentIndex) {
-				from -> to
-				in (from + 1)..to -> currentIndex - 1
-				in to..<from -> currentIndex + 1
-				else -> currentIndex
-			}
-
-			draggingPosition = to
-			notifyItemMoved(from, to)
-
-			(viewHolder as? ViewHolder)?.setPosition(to, currentIndex, isPaused)
-			(target as? ViewHolder)?.setPosition(from, currentIndex, isPaused)
-
-			return true
-		}
-
-		override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
-			super.onSelectedChanged(viewHolder, actionState)
-			if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && viewHolder != null) {
-				onDragStateChanged(true)
-				dragStartPosition = viewHolder.bindingAdapterPosition
-				draggingPosition = dragStartPosition
-				(viewHolder as? ViewHolder)?.isItemDragging = true
-				viewHolder.itemView.elevation = 8f
-			}
-		}
-
-		override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
-			super.clearView(recyclerView, viewHolder)
-			onDragStateChanged(false)
-			viewHolder.itemView.elevation = 0f
-			(viewHolder as? ViewHolder)?.isItemDragging = false
-
-			val from = dragStartPosition
-			val to = viewHolder.bindingAdapterPosition
-
-			dragStartPosition = RecyclerView.NO_POSITION
-			draggingPosition = RecyclerView.NO_POSITION
-
-			refreshBoundItems()
-
-			if (from != RecyclerView.NO_POSITION && to != RecyclerView.NO_POSITION && from != to) {
-				onMove(from, to)
-			}
-		}
-
-		override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
-	}
-
-	fun attachTouchHelper(touchHelper: ItemTouchHelper) {
-		this.touchHelper = touchHelper
-	}
-
-	private fun singleRemovalIndex(old: List<QueueSong>, new: List<QueueSong>): Int? {
-		if (old.size != new.size + 1) return null
-		val removed = new.indices.firstOrNull { old[it] != new[it] } ?: (old.size - 1)
-		val isRemoval = old.subList(0, removed) == new.subList(0, removed) &&
-			old.subList(removed + 1, old.size) == new.subList(removed, new.size)
-		return removed.takeIf { isRemoval }
-	}
-
-	private fun refreshBoundItems() {
-		val recyclerView = recyclerView ?: return
-		for (i in 0 until recyclerView.childCount) {
-			val holder = recyclerView.getChildViewHolder(recyclerView.getChildAt(i)) as? ViewHolder
-				?: continue
-			val position = holder.bindingAdapterPosition
-			if (position == RecyclerView.NO_POSITION || position !in queue.indices) continue
-			holder.boundIndex = position
-			holder.boundCount = queue.size
-			holder.setPosition(position, currentIndex, isPaused)
-			holder.isDownloaded = downloadedSongs.containsKey(queue[position].id)
-		}
-	}
-
-	@SuppressLint("NotifyDataSetChanged")
-	fun update(
-		queue: List<QueueSong>,
-		currentIndex: Int,
-		currentSongId: String?,
-		isPaused: Boolean,
-		downloadedSongs: Map<String, String>,
-		onPlay: (Int) -> Unit,
-		onRemove: (Int) -> Unit,
-		onMove: (Int, Int) -> Unit
-	) {
-		this.onPlay = onPlay
-		this.onRemove = onRemove
-		this.onMove = onMove
-
-		if (draggingPosition != RecyclerView.NO_POSITION) return
-
-		val queueChanged = this.queue != queue
-		val itemStateChanged =
-			this.currentIndex != currentIndex ||
-				this.isPaused != isPaused ||
-				this.downloadedSongs != downloadedSongs
-		shouldScrollToCurrentIndex = this.currentSongId != currentSongId
-		val removedIndex = if (queueChanged && queue.isNotEmpty()) {
-			singleRemovalIndex(this.queue, queue)
-		} else {
-			null
-		}
-
-		this.currentIndex = currentIndex
-		this.currentSongId = currentSongId
-		this.isPaused = isPaused
-		this.downloadedSongs = downloadedSongs
-
-		when {
-			removedIndex != null -> {
-				// keep the already bound list items instead of rebinding everything
-				this.queue = queue
-				notifyItemRemoved(removedIndex)
-				recyclerView?.post { refreshBoundItems() }
-			}
-
-			queueChanged -> {
-				this.queue = queue
-				notifyDataSetChanged()
-			}
-
-			itemStateChanged -> refreshBoundItems()
-		}
-	}
-
-	override fun getItemCount() = if (queue.isEmpty()) 1 else queue.size
-
-	override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-		val composeView = ComposeView(parent.context)
-		return ViewHolder(composeView)
-	}
-
-	override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-		if (queue.isEmpty()) {
-			holder.view.setContent {
-				ContentUnavailable(label = stringResource(R.string.info_no_queue))
-			}
-			return
-		}
-		val song = queue[position]
-		holder.boundIndex = position
-		holder.boundCount = queue.size
-		holder.setPosition(position, currentIndex, isPaused)
-		holder.isDownloaded = downloadedSongs.containsKey(song.id)
-		holder.isItemDragging = draggingPosition == position
-		holder.view.setContent {
-			val liveIndex = holder.boundIndex.takeIf { it != RecyclerView.NO_POSITION } ?: position
-			QueueScreenItem(
-				index = liveIndex,
-				count = holder.boundCount,
-				song = song,
-				isPlaying = holder.isPlaying,
-				isSelected = holder.isSelected,
-				isDragging = holder.isItemDragging,
-				onDrag = {
-					onDragStateChanged(true)
-					touchHelper?.startDrag(holder)
-				},
-				onClick = {
-					holder.bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION }
-						?.let(onPlay)
-				},
-				onRemove = {
-					holder.bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION }
-						?.let(onRemove)
-				},
-				isDownloaded = holder.isDownloaded
-			)
-		}
-	}
-
-	class ViewHolder(val view: ComposeView) : RecyclerView.ViewHolder(view) {
-		var boundIndex by mutableIntStateOf(RecyclerView.NO_POSITION)
-		var boundCount by mutableIntStateOf(0)
-		var isSelected by mutableStateOf(false)
-		var isPlaying by mutableStateOf(false)
-		var isDownloaded by mutableStateOf(false)
-		var isItemDragging by mutableStateOf(false)
-
-		fun setPosition(position: Int, currentIndex: Int, isPaused: Boolean) {
-			boundIndex = position
-			isSelected = position == currentIndex
-			isPlaying = position == currentIndex && !isPaused
-		}
 	}
 }

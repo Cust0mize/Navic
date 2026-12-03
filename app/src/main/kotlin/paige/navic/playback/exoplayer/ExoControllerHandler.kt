@@ -46,6 +46,7 @@ import paige.navic.domain.model.DomainSongArtist
 import paige.navic.domain.model.settings.ExplicitContentPlayback
 import paige.navic.domain.model.settings.ReplayGainMode
 import paige.navic.domain.repository.SongRepository
+import paige.navic.domain.repository.QueueRepository
 import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource.Companion.HQ_ARTWORK_SIZE
@@ -81,6 +82,7 @@ class ExoControllerHandler(
 	private val retainQueueSongs: (Collection<String>) -> Unit,
 	private val albumDao: AlbumDao,
 	private val songRepository: SongRepository,
+	private val queueRepository: QueueRepository,
 	private val requestAutoFill: () -> Unit
 ) : Player.Listener {
 	private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -166,7 +168,7 @@ class ExoControllerHandler(
 	 */
 	private fun skipUnavailableSong() {
 		val state = state.value
-		val queue = state.activeQueue
+		val queue = state.activeQueue(queueRepository.songs.value)
 
 		val currentIdx = state.activeIndex
 		if (currentIdx !in queue.indices) return
@@ -216,6 +218,8 @@ class ExoControllerHandler(
 		val currentId = mediaIds.getOrNull(index)
 		val currentSong = currentId?.let(queueSongForId)?.toDomainSong()
 
+		queueRepository.update(mediaIds, queue)
+
 		resolveQueueSongs(mediaIds)
 		if (currentId != null && currentSong == null) {
 			resolveCurrentSong(currentId)
@@ -226,6 +230,7 @@ class ExoControllerHandler(
 		} else {
 			emptyList()
 		}
+		queueRepository.setShuffle(controller.shuffleModeEnabled, shuffleOrder)
 
 		val derivedCollection = currentSong?.let { song ->
 			val stateCollection = state.value.currentCollection
@@ -240,7 +245,7 @@ class ExoControllerHandler(
 
 		state.update { current ->
 			current.copy(
-				queue = queue,
+				queueSize = mediaIds.size,
 				currentIndex = index,
 				currentSong = currentSong,
 				currentCollection = derivedCollection ?: current.currentCollection,
@@ -364,9 +369,9 @@ class ExoControllerHandler(
 
 	private fun baseOrder(current: PlayerUiState): List<Int> =
 		current.shuffleOrder
-			.takeIf { isValidOrder(it, current.queue.size) }
+			.takeIf { isValidOrder(it, current.queueSize) }
 			?: shuffledOrder(
-				current.queue.size,
+				current.queueSize,
 				current.currentIndex.coerceAtLeast(0)
 			)
 
@@ -374,9 +379,10 @@ class ExoControllerHandler(
 		val current = state.value
 		if (!current.isShuffleEnabled || count <= 0) return null
 
-		if (current.queue.isEmpty()) {
+		if (current.queueSize == 0) {
 			val order = shuffledOrder(count, 0)
 			state.update { it.copy(shuffleOrder = order) }
+			queueRepository.setShuffle(true, order)
 			return order
 		}
 		val base = baseOrder(current)
@@ -389,6 +395,7 @@ class ExoControllerHandler(
 			addAll(displayInsert, (insertAt until insertAt + count).toList())
 		}
 		state.update { it.copy(shuffleOrder = order) }
+		queueRepository.setShuffle(true, order)
 		return order
 	}
 
@@ -399,6 +406,7 @@ class ExoControllerHandler(
 			add(toIndex, removeAt(fromIndex))
 		}
 		state.update { it.copy(shuffleOrder = order) }
+		queueRepository.setShuffle(true, order)
 		pushOrder(order)
 	}
 
@@ -554,7 +562,10 @@ class ExoControllerHandler(
 				if (preferenceManager.replayGainMode != ReplayGainMode.Dynamic) {
 					applyGainMode(preferenceManager.replayGainMode)
 				} else {
-					if (state.value.queue.all { it.albumId == currentSong.albumId }) {
+					if (queueRepository.songs.value.let { queue ->
+							queue.isNotEmpty() && queue.all { it.albumId == currentSong.albumId }
+						}
+					) {
 						applyGainMode(ReplayGainMode.Album)
 					} else {
 						applyGainMode(ReplayGainMode.Track)

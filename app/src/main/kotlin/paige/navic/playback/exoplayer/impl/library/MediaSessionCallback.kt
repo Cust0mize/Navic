@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import paige.navic.domain.repository.PlayerStateRepository
+import paige.navic.domain.repository.QueueRepository
 import paige.navic.playback.exoplayer.ExoStateHolder.Companion.COMMAND_REPEAT
 import paige.navic.playback.exoplayer.ExoStateHolder.Companion.COMMAND_SHUFFLE
 import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
@@ -30,6 +31,7 @@ import paige.navic.playback.exoplayer.toMediaItem
 @OptIn(UnstableApi::class)
 internal class MediaSessionCallback(
 	private val stateRepository: PlayerStateRepository,
+	private val queueRepository: QueueRepository,
 	private val instance: ExoPlayer,
 	private val library: AndroidAutoLibrary,
 ) : MediaLibraryService.MediaLibrarySession.Callback {
@@ -88,14 +90,19 @@ internal class MediaSessionCallback(
 				currentPosition.coerceAtLeast(0L)
 			)
 		} else {
-			val state = stateRepository.getState()
+			val saved = stateRepository.getSavedState()
+			val restored = queueRepository.loadRemapped(
+				currentIndex = saved.currentIndex,
+				shuffleOrder = saved.shuffleOrder
+			)
+			val queue = queueRepository.songs.value
 			val items = withContext(Dispatchers.Default) {
-				state.queue.map { it.toMediaItem() }
+				queue.map { it.toMediaItem() }
 			}
-			val index = state.currentIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
-			val durationMs = state.queue.getOrNull(index)?.duration?.inWholeMilliseconds ?: 0L
+			val index = restored.currentIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+			val durationMs = queue.getOrNull(index)?.duration?.inWholeMilliseconds ?: 0L
 			val positionMs = if (durationMs > 0) {
-				(state.progress * durationMs).toLong().coerceIn(0L, durationMs)
+				(saved.progress * durationMs).toLong().coerceIn(0L, durationMs)
 			} else {
 				0L
 			}
@@ -250,15 +257,20 @@ internal class MediaSessionCallback(
 						currentPosition.coerceAtLeast(0L)
 					)
 				} else {
-					val state = stateRepository.getState()
-					if (state.queue.isNotEmpty()) {
+					val saved = stateRepository.getSavedState()
+					val restored = queueRepository.loadRemapped(
+						currentIndex = saved.currentIndex,
+						shuffleOrder = saved.shuffleOrder
+					)
+					val queue = queueRepository.songs.value
+					if (queue.isNotEmpty()) {
 						val savedItems = withContext(Dispatchers.Default) {
-							state.queue.map { it.toMediaItem() }
+							queue.map { it.toMediaItem() }
 						}
-						val savedIndex = state.currentIndex.coerceIn(0, (savedItems.size - 1).coerceAtLeast(0))
-						val durationMs = state.queue.getOrNull(savedIndex)?.duration?.inWholeMilliseconds ?: 0L
+						val savedIndex = restored.currentIndex.coerceIn(0, (savedItems.size - 1).coerceAtLeast(0))
+						val durationMs = queue.getOrNull(savedIndex)?.duration?.inWholeMilliseconds ?: 0L
 						val savedPosition = if (durationMs > 0) {
-							(state.progress * durationMs).toLong().coerceIn(0L, durationMs)
+							(saved.progress * durationMs).toLong().coerceIn(0L, durationMs)
 						} else {
 							0L
 						}

@@ -13,7 +13,7 @@ import paige.navic.domain.model.DomainSongCollection
 
 @Serializable
 data class PlayerUiState(
-	val queue: List<QueueSong> = emptyList(),
+	val queueSize: Int = 0,
 	val currentSong: DomainSong? = null,
 	val currentCollection: DomainSongCollection? = null,
 	val currentIndex: Int = -1,
@@ -32,19 +32,18 @@ data class PlayerUiState(
 	val isTranscode: Boolean = false
 ) {
 	val isShuffled: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
-		isShuffleEnabled && shuffleOrder.size == queue.size &&
-			shuffleOrder.isNotEmpty() && shuffleOrder.toSet().size == queue.size &&
-			shuffleOrder.all { it in queue.indices }
-	}
-
-	val activeQueue: List<QueueSong> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-		if (isShuffled) shuffleOrder.map(queue::get) else queue
+		isShuffleEnabled && shuffleOrder.size == queueSize &&
+			shuffleOrder.isNotEmpty() && shuffleOrder.toSet().size == queueSize &&
+			shuffleOrder.all { it in 0 until queueSize }
 	}
 
 	val activeIndex: Int by lazy(LazyThreadSafetyMode.PUBLICATION) {
 		if (!isShuffled) currentIndex
 		else shuffleOrder.indexOf(currentIndex).takeIf { it >= 0 } ?: currentIndex
 	}
+
+	fun activeQueue(songs: List<QueueSong>): List<QueueSong> =
+		if (isShuffled) shuffleOrder.mapNotNull(songs::getOrNull) else songs
 
 	fun normalIndex(index: Int): Int =
 		if (isShuffled) shuffleOrder.getOrElse(index) { index } else index
