@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -24,7 +24,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -58,6 +61,7 @@ import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.nowPlaying.component.controls.NowPlayingArtworkPager
 import paige.navic.ui.screen.nowPlaying.component.rows.NowPlayingControlsRow
 import paige.navic.ui.screen.nowPlaying.viewmodel.NowPlayingViewModel
+import paige.navic.ui.screen.queue.QueueSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,9 +72,9 @@ fun NowPlayingScreen() {
 
 	val currentScreen = backStack.lastOrNull()
 	val isPlayerCurrent = currentScreen is Screen.NowPlaying
-		|| currentScreen is Screen.Queue
 		|| currentScreen is Screen.PlaybackSpeed
 		|| currentScreen is Screen.SongDetailSheet
+	var showQueue by rememberSaveable { mutableStateOf(false) }
 
 	val playerState by player.uiState.collectAsStateWithLifecycle()
 	val song = playerState.currentSong
@@ -121,7 +125,7 @@ fun NowPlayingScreen() {
 					SheetActionButton(
 						icon = Icons.Outlined.List,
 						contentDescription = stringResource(R.string.action_queue),
-						onClick = dropUnlessResumed { backStack.add(Screen.Queue) },
+						onClick = dropUnlessResumed { showQueue = true },
 						isEndRounded = true
 					)
 				}
@@ -134,7 +138,7 @@ fun NowPlayingScreen() {
 			) {
 				BlendBackground(
 					coverArtId = song?.coverArtId,
-					isPaused = playerState.isPaused || currentScreen is Screen.Queue
+					isPaused = playerState.isPaused || showQueue
 				)
 			}
 			if (!isPlayerCurrent) return@Box
@@ -226,5 +230,9 @@ fun NowPlayingScreen() {
 				}
 			}
 		}
+	}
+
+	if (showQueue) {
+		QueueSheet(onDismissRequest = { showQueue = false })
 	}
 }

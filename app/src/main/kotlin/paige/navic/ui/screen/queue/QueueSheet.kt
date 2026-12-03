@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,11 +37,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -86,6 +91,7 @@ import paige.navic.icons.outlined.PlaylistAdd
 import paige.navic.playback.PlayerRepository
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.ContentUnavailable
+import paige.navic.ui.component.sheet.ModalBottomSheet
 import paige.navic.ui.component.snackbar.NavicSnackBar
 import paige.navic.ui.component.snackbar.SwipeableSnackBarHost
 import paige.navic.ui.navigation.Screen
@@ -96,20 +102,23 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @SuppressLint("LocalContextGetResourceValueCall")
 @Composable
-fun QueueScreen() {
+fun QueueSheet(onDismissRequest: () -> Unit) {
 	val viewModel = koinViewModel<QueueViewModel>()
 	val player = koinInject<PlayerRepository>()
-	val state = player.uiState.collectAsStateWithLifecycle()
 
 	val playerState by remember(player) {
 		player.uiState
 			.map { it.copy(progress = 0f) }
 			.distinctUntilChanged()
 	}.collectAsStateWithLifecycle(
-		initialValue = state.value.copy(progress = 0f)
+		initialValue = player.uiState.value.copy(progress = 0f)
 	)
-	val sheetState = LocalSheetState.current
-	val setSheetGesturesEnabled = LocalSetSheetGesturesEnabled.current
+	val sheetState = rememberBottomSheetState(
+		initialValue = SheetValue.Hidden,
+		enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+	)
+	var sheetGesturesEnabled by remember { mutableStateOf(true) }
+	val setSheetGesturesEnabled: (Boolean) -> Unit = { sheetGesturesEnabled = it }
 
 	val downloadedSongs by viewModel.downloadedSongs.collectAsStateWithLifecycle()
 	val queue = playerState.activeQueue
@@ -144,158 +153,178 @@ fun QueueScreen() {
 		}
 	}
 
-	Box(modifier = Modifier.fillMaxSize()) {
-		Column(modifier = Modifier.fillMaxSize()) {
-			if (queue.isNotEmpty()) {
-				Row(
-					modifier = Modifier
-						.fillMaxWidth()
-						.padding(horizontal = 24.dp, vertical = 8.dp),
-					horizontalArrangement = Arrangement.SpaceBetween,
-					verticalAlignment = Alignment.CenterVertically
+	CompositionLocalProvider(
+		LocalSheetState provides sheetState,
+		LocalSetSheetGesturesEnabled provides setSheetGesturesEnabled
+	) {
+		ModalBottomSheet(
+			onDismissRequest = onDismissRequest,
+			sheetState = sheetState,
+			sheetGesturesEnabled = sheetGesturesEnabled,
+			dragHandle = {
+				Surface(
+					modifier = Modifier.padding(vertical = 5.dp),
+					color = MaterialTheme.colorScheme.primary,
+					shape = CircleShape
 				) {
-					Row(
-						modifier = Modifier
-							.weight(1f)
-							.clickable {
-								preferenceManager.queueInfoType =
-									when (preferenceManager.queueInfoType) {
-										QueueInfoType.Full -> QueueInfoType.Remaining
-										QueueInfoType.Remaining -> QueueInfoType.Full
-									}
-							},
-						verticalAlignment = Alignment.CenterVertically
-					) {
-						QueueInfoText(
-							player = player,
-							queue = queue,
-							currentIndex = playerState.activeIndex
-						)
-					}
-					Row(
-						modifier = Modifier.padding(start = 8.dp),
-						horizontalArrangement = Arrangement.spacedBy(8.dp),
-						verticalAlignment = Alignment.CenterVertically
-					) {
-						IconButton(
-							onClick = { playlistDialogShown = true },
-							colors = IconButtonDefaults.filledTonalIconButtonColors(),
-							modifier = Modifier.height(36.dp)
-						) {
-							Icon(
-								Icons.Outlined.PlaylistAdd,
-								contentDescription = stringResource(R.string.action_save_as_playlist),
-								modifier = Modifier.size(20.dp)
-							)
-						}
-						FilledTonalButton(
-							onClick = {
-								haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-								val currentSize = queue.size
-								player.clearQueue()
-								if (currentSize <= 1) {
-									backStack.remove(Screen.Queue)
-									backStack.remove(Screen.NowPlaying)
-								}
-							},
-							colors = ButtonDefaults.filledTonalButtonColors(),
-							contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-							modifier = Modifier.height(36.dp)
-						) {
-							Text(stringResource(R.string.action_clear_queue))
-						}
-					}
+					Box(Modifier.size(width = 32.dp, height = 4.dp))
 				}
 			}
-
-			AndroidView(
-				modifier = Modifier
-					.padding(horizontal = 12.dp)
-					.fillMaxSize()
-					.navigationBarsPadding()
-					.clipToBounds()
-					.systemGestureExclusion {
-						androidx.compose.ui.geometry.Rect(
-							left = 5f,
-							top = 0f,
-							right = 5f,
-							bottom = 0f
-						)
-					},
-				factory = { context ->
-					QueueRecyclerView(context, sheetState, setSheetGesturesEnabled).apply {
-						overScrollMode = View.OVER_SCROLL_NEVER
-						layoutManager = LinearLayoutManager(context)
-						isNestedScrollingEnabled = true
-						clipToOutline = true
-						addItemDecoration(object : RecyclerView.ItemDecoration() {
-							override fun getItemOffsets(
-								outRect: Rect,
-								view: View,
-								parent: RecyclerView,
-								state: RecyclerView.State
+		) {
+			Box(modifier = Modifier.fillMaxSize()) {
+				Column(modifier = Modifier.fillMaxSize()) {
+					if (queue.isNotEmpty()) {
+						Row(
+							modifier = Modifier
+								.fillMaxWidth()
+								.padding(horizontal = 24.dp, vertical = 8.dp),
+							horizontalArrangement = Arrangement.SpaceBetween,
+							verticalAlignment = Alignment.CenterVertically
+						) {
+							Row(
+								modifier = Modifier
+									.weight(1f)
+									.clickable {
+										preferenceManager.queueInfoType =
+											when (preferenceManager.queueInfoType) {
+												QueueInfoType.Full -> QueueInfoType.Remaining
+												QueueInfoType.Remaining -> QueueInfoType.Full
+											}
+									},
+								verticalAlignment = Alignment.CenterVertically
 							) {
-								if (parent.getChildAdapterPosition(view) > 0) {
-									outRect.top = (3 * resources.displayMetrics.density).toInt()
-								}
-							}
-						})
-						val adapter = QueueRecyclerAdapter(
-							onDragStateChanged = { dragging ->
-								isItemDragging = dragging
-								parent?.requestDisallowInterceptTouchEvent(dragging)
-								setSheetGesturesEnabled(!dragging)
-							}
-						)
-						this.adapter = adapter
-						val touchHelper = ItemTouchHelper(adapter.touchCallback)
-						touchHelper.attachToRecyclerView(this)
-						adapter.attachTouchHelper(touchHelper)
-					}
-				},
-				update = { recyclerView ->
-					val adapter = recyclerView.adapter as QueueRecyclerAdapter
-					adapter.update(
-						queue = queue,
-						currentIndex = playerState.activeIndex,
-						isPaused = playerState.isPaused,
-						downloadedSongs = downloadedSongs,
-						onPlay = { index ->
-							if (playerState.activeIndex != index) {
-								player.playAt(
-									index = playerState.normalIndex(index),
-									restart = true
+								QueueInfoText(
+									player = player,
+									queue = queue,
+									currentIndex = playerState.activeIndex
 								)
 							}
-						},
-						onRemove = { index ->
-							haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-							player.removeFromQueue(index)
-						},
-						onMove = { from, to ->
-							haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-							player.moveQueueItem(from, to)
-						})
-					if (adapter.shouldScrollToCurrentIndex) {
-						recyclerView.scrollToPosition(playerState.activeIndex.coerceAtLeast(0))
-						adapter.shouldScrollToCurrentIndex = false
+							Row(
+								modifier = Modifier.padding(start = 8.dp),
+								horizontalArrangement = Arrangement.spacedBy(8.dp),
+								verticalAlignment = Alignment.CenterVertically
+							) {
+								IconButton(
+									onClick = { playlistDialogShown = true },
+									colors = IconButtonDefaults.filledTonalIconButtonColors(),
+									modifier = Modifier.height(36.dp)
+								) {
+									Icon(
+										Icons.Outlined.PlaylistAdd,
+										contentDescription = stringResource(R.string.action_save_as_playlist),
+										modifier = Modifier.size(20.dp)
+									)
+								}
+								FilledTonalButton(
+									onClick = {
+										haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+										val currentSize = queue.size
+										player.clearQueue()
+										if (currentSize <= 1) {
+											backStack.remove(Screen.NowPlaying)
+										}
+									},
+									colors = ButtonDefaults.filledTonalButtonColors(),
+									contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+									modifier = Modifier.height(36.dp)
+								) {
+									Text(stringResource(R.string.action_clear_queue))
+								}
+							}
+						}
 					}
-				})
-		}
 
-		Box(
-			modifier = Modifier
-				.align(Alignment.BottomCenter)
-				.navigationBarsPadding()
-				.padding(bottom = 16.dp)
-		) {
-			SwipeableSnackBarHost(
-				hostState = snackBarState
-			) { snackBarData, offset ->
-				NavicSnackBar(
-					snackBarData = snackBarData,
-					modifier = Modifier.offset(x = offset)
-				)
+					AndroidView(
+						modifier = Modifier
+							.padding(horizontal = 12.dp)
+							.fillMaxSize()
+							.navigationBarsPadding()
+							.clipToBounds()
+							.systemGestureExclusion {
+								androidx.compose.ui.geometry.Rect(
+									left = 5f,
+									top = 0f,
+									right = 5f,
+									bottom = 0f
+								)
+							},
+						factory = { context ->
+							QueueRecyclerView(context, sheetState, setSheetGesturesEnabled).apply {
+								overScrollMode = View.OVER_SCROLL_NEVER
+								layoutManager = LinearLayoutManager(context)
+								isNestedScrollingEnabled = true
+								clipToOutline = true
+								addItemDecoration(object : RecyclerView.ItemDecoration() {
+									override fun getItemOffsets(
+										outRect: Rect,
+										view: View,
+										parent: RecyclerView,
+										state: RecyclerView.State
+									) {
+										if (parent.getChildAdapterPosition(view) > 0) {
+											outRect.top = (3 * resources.displayMetrics.density).toInt()
+										}
+									}
+								})
+								val adapter = QueueRecyclerAdapter(
+									onDragStateChanged = { dragging ->
+										isItemDragging = dragging
+										parent?.requestDisallowInterceptTouchEvent(dragging)
+										setSheetGesturesEnabled(!dragging)
+									}
+								)
+								this.adapter = adapter
+								val touchHelper = ItemTouchHelper(adapter.touchCallback)
+								touchHelper.attachToRecyclerView(this)
+								adapter.attachTouchHelper(touchHelper)
+							}
+						},
+						update = { recyclerView ->
+							val adapter = recyclerView.adapter as QueueRecyclerAdapter
+							adapter.update(
+								queue = queue,
+								currentIndex = playerState.activeIndex,
+								currentSongId = playerState.currentSong?.id,
+								isPaused = playerState.isPaused,
+								downloadedSongs = downloadedSongs,
+								onPlay = { index ->
+									if (playerState.activeIndex != index) {
+										player.playAt(
+											index = playerState.normalIndex(index),
+											restart = true
+										)
+									}
+								},
+								onRemove = { index ->
+									haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+									player.removeFromQueue(index)
+								},
+								onMove = { from, to ->
+									haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+									player.moveQueueItem(from, to)
+								})
+							if (adapter.shouldScrollToCurrentIndex) {
+								recyclerView.scrollToPosition(playerState.activeIndex.coerceAtLeast(0))
+								adapter.shouldScrollToCurrentIndex = false
+							}
+						})
+				}
+
+				Box(
+					modifier = Modifier
+						.align(Alignment.BottomCenter)
+						.navigationBarsPadding()
+						.padding(bottom = 16.dp)
+				) {
+					SwipeableSnackBarHost(
+						hostState = snackBarState
+					) { snackBarData, offset ->
+						NavicSnackBar(
+							snackBarData = snackBarData,
+							modifier = Modifier.offset(x = offset)
+						)
+					}
+				}
 			}
 		}
 	}
@@ -453,6 +482,7 @@ private class QueueRecyclerAdapter(
 ) : RecyclerView.Adapter<QueueRecyclerAdapter.ViewHolder>() {
 	private var queue = emptyList<QueueSong>()
 	private var currentIndex = 0
+	private var currentSongId: String? = null
 	private var isPaused = true
 	private var downloadedSongs = emptyMap<String, String>()
 	private var onPlay: (Int) -> Unit = {}
@@ -461,8 +491,16 @@ private class QueueRecyclerAdapter(
 	private var dragStartPosition = RecyclerView.NO_POSITION
 	private var draggingPosition = RecyclerView.NO_POSITION
 	private var touchHelper: ItemTouchHelper? = null
+	private var recyclerView: RecyclerView? = null
 	var shouldScrollToCurrentIndex = false
 
+	override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+		this.recyclerView = recyclerView
+	}
+
+	override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+		this.recyclerView = null
+	}
 
 	val touchCallback = object : ItemTouchHelper.SimpleCallback(
 		ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0
@@ -492,8 +530,8 @@ private class QueueRecyclerAdapter(
 			draggingPosition = to
 			notifyItemMoved(from, to)
 
-			(viewHolder as? ViewHolder)?.boundIndex = to
-			(target as? ViewHolder)?.boundIndex = from
+			(viewHolder as? ViewHolder)?.setPosition(to, currentIndex, isPaused)
+			(target as? ViewHolder)?.setPosition(from, currentIndex, isPaused)
 
 			return true
 		}
@@ -521,13 +559,7 @@ private class QueueRecyclerAdapter(
 			dragStartPosition = RecyclerView.NO_POSITION
 			draggingPosition = RecyclerView.NO_POSITION
 
-			for (i in 0 until recyclerView.childCount) {
-				val child = recyclerView.getChildAt(i)
-				val holder = recyclerView.getChildViewHolder(child) as? ViewHolder
-				if (holder != null && holder.bindingAdapterPosition != RecyclerView.NO_POSITION) {
-					holder.boundIndex = holder.bindingAdapterPosition
-				}
-			}
+			refreshBoundItems()
 
 			if (from != RecyclerView.NO_POSITION && to != RecyclerView.NO_POSITION && from != to) {
 				onMove(from, to)
@@ -541,10 +573,33 @@ private class QueueRecyclerAdapter(
 		this.touchHelper = touchHelper
 	}
 
+	private fun singleRemovalIndex(old: List<QueueSong>, new: List<QueueSong>): Int? {
+		if (old.size != new.size + 1) return null
+		val removed = new.indices.firstOrNull { old[it] != new[it] } ?: (old.size - 1)
+		val isRemoval = old.subList(0, removed) == new.subList(0, removed) &&
+			old.subList(removed + 1, old.size) == new.subList(removed, new.size)
+		return removed.takeIf { isRemoval }
+	}
+
+	private fun refreshBoundItems() {
+		val recyclerView = recyclerView ?: return
+		for (i in 0 until recyclerView.childCount) {
+			val holder = recyclerView.getChildViewHolder(recyclerView.getChildAt(i)) as? ViewHolder
+				?: continue
+			val position = holder.bindingAdapterPosition
+			if (position == RecyclerView.NO_POSITION || position !in queue.indices) continue
+			holder.boundIndex = position
+			holder.boundCount = queue.size
+			holder.setPosition(position, currentIndex, isPaused)
+			holder.isDownloaded = downloadedSongs.containsKey(queue[position].id)
+		}
+	}
+
 	@SuppressLint("NotifyDataSetChanged")
 	fun update(
 		queue: List<QueueSong>,
 		currentIndex: Int,
+		currentSongId: String?,
 		isPaused: Boolean,
 		downloadedSongs: Map<String, String>,
 		onPlay: (Int) -> Unit,
@@ -562,17 +617,32 @@ private class QueueRecyclerAdapter(
 			this.currentIndex != currentIndex ||
 				this.isPaused != isPaused ||
 				this.downloadedSongs != downloadedSongs
+		shouldScrollToCurrentIndex = this.currentSongId != currentSongId
+		val removedIndex = if (queueChanged && queue.isNotEmpty()) {
+			singleRemovalIndex(this.queue, queue)
+		} else {
+			null
+		}
 
-		shouldScrollToCurrentIndex = this.currentIndex != currentIndex
 		this.currentIndex = currentIndex
+		this.currentSongId = currentSongId
 		this.isPaused = isPaused
 		this.downloadedSongs = downloadedSongs
 
-		if (queueChanged) {
-			this.queue = queue
-			notifyDataSetChanged()
-		} else if (itemStateChanged) {
-			notifyItemRangeChanged(0, itemCount)
+		when {
+			removedIndex != null -> {
+				// keep the already bound list items instead of rebinding everything
+				this.queue = queue
+				notifyItemRemoved(removedIndex)
+				recyclerView?.post { refreshBoundItems() }
+			}
+
+			queueChanged -> {
+				this.queue = queue
+				notifyDataSetChanged()
+			}
+
+			itemStateChanged -> refreshBoundItems()
 		}
 	}
 
@@ -590,17 +660,20 @@ private class QueueRecyclerAdapter(
 			}
 			return
 		}
-		holder.boundIndex = position
-		holder.isItemDragging = draggingPosition == position
 		val song = queue[position]
+		holder.boundIndex = position
+		holder.boundCount = queue.size
+		holder.setPosition(position, currentIndex, isPaused)
+		holder.isDownloaded = downloadedSongs.containsKey(song.id)
+		holder.isItemDragging = draggingPosition == position
 		holder.view.setContent {
 			val liveIndex = holder.boundIndex.takeIf { it != RecyclerView.NO_POSITION } ?: position
 			QueueScreenItem(
 				index = liveIndex,
-				count = queue.size,
+				count = holder.boundCount,
 				song = song,
-				isPlaying = currentIndex == liveIndex && !isPaused,
-				isSelected = currentIndex == liveIndex,
+				isPlaying = holder.isPlaying,
+				isSelected = holder.isSelected,
 				isDragging = holder.isItemDragging,
 				onDrag = {
 					onDragStateChanged(true)
@@ -614,13 +687,23 @@ private class QueueRecyclerAdapter(
 					holder.bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION }
 						?.let(onRemove)
 				},
-				isDownloaded = downloadedSongs.containsKey(song.id)
+				isDownloaded = holder.isDownloaded
 			)
 		}
 	}
 
 	class ViewHolder(val view: ComposeView) : RecyclerView.ViewHolder(view) {
 		var boundIndex by mutableIntStateOf(RecyclerView.NO_POSITION)
+		var boundCount by mutableIntStateOf(0)
+		var isSelected by mutableStateOf(false)
+		var isPlaying by mutableStateOf(false)
+		var isDownloaded by mutableStateOf(false)
 		var isItemDragging by mutableStateOf(false)
+
+		fun setPosition(position: Int, currentIndex: Int, isPaused: Boolean) {
+			boundIndex = position
+			isSelected = position == currentIndex
+			isPlaying = position == currentIndex && !isPaused
+		}
 	}
 }

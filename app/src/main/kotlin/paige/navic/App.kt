@@ -130,7 +130,6 @@ import paige.navic.ui.screen.lyrics.LyricsScreen
 import paige.navic.ui.screen.nowPlaying.NowPlayingScreen
 import paige.navic.ui.screen.nowPlaying.PlaybackSpeedScreen
 import paige.navic.ui.screen.playlist.PlaylistListScreen
-import paige.navic.ui.screen.queue.QueueScreen
 import paige.navic.ui.screen.radio.RadioListScreen
 import paige.navic.ui.screen.search.SearchScreen
 import paige.navic.ui.screen.settings.AudioEffectsScreen
@@ -554,9 +553,6 @@ private fun entryProvider(
 			val playerState by player.uiState.collectAsStateWithLifecycle()
 			val song = playerState.currentSong
 			LyricsScreen(song)
-		}
-		entry<Screen.Queue>(metadata = BottomSheetSceneStrategy.bottomSheet()) {
-			QueueScreen()
 		}
 		entry<Screen.PlaybackSpeed>(metadata = BottomSheetSceneStrategy.bottomSheet()) {
 			PlaybackSpeedScreen()
