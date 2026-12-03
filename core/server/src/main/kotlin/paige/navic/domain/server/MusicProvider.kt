@@ -8,6 +8,11 @@ package paige.navic.domain.server
 
 import paige.navic.domain.model.DomainUser
 
+data class PlaybackStream(
+	val url: String,
+	val isTranscode: Boolean
+)
+
 interface MusicProvider {
 	suspend fun ping()
 
@@ -15,12 +20,12 @@ interface MusicProvider {
 
 	suspend fun currentUser(): DomainUser
 
-	suspend fun getPlaybackStreamUrl(
+	suspend fun getPlaybackStream(
 		id: String,
 		bitrateKbps: Int = 0,
 		format: String? = null,
 		skipTranscodeDecisions: Boolean = false
-	): String
+	): PlaybackStream
 
 	fun getHlsStreamUrl(id: String, bitrateKbps: Int, format: String?): String? = null
 

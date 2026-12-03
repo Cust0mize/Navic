@@ -62,6 +62,7 @@ import paige.navic.domain.model.ServerLyricLine
 import paige.navic.domain.model.ServerLyrics
 import paige.navic.domain.server.CommandFlowServer
 import paige.navic.domain.server.MusicServer
+import paige.navic.domain.server.PlaybackStream
 import paige.navic.domain.server.PlaylistCoverServer
 import paige.navic.domain.server.RadioServer
 import paige.navic.domain.server.ServerCommand
@@ -605,12 +606,12 @@ class JellyfinMusicServer(
 		}
 	}
 
-	override suspend fun getPlaybackStreamUrl(
+	override suspend fun getPlaybackStream(
 		id: String,
 		bitrateKbps: Int,
 		format: String?,
 		skipTranscodeDecisions: Boolean
-	): String {
+	): PlaybackStream {
 		val params = mutableListOf("ApiKey=$accessToken")
 
 		if (format != null) {
@@ -622,7 +623,10 @@ class JellyfinMusicServer(
 		} else {
 			params.add("static=true")
 		}
-		return "$baseUrl/Audio/$id/stream?${params.joinToString("&")}"
+		return PlaybackStream(
+			url = "$baseUrl/Audio/$id/stream?${params.joinToString("&")}",
+			isTranscode = bitrateKbps > 0
+		)
 	}
 
 	override fun getHlsStreamUrl(id: String, bitrateKbps: Int, format: String?): String? {

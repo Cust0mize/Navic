@@ -28,7 +28,8 @@ data class PlayerUiState(
 	val playbackBitrate: Int? = null,
 	val playbackBitDepth: Int? = null,
 	val playbackSampleRate: Int? = null,
-	val playbackMimeType: String? = null
+	val playbackMimeType: String? = null,
+	val isTranscode: Boolean = false
 ) {
 	val isShuffled: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
 		isShuffleEnabled && shuffleOrder.size == queue.size &&

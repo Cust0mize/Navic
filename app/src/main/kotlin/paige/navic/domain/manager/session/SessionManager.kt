@@ -25,6 +25,7 @@ import paige.navic.domain.server.LibraryIndexer
 import paige.navic.domain.server.MusicProvider
 import paige.navic.domain.server.MusicProviderFactory
 import paige.navic.domain.server.MusicServer
+import paige.navic.domain.server.PlaybackStream
 import paige.navic.domain.server.PlaylistCoverServer
 import paige.navic.domain.server.RadioServer
 import paige.navic.domain.server.RemoteMusicServerFactory
@@ -56,7 +57,7 @@ class SessionManager(
 	private val providerFactory: MusicProviderFactory,
 	private val remoteFactory: RemoteMusicServerFactory
 ) {
-	val ttlLruCache = TTLLruCache<String, String>(
+	val ttlLruCache = TTLLruCache<String, PlaybackStream>(
 		maxSize = 500,
 		defaultTtlMillis = 30.minutes.toLong(DurationUnit.MILLISECONDS)
 	)

@@ -39,6 +39,7 @@ import paige.navic.domain.server.AuthorizationData
 import paige.navic.domain.server.LibraryIndexProgress
 import paige.navic.domain.server.LibraryIndexer
 import paige.navic.domain.server.MusicProvider
+import paige.navic.domain.server.PlaybackStream
 import paige.navic.domain.server.PlayHistoryRecorder
 import paige.navic.domain.server.RadioServer
 import paige.navic.domain.server.ServerException
@@ -179,11 +180,12 @@ class LocalMusicLibrary(
 
 	override suspend fun currentUser(): DomainUser = DomainUser(username = "Local library")
 
-	override suspend fun getPlaybackStreamUrl(
+	override suspend fun getPlaybackStream(
 		id: String, bitrateKbps: Int, format: String?, skipTranscodeDecisions: Boolean
-	): String {
-		return songDao.getSongById(id)?.filePath
+	): PlaybackStream {
+		val path = songDao.getSongById(id)?.filePath
 			?: throw ServerException("Local song not found: $id")
+		return PlaybackStream(path, isTranscode = false)
 	}
 
 	override fun getCoverArtUrl(id: String, size: String?): String =

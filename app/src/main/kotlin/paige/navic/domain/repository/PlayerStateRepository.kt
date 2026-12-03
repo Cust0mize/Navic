@@ -83,7 +83,8 @@ class PlayerStateRepository(
 			playbackBitrate = restored.playbackBitrate,
 			playbackBitDepth = restored.playbackBitDepth,
 			playbackSampleRate = restored.playbackSampleRate,
-			playbackMimeType = restored.playbackMimeType
+			playbackMimeType = restored.playbackMimeType,
+			isTranscode = restored.isTranscode
 		)
 	}
 }
@@ -121,7 +122,8 @@ private fun PlayerUiState.toSavedState() = SavedPlayerState(
 	playbackBitrate = playbackBitrate,
 	playbackBitDepth = playbackBitDepth,
 	playbackSampleRate = playbackSampleRate,
-	playbackMimeType = playbackMimeType
+	playbackMimeType = playbackMimeType,
+	isTranscode = isTranscode
 )
 
 @Serializable
@@ -139,5 +141,6 @@ internal data class SavedPlayerState(
 	val playbackBitrate: Int? = null,
 	val playbackBitDepth: Int? = null,
 	val playbackSampleRate: Int? = null,
-	val playbackMimeType: String? = null
+	val playbackMimeType: String? = null,
+	val isTranscode: Boolean = false
 )

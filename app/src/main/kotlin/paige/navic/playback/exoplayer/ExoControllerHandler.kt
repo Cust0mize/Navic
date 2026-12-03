@@ -42,12 +42,10 @@ import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.model.DomainExplicitStatus
-import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongArtist
 import paige.navic.domain.model.settings.ExplicitContentPlayback
 import paige.navic.domain.model.settings.ReplayGainMode
 import paige.navic.domain.repository.SongRepository
-import paige.navic.playback.PlaybackUtils
 import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource.Companion.HQ_ARTWORK_SIZE
@@ -119,9 +117,11 @@ class ExoControllerHandler(
 					val format = audioGroups.getTrackFormat(i)
 					Logger.i("MediaPlayer", "active track format: $format")
 
-					scope.launch(Dispatchers.IO) {
+					scope.launch(Dispatchers.Main.immediate) {
 						val currentSong = state.value.currentSong
-						val isTranscoded = format.isTranscoded(currentSong?.toQueueSong())
+						val isTranscoded = PlaybackTranscodeTracker.isTranscode(
+							currentSong?.id ?: controller.currentMediaItem?.mediaId
+						)
 
 						state.update { current ->
 							current.copy(
@@ -140,7 +140,8 @@ class ExoControllerHandler(
 									format.pcmEncoding.toBitDepth()
 								} else {
 									currentSong?.bitDepth ?: format.pcmEncoding.toBitDepth()
-								}
+								},
+								isTranscode = isTranscoded
 							)
 						}
 					}
@@ -148,16 +149,6 @@ class ExoControllerHandler(
 				}
 			}
 		}
-	}
-
-	/**
-	 * the extractor reports what the server actually sent, so a container that doesn't
-	 * match the file on disk means the server transcoded it
-	 */
-	private fun Format.isTranscoded(song: QueueSong?): Boolean {
-		val sent = sampleMimeType?.let(PlaybackUtils::getPrettyFormatName) ?: return false
-		val stored = song?.fileExtension?.lowercase() ?: return false
-		return sent != stored
 	}
 
 	/**
@@ -259,7 +250,10 @@ class ExoControllerHandler(
 					controller.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE),
 				isShuffleEnabled = controller.shuffleModeEnabled,
 				shuffleOrder = shuffleOrder,
-				repeatMode = controller.repeatMode
+				repeatMode = controller.repeatMode,
+				isTranscode = PlaybackTranscodeTracker.isTranscode(
+					currentSong?.id ?: currentId
+				)
 			)
 		}
 		applyAudioGain()
@@ -290,9 +284,9 @@ class ExoControllerHandler(
 				// skip items that already carry metadata
 				val pending = chunk.filter { (index, id) ->
 					index in 0 until count &&
-							controller.getMediaItemAt(index).let {
-								it.mediaId == id && it.mediaMetadata.title == null
-							}
+						controller.getMediaItemAt(index).let {
+							it.mediaId == id && it.mediaMetadata.title == null
+						}
 				}
 				val replacements = withContext(Dispatchers.Default) {
 					pending.mapNotNull { (index, id) ->
@@ -326,8 +320,8 @@ class ExoControllerHandler(
 		scope.launch {
 			val song =
 				runCatching { songRepository.getQueueSongsByIds(listOf(mediaId)).firstOrNull() }
-				.onFailure { Logger.e("MediaPlayer", "failed to resolve song", it) }
-				.getOrNull()
+					.onFailure { Logger.e("MediaPlayer", "failed to resolve song", it) }
+					.getOrNull()
 
 			resolvingSongIds.remove(mediaId)
 
@@ -581,7 +575,7 @@ class ExoControllerHandler(
 			val currentItem = controller.currentMediaItem ?: return@withContext null
 
 			val duration = (currentItem.mediaMetadata.durationMs?.div(1000))
-					?: return@withContext null
+				?: return@withContext null
 
 			return@withContext state.value.currentSong?.let { song ->
 				val (bitrateKbps, format) = NavicDataSource.getCurrentQuality(
@@ -593,7 +587,7 @@ class ExoControllerHandler(
 						?.length()
 						?.takeIf { it > 0L }
 				}.getOrNull()
-					?: streamCacheManager.getSongFileSize(song.id)
+					?: streamCacheManager.getSongFileSize(song.id, bitrateKbps, format)
 					?: streamCacheManager.getTranscodeFileSize(song.id, bitrateKbps, format)
 					?: return@let bitrateKbps.takeIf { it > 0 }?.times(1000)
 
@@ -662,22 +656,6 @@ fun Player.effectiveDurationMs(): Long {
 		?: currentMediaItem?.mediaMetadata?.durationMs
 		?: 0L
 }
-
-fun DomainSong.toMediaItem(prefix: String? = null, artworkUri: Uri? = null): MediaItem =
-	buildMediaItem(
-		id = id,
-		title = title,
-		artistName = artistName,
-		albumTitle = albumTitle,
-		albumId = albumId,
-		coverArtId = coverArtId,
-		duration = duration,
-		filePath = filePath,
-		artists = artists,
-		albumArtists = albumArtists,
-		prefix = prefix,
-		artworkUri = artworkUri
-	)
 
 fun QueueSong.toMediaItem(prefix: String? = null): MediaItem =
 	buildMediaItem(

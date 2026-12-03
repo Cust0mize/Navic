@@ -251,7 +251,8 @@ class PlayerRepository(
 			playbackBitrate = restored.playbackBitrate,
 			playbackBitDepth = restored.playbackBitDepth,
 			playbackSampleRate = restored.playbackSampleRate,
-			playbackMimeType = restored.playbackMimeType
+			playbackMimeType = restored.playbackMimeType,
+			isTranscode = restored.isTranscode
 		)
 
 		controller.apply {

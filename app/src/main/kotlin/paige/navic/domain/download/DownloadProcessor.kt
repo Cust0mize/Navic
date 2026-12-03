@@ -180,7 +180,6 @@ class DownloadProcessor(
 			preferenceManager.downloadQuality.container
 		}
 
-		val isOriginal = container.isNullOrBlank() && bitrate <= 0
 		val extension = container?.takeIf { it.isNotBlank() } ?: song.fileExtension ?: "bin"
 		val finalPath = storageManager.getDownloadPath(
 			song.id,
@@ -191,14 +190,13 @@ class DownloadProcessor(
 
 		storageManager.deleteTempFile(finalPath)
 
-		val request = client.prepareRequest(
-			sessionManager.provider.getPlaybackStreamUrl(
-				id = song.id,
-				bitrateKbps = bitrate,
-				format = container?.takeIf { it.isNotBlank() },
-				skipTranscodeDecisions = true
-			)
-		) {
+		val stream = sessionManager.provider.getPlaybackStream(
+			id = song.id,
+			bitrateKbps = bitrate,
+			format = container?.takeIf { it.isNotBlank() },
+			skipTranscodeDecisions = true
+		)
+		val request = client.prepareRequest(stream.url) {
 			method = HttpMethod.Get
 			onDownload { bytesSentTotal, contentLength ->
 				val progress = contentLength
@@ -246,7 +244,7 @@ class DownloadProcessor(
 					1f,
 					finalPath,
 					storageManager.getFileSize(finalPath),
-					isOriginal,
+					!stream.isTranscode,
 					mimeType
 				)
 			)

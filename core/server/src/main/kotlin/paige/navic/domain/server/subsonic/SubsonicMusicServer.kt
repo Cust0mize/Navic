@@ -33,6 +33,7 @@ import paige.navic.domain.model.ServerLyrics
 import paige.navic.domain.server.ChatServer
 import paige.navic.domain.server.InvalidCredentialsException
 import paige.navic.domain.server.MusicServer
+import paige.navic.domain.server.PlaybackStream
 import paige.navic.domain.server.RadioServer
 import paige.navic.domain.server.ScrobbleProvider
 import paige.navic.domain.server.ServerException
@@ -291,23 +292,28 @@ class SubsonicMusicServer(
 		call { client.deletePlaylist(id) }
 	}
 
-	override suspend fun getPlaybackStreamUrl(
+	override suspend fun getPlaybackStream(
 		id: String,
 		bitrateKbps: Int,
 		format: String?,
 		skipTranscodeDecisions: Boolean
-	): String {
+	): PlaybackStream {
 		val directUrl = client.getStreamUrl(
 			id,
 			maxBitRate = bitrateKbps,
 			format
 		)
+		val requestedTranscode = bitrateKbps > 0 || format != null
 		// only worth asking the server when we actually asked for a transcode, this
 		// mirrors the condition NavicMediaSourceFactory uses to pick its seeking strategy
-		if (skipTranscodeDecisions || (bitrateKbps <= 0 && format == null)) return directUrl
+		if (skipTranscodeDecisions || !requestedTranscode) {
+			return PlaybackStream(directUrl, isTranscode = requestedTranscode)
+		}
 
 		val supportedFeatures = features ?: serverInfo().features
-		if (ServerFeature.TRANSCODE_DECISION !in supportedFeatures) return directUrl
+		if (ServerFeature.TRANSCODE_DECISION !in supportedFeatures) {
+			return PlaybackStream(directUrl, isTranscode = true)
+		}
 
 		val decision = call {
 			client.getTranscodeDecision(
@@ -320,14 +326,18 @@ class SubsonicMusicServer(
 			decision.canTranscode &&
 			decision.transcodeParams != null
 		return if (shouldTranscode) {
-			client.getTranscodeStreamUrl(
-				id,
-				MediaType.SONG,
-				0,
-				decision.transcodeParams!!
+			PlaybackStream(
+				client.getTranscodeStreamUrl(
+					id,
+					MediaType.SONG,
+					0,
+					decision.transcodeParams!!
+				),
+				isTranscode = true
 			)
 		} else {
-			directUrl
+			// the requested quality params still make /rest/stream transcode
+			PlaybackStream(directUrl, isTranscode = requestedTranscode)
 		}
 	}
 

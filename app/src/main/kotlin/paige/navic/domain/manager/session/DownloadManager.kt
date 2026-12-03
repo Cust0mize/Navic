@@ -67,6 +67,10 @@ class DownloadManager(
 	val downloadedSongs: StateFlow<Map<String, String>>
 		field = MutableStateFlow(emptyMap())
 
+	// downloads fetched through a transcode quality; a null isOriginal is treated as unknown
+	val transcodedDownloads: StateFlow<Set<String>>
+		field = MutableStateFlow(emptySet())
+
 	val unavailableSongs: StateFlow<Set<String>>
 		field = MutableStateFlow(emptySet())
 
@@ -81,6 +85,9 @@ class DownloadManager(
 			downloadDao.getDownloadedEntitiesFlow().collectLatest { downloads ->
 				downloadedSongs.value = downloads
 					.associate { it.songId to it.filePath!! }
+				transcodedDownloads.value = downloads
+					.filter { it.isOriginal == false }
+					.mapTo(mutableSetOf()) { it.songId }
 				unavailableSongs.value = downloads
 					.filter { it.filePath?.let { path -> !File(path).exists() } == true }
 					.map { it.songId }
