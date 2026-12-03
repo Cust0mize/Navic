@@ -229,6 +229,7 @@ fun ArtistDetailScreen(
 						) {
 							ArtistDetailScreenHeading(
 								artistName = state.artist.name,
+								starred = starred,
 								coverArtId = state.artist.coverArtId,
 								subtitle = state.artist.biography,
 								lastfm = state.artist.lastFmUrl,

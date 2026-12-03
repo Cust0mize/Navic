@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,13 +28,13 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
@@ -47,11 +46,10 @@ import org.koin.compose.koinInject
 import paige.navic.R
 import paige.navic.di.LocalSizeClass
 import paige.navic.domain.model.settings.ListViewMode
-import paige.navic.icons.Icons
-import paige.navic.icons.filled.Star
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.CoverArt
 import paige.navic.ui.component.common.ErrorBox
+import paige.navic.ui.component.common.StarredTitle
 import paige.navic.ui.core.UiState
 import paige.navic.ui.util.shimmerLoading
 
@@ -129,9 +127,10 @@ fun ArtGridItem(
 			modifier = Modifier.fillMaxWidth(),
 			interactionSource = interactionSource
 		)
-		Row(
+		StarredTitle(
+			starred = starred,
 			modifier = Modifier.padding(top = 6.dp),
-			horizontalArrangement = Arrangement.spacedBy(4.dp),
+			verticalAlignment = Alignment.Top
 		) {
 			Text(
 				text = title,
@@ -141,16 +140,6 @@ fun ArtGridItem(
 				maxLines = 2,
 				overflow = TextOverflow.Ellipsis
 			)
-
-			if (starred) {
-				Icon(
-					Icons.Filled.Star,
-					null,
-					modifier = Modifier
-						.padding(top = 2.dp)
-						.size(16.dp)
-				)
-			}
 		}
 		subtitle?.let {
 			Text(

@@ -9,15 +9,11 @@ package paige.navic.ui.screen.collection.component
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,9 +33,8 @@ import paige.navic.di.LocalSharedTransitionScope
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainPlaylist
 import paige.navic.domain.model.DomainSongCollection
-import paige.navic.icons.Icons
-import paige.navic.icons.filled.Star
 import paige.navic.ui.component.common.CoverArt
+import paige.navic.ui.component.common.StarredTitle
 import paige.navic.ui.navigation.Screen
 import paige.navic.ui.util.EmphasizedDecelerateEasing
 
@@ -91,23 +86,15 @@ fun CollectionDetailScreenHeadingRow(
 				.alpha(titleAlpha),
 			horizontalAlignment = Alignment.CenterHorizontally
 		) {
-			Row(
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(4.dp),
+			StarredTitle(
+				starred = (collection as? DomainAlbum)?.starredAt != null
 			) {
 				Text(
 					text = collection.name ?: "[unknown album]",
 					style = MaterialTheme.typography.headlineSmall,
 					textAlign = TextAlign.Center,
-					modifier = Modifier
+					modifier = Modifier.weight(1f, fill = false)
 				)
-				if ((collection as? DomainAlbum)?.starredAt != null) {
-					Icon(
-						Icons.Filled.Star,
-						null,
-						modifier = Modifier.size(16.dp)
-					)
-				}
 			}
 			val subtitle = when (collection) {
 				is DomainAlbum -> collection.displayArtist ?: collection.artistName
