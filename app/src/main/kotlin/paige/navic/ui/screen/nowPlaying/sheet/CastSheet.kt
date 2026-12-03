@@ -174,16 +174,20 @@ fun CastSheet(
 				modifier = Modifier.fillMaxWidth()
 			) {
 				(connectionState as? FCastConnectionState.Connected)?.let { (device) ->
-					SegmentedListItem(
-						content = { Text(device.name) },
-						supportingContent = { Text(stringResource(R.string.info_cast_connected)) },
-						leadingContent = { Icon(Icons.Outlined.VolumeUp, null) },
-						colors = SegmentedListItemDefaults.segmentedTonalColors()
-					)
-					VolumeSlider(
-						state = volumeSliderState,
-						onValueChange = { fcastManager.setVolume(it.toDouble()) }
-					)
+					Column(
+						verticalArrangement = Arrangement.spacedBy(16.dp)
+					) {
+						SegmentedListItem(
+							content = { Text(device.name) },
+							supportingContent = { Text(stringResource(R.string.info_cast_connected)) },
+							leadingContent = { Icon(Icons.Outlined.VolumeUp, null) },
+							colors = SegmentedListItemDefaults.segmentedTonalColors()
+						)
+						VolumeSlider(
+							state = volumeSliderState,
+							onValueChange = { fcastManager.setVolume(it.toDouble()) }
+						)
+					}
 				}
 			}
 
