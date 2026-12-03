@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  ~ Navic, a Subsonic music streaming app for Android
-  ~ Copyright (c) 2026 paige
+  ~ Navic - https://codeberg.org/paige/Navic
+  ~ Copyright (c) 2026 paige & contributors
   ~ SPDX-License-Identifier: GPL-3.0-only
   --><resources>
     <string name="option_equalizer">Equaliser</string>
@@ -13,4 +13,5 @@
     <string name="subtitle_bottom_app_bar">Customise the bottom bar &amp; mini player</string>
     <string name="title_sync_control">Synchronisation control</string>
     <string name="subtitle_playback">Audio effects &amp; behaviour, scrobbling</string>
+	<string name="title_behaviour">Behaviour</string>
 </resources>

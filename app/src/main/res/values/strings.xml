@@ -15,7 +15,7 @@
 	<string name="title_settings">Settings</string>
 	<string name="title_search">Search</string>
 	<string name="title_appearance">Appearance</string>
-	<string name="title_behaviour">Behaviour</string>
+	<string name="title_behaviour">Behavior</string>
 	<string name="title_now_playing">Now Playing</string>
 	<string name="title_bottom_app_bar">Bottom Bar</string>
 	<string name="title_playback">Playback</string>
@@ -108,7 +108,7 @@
 	<string name="subtitle_appearance">Themes, colors, layout, app icon</string>
 	<string name="subtitle_now_playing">Customize the now playing &amp; lyrics views</string>
 	<string name="subtitle_bottom_app_bar">Customize the bottom bar &amp; mini player</string>
-	<string name="subtitle_playback">Audio effects &amp; behaviour, scrobbling</string>
+	<string name="subtitle_playback">Audio effects &amp; behavior, scrobbling</string>
 	<string name="subtitle_data_storage">Syncing, caching, data usage</string>
 	<string name="subtitle_trigger_sync">Update the local database of your music library</string>
 	<string name="subtitle_pending_actions">%1$d items waiting for network</string>
