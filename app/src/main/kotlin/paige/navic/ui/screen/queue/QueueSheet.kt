@@ -86,6 +86,7 @@ import paige.navic.di.LocalSheetState
 import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.model.settings.QueueInfoType
 import paige.navic.domain.model.snackbars.SnackBarEvent
+import paige.navic.domain.repository.PlayerStateRepository
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.PlaylistAdd
 import paige.navic.playback.PlayerRepository
@@ -106,14 +107,22 @@ import kotlin.time.Duration.Companion.milliseconds
 fun QueueSheet(onDismissRequest: () -> Unit) {
 	val viewModel = koinViewModel<QueueViewModel>()
 	val player = koinInject<PlayerRepository>()
+	val lastState = koinInject<PlayerStateRepository>()
+
+	var initialState by remember(player) {
+		mutableStateOf<PlayerUiState?>(null)
+	}
+
+	LaunchedEffect(player, lastState) {
+		initialState = lastState.getState()
+	}
 
 	val playerState by remember(player) {
 		player.uiState
-			.map { it.copy(progress = 0f) }
-			.distinctUntilChanged()
 	}.collectAsStateWithLifecycle(
-		initialValue = PlayerUiState()
+		initialValue = initialState ?: PlayerUiState()
 	)
+
 	val sheetState = rememberBottomSheetState(
 		initialValue = SheetValue.Hidden,
 		enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
