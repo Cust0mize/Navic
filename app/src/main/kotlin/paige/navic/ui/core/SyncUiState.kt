@@ -28,6 +28,7 @@ enum class LoginField {
 sealed class LoginEvent {
 	object Loading: LoginEvent()
 	object Success : LoginEvent()
+	object Cancelled : LoginEvent()
 	object InvalidCredentials : LoginEvent()
 	data class ValidationFailed(val field: LoginField) : LoginEvent()
 	data class Error(val error: Exception) : LoginEvent()

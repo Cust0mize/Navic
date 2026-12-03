@@ -7,11 +7,10 @@
 package paige.navic.domain.server.local
 
 import android.content.Context
-import android.os.Build
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import org.oxycblt.musikr.Config
@@ -36,40 +35,48 @@ import org.oxycblt.musikr.tag.interpret.Naming
 import org.oxycblt.musikr.tag.interpret.Separators
 import paige.navic.database.dao.SongDao
 import paige.navic.domain.model.DomainUser
+import paige.navic.domain.server.AuthorizationData
 import paige.navic.domain.server.LibraryIndexProgress
 import paige.navic.domain.server.LibraryIndexer
 import paige.navic.domain.server.MusicProvider
+import paige.navic.domain.server.PlaybackStream
 import paige.navic.domain.server.PlayHistoryRecorder
+import paige.navic.domain.server.RadioServer
 import paige.navic.domain.server.ServerException
 import paige.navic.domain.server.ServerInfo
 import paige.navic.domain.server.ServerType
 import paige.navic.domain.server.SyncProgressMessage
+import paige.navic.util.PlatformSupport
 import java.io.File
 
 class LocalMusicLibrary(
 	private val context: Context,
 	folderUris: List<String>,
+	private val excludedFolderUris: List<String> = emptyList(),
+	private val separators: String = AuthorizationData.LocalFolders.DEFAULT_SEPARATORS,
 	private val mutableCache: MutableCache,
 	private val storedPlaylists: StoredPlaylists,
 	private val libraryWriter: LibraryWriter,
 	private val playHistoryRecorder: PlayHistoryRecorder,
 	private val songDao: SongDao,
-	private val coverDir: File
-) : MusicProvider, LibraryIndexer, PlayHistoryRecorder by playHistoryRecorder {
+	private val coverDir: File,
+	private val radioServer: RadioServer
+) : MusicProvider, LibraryIndexer, PlayHistoryRecorder by playHistoryRecorder, RadioServer by radioServer {
 	private val folderUris = folderUris.distinct()
 
-	override fun index(): Flow<LibraryIndexProgress> = flow {
-		emit(
+	override fun index(): Flow<LibraryIndexProgress> = channelFlow {
+		send(
 			LibraryIndexProgress(
 				progress = 0.05f, message = SyncProgressMessage.Indexing
 			)
 		)
 
-		Musikr.new(context, buildConfig()).run { progress ->
+		val config = buildConfig()
+		Musikr.new(context, config).run { progress ->
 			if (progress is IndexingProgress.Songs && progress.explored > 0) {
 				val fraction = (progress.loaded.toFloat() / progress.explored).coerceIn(0f, 1f)
 
-				emit(
+				send(
 					LibraryIndexProgress(
 						progress = 0.05f + fraction * 0.85f, message = SyncProgressMessage.Indexing
 					)
@@ -77,13 +84,13 @@ class LocalMusicLibrary(
 			}
 		}
 
-		emit(
+		send(
 			LibraryIndexProgress(
 				progress = 0.95f, message = SyncProgressMessage.Saved
 			)
 		)
 
-		emit(
+		send(
 			LibraryIndexProgress(
 				progress = 1f, message = SyncProgressMessage.Finished
 			)
@@ -91,8 +98,14 @@ class LocalMusicLibrary(
 	}.flowOn(Dispatchers.IO)
 
 	private suspend fun buildConfig(): Config {
-		val directRoots = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+		val directRoots = if (PlatformSupport.DIRECT_FILE_ACCESS_PREFERRED) {
 			folderUris.mapNotNull { value ->
+				value.toUri().takeIf { it.scheme == "file" }?.path?.let(::File)
+			}
+		} else emptyList()
+
+		val directExcludes = if (PlatformSupport.DIRECT_FILE_ACCESS_PREFERRED) {
+			excludedFolderUris.mapNotNull { value ->
 				value.toUri().takeIf { it.scheme == "file" }?.path?.let(::File)
 			}
 		} else emptyList()
@@ -103,9 +116,14 @@ class LocalMusicLibrary(
 			else Location.Unopened.from(context, uri).open(context)
 		}
 
+		val excludedLocations = excludedFolderUris.mapNotNull { value ->
+			val uri = value.toUri()
+			if (uri.scheme == "file") null else Location.Unopened.from(context, uri)
+		}
+
 		val filesystems = buildList {
 			if (directRoots.isNotEmpty()) {
-				add(DirectFileSystem.from(directRoots))
+				add(DirectFileSystem.from(directRoots, directExcludes))
 			}
 
 			if (locations.isNotEmpty()) {
@@ -113,7 +131,7 @@ class LocalMusicLibrary(
 					SAF.from(
 						context, SAF.Query(
 							source = locations,
-							exclude = emptyList(),
+							exclude = excludedLocations,
 							withHidden = false,
 							multithread = true
 						)
@@ -151,7 +169,7 @@ class LocalMusicLibrary(
 				storedPlaylists = storedPlaylists,
 				libraryWriter = libraryWriter
 			), interpretation = Interpretation(
-				naming = Naming.simple(), separators = Separators.from(";/,&")
+				naming = Naming.simple(), separators = Separators.from(separators)
 			)
 		)
 	}
@@ -162,11 +180,12 @@ class LocalMusicLibrary(
 
 	override suspend fun currentUser(): DomainUser = DomainUser(username = "Local library")
 
-	override suspend fun getPlaybackStreamUrl(
+	override suspend fun getPlaybackStream(
 		id: String, bitrateKbps: Int, format: String?, skipTranscodeDecisions: Boolean
-	): String {
-		return songDao.getSongById(id)?.filePath
+	): PlaybackStream {
+		val path = songDao.getSongById(id)?.filePath
 			?: throw ServerException("Local song not found: $id")
+		return PlaybackStream(path, isTranscode = false)
 	}
 
 	override fun getCoverArtUrl(id: String, size: String?): String =

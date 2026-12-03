@@ -33,19 +33,19 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import paige.navic.database.dao.AlbumDao
-import paige.navic.database.entity.PlayableSongRow
+import paige.navic.database.entity.QueueSong
+import paige.navic.database.entity.toDomainSong
+import paige.navic.database.entity.toQueueSong
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.domain.manager.playback.AudioGainManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.model.DomainExplicitStatus
-import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongArtist
 import paige.navic.domain.model.settings.ExplicitContentPlayback
 import paige.navic.domain.model.settings.ReplayGainMode
 import paige.navic.domain.repository.SongRepository
-import paige.navic.playback.PlaybackUtils
 import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource.Companion.HQ_ARTWORK_SIZE
@@ -55,14 +55,14 @@ import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
 import paige.navic.playback.exoplayer.impl.library.MediaSessionCallback.Companion.SHUFFLE_ORDER_KEY
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.core.PlayerUiState
-import paige.navic.ui.core.QueueSong
-import paige.navic.ui.core.toDomainSong
 import paige.navic.util.Logger
 import java.io.File
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 internal const val ALBUM_ID_EXTRA = "paige.navic.albumId"
+
+private const val RESOLVE_CHUNK_SIZE = 500
 
 @androidx.annotation.OptIn(UnstableApi::class)
 class ExoControllerHandler(
@@ -75,10 +75,9 @@ class ExoControllerHandler(
 	private val audioGainManager: AudioGainManager,
 	private val streamCacheManager: StreamCacheManager,
 	private val connectivityManager: ConnectivityManager,
-	private val songForId: (String) -> DomainSong?,
 	private val queueSongForId: (String) -> QueueSong?,
-	private val rememberSong: (DomainSong) -> Unit,
-	private val rememberQueueSongs: (List<DomainSong>) -> Unit,
+	private val rememberSong: (QueueSong) -> Unit,
+	private val rememberQueueSongs: (List<QueueSong>) -> Unit,
 	private val retainQueueSongs: (Collection<String>) -> Unit,
 	private val albumDao: AlbumDao,
 	private val songRepository: SongRepository,
@@ -118,9 +117,11 @@ class ExoControllerHandler(
 					val format = audioGroups.getTrackFormat(i)
 					Logger.i("MediaPlayer", "active track format: $format")
 
-					scope.launch(Dispatchers.IO) {
+					scope.launch(Dispatchers.Main.immediate) {
 						val currentSong = state.value.currentSong
-						val isTranscoded = format.isTranscoded(currentSong)
+						val isTranscoded = PlaybackTranscodeTracker.isTranscode(
+							currentSong?.id ?: controller.currentMediaItem?.mediaId
+						)
 
 						state.update { current ->
 							current.copy(
@@ -139,7 +140,8 @@ class ExoControllerHandler(
 									format.pcmEncoding.toBitDepth()
 								} else {
 									currentSong?.bitDepth ?: format.pcmEncoding.toBitDepth()
-								}
+								},
+								isTranscode = isTranscoded
 							)
 						}
 					}
@@ -147,16 +149,6 @@ class ExoControllerHandler(
 				}
 			}
 		}
-	}
-
-	/**
-	 * the extractor reports what the server actually sent, so a container that doesn't
-	 * match the file on disk means the server transcoded it
-	 */
-	private fun Format.isTranscoded(song: DomainSong?): Boolean {
-		val sent = sampleMimeType?.let(PlaybackUtils::getPrettyFormatName) ?: return false
-		val stored = song?.fileExtension?.lowercase() ?: return false
-		return sent != stored
 	}
 
 	/**
@@ -222,11 +214,10 @@ class ExoControllerHandler(
 		val queue = mediaIds.mapNotNull(queueSongForId)
 		if (mediaIds.isNotEmpty()) retainQueueSongs(mediaIds)
 		val currentId = mediaIds.getOrNull(index)
-		val currentFullSong = currentId?.let(songForId)
-		val currentSong = currentFullSong ?: currentId?.let(queueSongForId)?.toDomainSong()
+		val currentSong = currentId?.let(queueSongForId)?.toDomainSong()
 
 		resolveQueueSongs(mediaIds)
-		if (currentId != null && currentFullSong == null) {
+		if (currentId != null && currentSong == null) {
 			resolveCurrentSong(currentId)
 		}
 
@@ -259,7 +250,10 @@ class ExoControllerHandler(
 					controller.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE),
 				isShuffleEnabled = controller.shuffleModeEnabled,
 				shuffleOrder = shuffleOrder,
-				repeatMode = controller.repeatMode
+				repeatMode = controller.repeatMode,
+				isTranscode = PlaybackTranscodeTracker.isTranscode(
+					currentSong?.id ?: currentId
+				)
 			)
 		}
 		applyAudioGain()
@@ -267,18 +261,52 @@ class ExoControllerHandler(
 	}
 
 	private fun resolveQueueSongs(mediaIds: List<String>) {
-		val unknownIds = mediaIds.filter { queueSongForId(it) == null && resolvingSongIds.add(it) }
-		if (unknownIds.isEmpty()) return
+		val unknown = mediaIds.withIndex()
+			.filter { (_, id) -> queueSongForId(id) == null && resolvingSongIds.add(id) }
+		if (unknown.isEmpty()) return
 
 		scope.launch {
-			val songs = runCatching { songRepository.getSongsByIds(unknownIds) }
-				.onFailure { Logger.e("MediaPlayer", "failed to resolve songs", it) }
-				.getOrDefault(emptyList())
+			// resolve in chunks so the queue fills in while playback already started
+			unknown.chunked(RESOLVE_CHUNK_SIZE).forEach { chunk ->
+				val ids = chunk.map { it.value }
+				val songs = runCatching { songRepository.getQueueSongsByIds(ids) }
+					.onFailure { Logger.e("MediaPlayer", "failed to resolve songs", it) }
+					.getOrDefault(emptyList())
 
-			resolvingSongIds.removeAll(unknownIds.toSet())
+				resolvingSongIds.removeAll(ids.toSet())
 
-			if (songs.isNotEmpty()) {
+				if (songs.isEmpty()) return@forEach
+
 				rememberQueueSongs(songs)
+
+				val songsById = songs.associateBy { it.id }
+				val count = controller.mediaItemCount
+				// skip items that already carry metadata
+				val pending = chunk.filter { (index, id) ->
+					index in 0 until count &&
+						controller.getMediaItemAt(index).let {
+							it.mediaId == id && it.mediaMetadata.title == null
+						}
+				}
+				val replacements = withContext(Dispatchers.Default) {
+					pending.mapNotNull { (index, id) ->
+						songsById[id]?.let { index to it.toMediaItem() }
+					}
+				}
+				var i = 0
+				while (i < replacements.size) {
+					val from = replacements[i].first
+					var end = i + 1
+					while (end < replacements.size &&
+						replacements[end].first == replacements[end - 1].first + 1
+					) {
+						end++
+					}
+					val run = replacements.subList(i, end).map { it.second }
+					controller.replaceMediaItems(from, from + run.size, run)
+					i = end
+				}
+
 				songs.firstOrNull { it.id == controller.currentMediaItem?.mediaId }
 					?.let(rememberSong)
 				updatePlaybackState()
@@ -290,9 +318,10 @@ class ExoControllerHandler(
 		if (!resolvingSongIds.add(mediaId)) return
 
 		scope.launch {
-			val song = runCatching { songRepository.getSongsByIds(listOf(mediaId)).firstOrNull() }
-				.onFailure { Logger.e("MediaPlayer", "failed to resolve song", it) }
-				.getOrNull()
+			val song =
+				runCatching { songRepository.getQueueSongsByIds(listOf(mediaId)).firstOrNull() }
+					.onFailure { Logger.e("MediaPlayer", "failed to resolve song", it) }
+					.getOrNull()
 
 			resolvingSongIds.remove(mediaId)
 
@@ -478,7 +507,7 @@ class ExoControllerHandler(
 
 	override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
 		val currentItem = controller.currentMediaItem ?: return
-		val currentSong = currentItem.mediaId.let(songForId) ?: return
+		val currentSong = currentItem.mediaId.let(queueSongForId)?.toDomainSong() ?: return
 		if (currentSong.id.startsWith("radio_")) {
 			val rawTitle = mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
 			val rawArtist = mediaMetadata.artist?.toString()
@@ -505,7 +534,7 @@ class ExoControllerHandler(
 			)
 
 			if (updatedSong != currentSong) {
-				rememberSong(updatedSong)
+				rememberSong(updatedSong.toQueueSong())
 				updatePlaybackState()
 			}
 		}
@@ -546,7 +575,7 @@ class ExoControllerHandler(
 			val currentItem = controller.currentMediaItem ?: return@withContext null
 
 			val duration = (currentItem.mediaMetadata.durationMs?.div(1000))
-					?: return@withContext null
+				?: return@withContext null
 
 			return@withContext state.value.currentSong?.let { song ->
 				val (bitrateKbps, format) = NavicDataSource.getCurrentQuality(
@@ -558,7 +587,7 @@ class ExoControllerHandler(
 						?.length()
 						?.takeIf { it > 0L }
 				}.getOrNull()
-					?: streamCacheManager.getSongFileSize(song.id)
+					?: streamCacheManager.getSongFileSize(song.id, bitrateKbps, format)
 					?: streamCacheManager.getTranscodeFileSize(song.id, bitrateKbps, format)
 					?: return@let bitrateKbps.takeIf { it > 0 }?.times(1000)
 
@@ -628,37 +657,6 @@ fun Player.effectiveDurationMs(): Long {
 		?: 0L
 }
 
-fun DomainSong.toMediaItem(prefix: String? = null, artworkUri: Uri? = null): MediaItem =
-	buildMediaItem(
-		id = id,
-		title = title,
-		artistName = artistName,
-		albumTitle = albumTitle,
-		albumId = albumId,
-		coverArtId = coverArtId,
-		duration = duration,
-		filePath = filePath,
-		artists = artists,
-		albumArtists = albumArtists,
-		prefix = prefix,
-		artworkUri = artworkUri
-	)
-
-fun PlayableSongRow.toMediaItem(prefix: String? = null): MediaItem =
-	buildMediaItem(
-		id = songId,
-		title = title,
-		artistName = artistName,
-		albumTitle = albumTitle,
-		albumId = albumId,
-		coverArtId = coverArtId,
-		duration = duration,
-		filePath = filePath,
-		artists = artists,
-		albumArtists = albumArtists,
-		prefix = prefix
-	)
-
 fun QueueSong.toMediaItem(prefix: String? = null): MediaItem =
 	buildMediaItem(
 		id = id,
@@ -673,6 +671,13 @@ fun QueueSong.toMediaItem(prefix: String? = null): MediaItem =
 		albumArtists = albumArtists,
 		prefix = prefix
 	)
+
+// playable before the song metadata is resolved from the database
+internal fun String.toBareMediaItem(): MediaItem =
+	MediaItem.Builder()
+		.setUri(buildSongUri())
+		.setMediaId(this)
+		.build()
 
 private fun buildMediaItem(
 	id: String,

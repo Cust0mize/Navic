@@ -45,7 +45,7 @@ import paige.navic.database.entity.SongEntity
 import paige.navic.database.entity.SyncActionEntity
 
 @Database(
-	version = 35,
+	version = 36,
 	entities = [
 		AlbumEntity::class,
 		ArtistEntity::class,
@@ -79,7 +79,8 @@ import paige.navic.database.entity.SyncActionEntity
 		AutoMigration(from = 31, to = 32),
 		AutoMigration(from = 32, to = 33),
 		AutoMigration(from = 33, to = 34),
-		AutoMigration(from = 34, to = 35)
+		AutoMigration(from = 34, to = 35),
+		AutoMigration(from = 35, to = 36)
 	]
 )
 @ColumnTypeConverters(Converters::class)

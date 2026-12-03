@@ -62,7 +62,9 @@ import paige.navic.domain.model.ServerLyricLine
 import paige.navic.domain.model.ServerLyrics
 import paige.navic.domain.server.CommandFlowServer
 import paige.navic.domain.server.MusicServer
+import paige.navic.domain.server.PlaybackStream
 import paige.navic.domain.server.PlaylistCoverServer
+import paige.navic.domain.server.RadioServer
 import paige.navic.domain.server.ServerCommand
 import paige.navic.domain.server.ServerFeature
 import paige.navic.domain.server.ServerException
@@ -80,8 +82,9 @@ class JellyfinMusicServer(
 	private val api: ApiClient,
 	private val baseUrl: String,
 	private val userId: UUID,
-	private val accessToken: String
-) : MusicServer, PlaylistCoverServer, CommandFlowServer {
+	private val accessToken: String,
+	private val radioServer: RadioServer
+) : MusicServer, PlaylistCoverServer, CommandFlowServer, RadioServer by radioServer {
 	private val commandScope = CoroutineScope(Dispatchers.Main)
 	private val _commands = MutableSharedFlow<ServerCommand>()
 	override val commands = _commands.asSharedFlow()
@@ -603,12 +606,12 @@ class JellyfinMusicServer(
 		}
 	}
 
-	override suspend fun getPlaybackStreamUrl(
+	override suspend fun getPlaybackStream(
 		id: String,
 		bitrateKbps: Int,
 		format: String?,
 		skipTranscodeDecisions: Boolean
-	): String {
+	): PlaybackStream {
 		val params = mutableListOf("ApiKey=$accessToken")
 
 		if (format != null) {
@@ -620,7 +623,10 @@ class JellyfinMusicServer(
 		} else {
 			params.add("static=true")
 		}
-		return "$baseUrl/Audio/$id/stream?${params.joinToString("&")}"
+		return PlaybackStream(
+			url = "$baseUrl/Audio/$id/stream?${params.joinToString("&")}",
+			isTranscode = bitrateKbps > 0
+		)
 	}
 
 	override fun getHlsStreamUrl(id: String, bitrateKbps: Int, format: String?): String? {

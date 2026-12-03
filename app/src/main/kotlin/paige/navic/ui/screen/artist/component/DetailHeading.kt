@@ -42,11 +42,13 @@ import androidx.compose.ui.unit.dp
 import paige.navic.R
 import paige.navic.ui.component.common.CoverArt
 import paige.navic.ui.component.common.MarqueeText
+import paige.navic.ui.component.common.StarredTitle
 import paige.navic.ui.screen.artist.truncateText
 
 @Composable
 fun ArtistDetailScreenHeading(
 	artistName: String,
+	starred: Boolean,
 	coverArtId: String?,
 	subtitle: String?,
 	lastfm: String?,
@@ -107,16 +109,21 @@ fun ArtistDetailScreenHeading(
 						modifier = Modifier.widthIn(max = 500.dp)
 					)
 				}
-				MarqueeText(
-					text = artistName,
-					style = MaterialTheme.typography.displaySmall.copy(
-						fontWeight = FontWeight.Bold,
-					),
+				StarredTitle(
+					starred = starred,
 					modifier = Modifier
 						.fillMaxWidth()
 						.alpha(progress)
 						.scale(progress)
-				)
+				) {
+					MarqueeText(
+						text = artistName,
+						style = MaterialTheme.typography.displaySmall.copy(
+							fontWeight = FontWeight.Bold,
+						),
+						modifier = Modifier.weight(1f)
+					)
+				}
 			}
 		}
 	}

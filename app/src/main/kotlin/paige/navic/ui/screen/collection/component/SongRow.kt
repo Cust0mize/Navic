@@ -48,6 +48,8 @@ import paige.navic.R
 import paige.navic.database.entity.DownloadEntity
 import paige.navic.database.entity.DownloadStatus
 import paige.navic.preferences.PreferenceManager
+import paige.navic.domain.manager.session.DownloadManager
+import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.model.DomainExplicitStatus
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.settings.ExplicitContentPlayback
@@ -68,6 +70,7 @@ import paige.navic.icons.outlined.Lock
 import paige.navic.icons.outlined.Offline
 import paige.navic.icons.outlined.Queue
 import paige.navic.icons.outlined.QueuePlayNext
+import paige.navic.icons.outlined.SdCard
 import paige.navic.ui.util.InlineExplicitIcon
 import paige.navic.ui.util.buildSongInfoString
 import paige.navic.util.toHoursMinutesSeconds
@@ -84,19 +87,23 @@ fun CollectionDetailScreenSongRow(
 	onAddToQueue: (() -> Unit),
 	isStarred: Boolean,
 	download: DownloadEntity? = null,
-	isOffline: Boolean = false,
 	showArtist: Boolean = true
 ) {
 	val preferenceManager = koinInject<PreferenceManager>()
+	val reachability = koinInject<ReachabilityFlow>()
+	val isReachable by reachability.isReachable.collectAsStateWithLifecycle()
 
 	val player = koinInject<PlayerRepository>()
 	val playerState by player.uiState.collectAsStateWithLifecycle()
+	val downloadManager = koinInject<DownloadManager>()
+	val unavailableSongs by downloadManager.unavailableSongs.collectAsStateWithLifecycle()
 
 	val isDownloaded = download?.status == DownloadStatus.DOWNLOADED
+	val isDownloadUnavailable = isDownloaded && song.id in unavailableSongs
 	val isCurrentTrack = playerState.currentSong?.id == song.id
 	val isExplicit = song.explicitStatus == DomainExplicitStatus.Explicit
 		&& preferenceManager.explicitContentPlayback != ExplicitContentPlayback.Allowed
-	val maybeUnavailable = isOffline && !isDownloaded
+	val maybeUnavailable = !isReachable && !isDownloaded
 
 	val dismissState = rememberSwipeToDismissBoxState()
 	val scope = rememberCoroutineScope()
@@ -252,12 +259,21 @@ fun CollectionDetailScreenSongRow(
 							}
 
 							DownloadStatus.DOWNLOADED -> {
-								Icon(
-									Icons.Outlined.Check,
-									contentDescription = stringResource(R.string.info_downloaded),
-									modifier = Modifier.size(16.dp),
-									tint = MaterialTheme.colorScheme.primary
-								)
+								if (isDownloadUnavailable) {
+									Icon(
+										Icons.Outlined.SdCard,
+										contentDescription = stringResource(R.string.info_download_storage_unavailable),
+										modifier = Modifier.size(16.dp),
+										tint = MaterialTheme.colorScheme.error
+									)
+								} else {
+									Icon(
+										Icons.Outlined.Check,
+										contentDescription = stringResource(R.string.info_downloaded),
+										modifier = Modifier.size(16.dp),
+										tint = MaterialTheme.colorScheme.primary
+									)
+								}
 								Spacer(Modifier.width(8.dp))
 							}
 

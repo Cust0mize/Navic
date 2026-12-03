@@ -7,9 +7,10 @@
 package paige.navic.domain.manager.runtime
 
 import android.content.Context
+import android.os.Build
 import android.os.Environment
 import android.os.StatFs
-import android.os.storage.StorageManager
+import android.os.storage.StorageManager as AndroidStorageManager
 import android.system.ErrnoException
 import android.system.Os
 import io.ktor.utils.io.ByteReadChannel
@@ -40,6 +41,9 @@ class StorageManager(
 	)
 
 	private val dispatcher = Dispatchers.IO
+	private val androidStorageManager by lazy {
+		context.getSystemService(AndroidStorageManager::class.java)
+	}
 
 	private fun internalDownloadBase(): File = File(context.filesDir, "downloads")
 
@@ -115,7 +119,7 @@ class StorageManager(
 			.filter { dir ->
 				runCatching {
 					val volume = context
-						.getSystemService(StorageManager::class.java)
+						.getSystemService(AndroidStorageManager::class.java)
 						?.getStorageVolume(dir)
 
 					volume?.isRemovable == true &&
@@ -254,9 +258,16 @@ class StorageManager(
 		}
 	}
 
-	suspend fun saveFile(path: String, channel: ByteReadChannel) {
+	suspend fun saveFile(path: String, channel: ByteReadChannel, expectedSize: Long? = null) {
 		withContext(dispatcher) {
 			FileOutputStream(path).use { outputStream ->
+				val storageManager = androidStorageManager
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 &&
+					expectedSize != null && expectedSize > 0 &&
+					storageManager?.isAllocationSupported(outputStream.fd) == true
+				) {
+					storageManager.allocateBytes(outputStream.fd, expectedSize)
+				}
 				channel.copyTo(outputStream)
 			}
 		}

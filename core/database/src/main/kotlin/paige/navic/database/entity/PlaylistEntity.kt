@@ -27,5 +27,6 @@ data class PlaylistEntity(
 	val createdAt: Instant,
 	val modifiedAt: Instant,
 	val validUntil: Instant?,
-	val allowedUsers: List<String>
+	val allowedUsers: List<String>,
+	val starredAt: Instant? = null
 )

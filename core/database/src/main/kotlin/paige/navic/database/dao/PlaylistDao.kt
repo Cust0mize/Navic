@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -15,12 +15,13 @@ import androidx.room3.RawQuery
 import androidx.room3.RoomRawQuery
 import androidx.room3.Transaction
 import androidx.room3.Update
-import paige.navic.database.entity.PlayableSongRow
+import paige.navic.database.entity.PendingPlaylistEntryEntity
 import paige.navic.database.entity.PlaylistEntity
 import paige.navic.database.entity.PlaylistSongCrossRef
-import paige.navic.database.entity.PendingPlaylistEntryEntity
+import paige.navic.database.entity.QueueSong
 import paige.navic.database.relation.PlaylistWithSongs
 import paige.navic.util.Logger
+import kotlin.time.Instant
 
 @Dao
 interface PlaylistDao {
@@ -154,7 +155,7 @@ interface PlaylistDao {
 	suspend fun getPlaylistSongs(playlistId: String, limit: Int, offset: Int): List<paige.navic.database.entity.SongEntity>
 
 	@Query("""
-		SELECT s.songId, s.title, s.artistName, s.albumTitle, s.belongsToAlbumId AS albumId, s.coverArtId, s.duration, s.filePath, s.artists, s.albumArtists
+		SELECT s.songId AS id, s.title, s.artistName, s.artistId, s.albumTitle, s.belongsToAlbumId AS albumId, s.artists, s.albumArtists, s.duration, s.coverArtId, s.filePath, s.fileExtension, s.bitRate, s.bitDepth, s.sampleRate, s.year, s.playCount, s.isExternal, s.explicitStatus, s.replayGain
 		FROM SongEntity s
 		INNER JOIN PlaylistSongCrossRef ps ON s.songId = ps.songId
 		WHERE ps.playlistId = :playlistId
@@ -165,7 +166,13 @@ interface PlaylistDao {
 		playlistId: String,
 		limit: Int,
 		offset: Int
-	): List<PlayableSongRow>
+	): List<QueueSong>
+
+	@Query("SELECT EXISTS(SELECT 1 FROM PlaylistEntity WHERE playlistId = :playlistId AND starredAt IS NOT NULL)")
+	suspend fun isPlaylistStarred(playlistId: String): Boolean
+
+	@Query("UPDATE PlaylistEntity SET starredAt = :starredAt WHERE playlistId = :playlistId")
+	suspend fun updatePlaylistStarredAt(playlistId: String, starredAt: Instant?)
 
 	@Transaction
 	suspend fun deleteObsoletePlaylists(remoteIds: Set<String>) {

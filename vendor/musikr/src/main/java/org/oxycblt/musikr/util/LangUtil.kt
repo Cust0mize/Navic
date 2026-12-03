@@ -1,27 +1,11 @@
 /*
- * Copyright (c) 2021 Auxio Project
- * LangUtil.kt is part of Auxio.
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2021-2026 paige & contributors
+ * SPDX-License-Identifier: GPL-3.0-only
  */
  
 package org.oxycblt.musikr.util
 
-import java.security.MessageDigest
-import java.util.UUID
-import kotlin.coroutines.CoroutineContext
-import kotlin.reflect.KClass
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +14,10 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import org.oxycblt.musikr.BuildConfig
 import org.oxycblt.musikr.tag.Date
+import java.security.MessageDigest
+import java.util.UUID
+import kotlin.coroutines.CoroutineContext
+import kotlin.reflect.KClass
 
 fun CoroutineScope.tryAsync(
     context: CoroutineContext,
@@ -67,10 +55,13 @@ fun <T, R> CoroutineScope.map(
     block: suspend (T) -> R?,
 ): Deferred<Result<Unit>> {
     return tryAsync(context) {
-        for (item in input) {
-            block(item)?.let { output.send(it) }
-        }
-        output.close()
+		try {
+			for (item in input) {
+				block(item)?.let { output.send(it) }
+			}
+		} finally {
+			output.close()
+		}
     }
 }
 
@@ -82,18 +73,21 @@ fun <T, R> CoroutineScope.mapParallel(
     block: suspend (T) -> R,
 ): Deferred<Result<Unit>> {
     return tryAsync(context) {
-        val deferreds = ArrayList<Deferred<Result<Unit>>>()
-        for (i in 0 until n) {
-            val deferred =
-                tryAsync(context) {
-                    for (item in input) {
-                        block(item).let { output.send(it) }
-                    }
-                }
-            deferreds.add(deferred)
-        }
-        deferreds.tryAwaitAll()
-        output.close()
+		try {
+			val deferreds = ArrayList<Deferred<Result<Unit>>>()
+			for (i in 0 until n) {
+				val deferred =
+					tryAsync(context) {
+						for (item in input) {
+							block(item).let { output.send(it) }
+						}
+					}
+				deferreds.add(deferred)
+			}
+			deferreds.tryAwaitAll()
+		} finally {
+			output.close()
+		}
     }
 }
 

@@ -40,7 +40,6 @@ import paige.navic.ui.util.withoutTop
 fun GenreDetailScreenContent(
 	genreName: String,
 	innerPadding: PaddingValues,
-	isOnline: Boolean,
 
 	songs: LazyPagingItems<DomainSong>,
 	allDownloads: List<DownloadEntity>,
@@ -94,8 +93,7 @@ fun GenreDetailScreenContent(
 						song = song,
 						onClick = { onPlaySong(index) },
 						onLongClick = { onSelectSong(song) },
-						download = download,
-						isOnline = isOnline
+						download = download
 					)
 				}
 			}

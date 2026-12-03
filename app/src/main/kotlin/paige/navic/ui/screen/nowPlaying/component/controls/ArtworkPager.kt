@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -15,7 +15,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -52,12 +54,26 @@ fun NowPlayingArtworkPager(
 		pageCount = { playerState.queue.size }
 	)
 
-	LaunchedEffect(playerState.activeIndex) {
+	// shuffle/reorder only changes the display index, not the song: jumping without the
+	// swipe animation avoids a long animateScrollToPage+snap on big queues
+	var lastSongId by remember { mutableStateOf(playerState.currentSong?.id) }
+
+	LaunchedEffect(playerState.activeIndex, playerState.queue.size) {
+		val songId = playerState.currentSong?.id
+		val sameSong = songId != null && songId == lastSongId
+		lastSongId = songId
+
 		if (pagerState.isScrollInProgress) return@LaunchedEffect
 
 		semaphore.withPermit {
-			if (playerState.activeIndex != pagerState.currentPage && playerState.activeIndex != -1) {
-				pagerState.animateScrollToPage(playerState.activeIndex)
+			val target = playerState.activeIndex
+			if (target == -1 || target == pagerState.currentPage) return@withPermit
+			if (playerState.activeQueue.getOrNull(target)?.id != songId) return@withPermit
+
+			if (sameSong) {
+				pagerState.scrollToPage(target)
+			} else {
+				pagerState.animateScrollToPage(target)
 			}
 		}
 	}

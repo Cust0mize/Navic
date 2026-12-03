@@ -18,6 +18,10 @@ fun DomainPlaylistListType.toSqlQuery(
 	val whereClauses = mutableListOf<String>()
 	val args = mutableListOf<Any>()
 
+	if (filters.contains(DomainFilter.Starred)) {
+		whereClauses.add("starredAt IS NOT NULL")
+	}
+
 	if (filters.contains(DomainFilter.Downloaded)) {
 		whereClauses.add(
 			"EXISTS (SELECT 1 FROM PlaylistSongCrossRef ref WHERE ref.playlistId = PlaylistEntity.playlistId) " +

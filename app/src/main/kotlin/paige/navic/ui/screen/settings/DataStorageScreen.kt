@@ -87,6 +87,7 @@ import paige.navic.ui.screen.settings.component.SettingsChoiceItem
 import paige.navic.ui.screen.settings.component.SettingsGroup
 import paige.navic.ui.screen.settings.component.SettingsGroupDefaults
 import paige.navic.ui.screen.settings.component.SettingsNavItem
+import paige.navic.ui.screen.settings.component.SettingsToggleItem
 import paige.navic.ui.screen.settings.dialog.ConfirmDownloadDeletionSheet
 import paige.navic.ui.screen.settings.viewmodel.SettingsDataStorageViewModel
 import paige.navic.ui.util.label
@@ -410,14 +411,27 @@ fun SettingsDataStorageScreen() {
 						},
 						content = { Text(stringResource(R.string.option_download_location)) },
 						label = { it.label() },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 3)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 4)
+					)
+
+					SettingsToggleItem(
+						checked = preferenceManager.pauseDownloadsOnMetered,
+						onCheckedChange = {
+							preferenceManager.pauseDownloadsOnMetered = it
+							downloadManager.applyDownloadConstraint()
+						},
+						content = { Text(stringResource(R.string.option_pause_downloads_on_metered)) },
+						supportingContent = {
+							Text(stringResource(R.string.subtitle_pause_downloads_on_metered))
+						},
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 1, count = 4)
 					)
 
 					SegmentedListItem(
 						onClick = { showConfirmDeletionDialog = true },
 						content = { Text(stringResource(R.string.option_confirm_download_deletion)) },
 						supportingContent = { Text(stringResource(R.string.subtitle_confirm_download_deletion)) },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 1, count = 3)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 4)
 					)
 
 					SegmentedListItem(
@@ -495,7 +509,7 @@ fun SettingsDataStorageScreen() {
 							}
 						},
 						trailingContent = offlineIcon,
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 3)
+						shapes = SegmentedListItemDefaults.segmentedShapes(index = 3, count = 4)
 					)
 				}
 				}

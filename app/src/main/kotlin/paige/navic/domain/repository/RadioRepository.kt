@@ -33,7 +33,7 @@ class RadioRepository(
 	}
 
 	private suspend fun refreshLocalData(): Flow<PagingData<DomainRadio>> {
-		if (sessionManager.server != null) dbRepository.syncRadios().collectOrThrow()
+		if (sessionManager.radio != null) dbRepository.syncRadios().collectOrThrow()
 		return getLocalData()
 	}
 

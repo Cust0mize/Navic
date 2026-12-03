@@ -16,7 +16,9 @@ import org.jellyfin.sdk.api.operations.AuthenticationApi
 import org.jellyfin.sdk.createJellyfin
 import org.jellyfin.sdk.model.ClientInfo
 import paige.navic.BuildConfig
+import paige.navic.database.dao.RadioDao
 import paige.navic.domain.server.AuthorizationData
+import paige.navic.domain.server.DatabaseRadioServer
 import paige.navic.domain.server.InvalidCredentialsException
 import paige.navic.domain.server.MusicServer
 import paige.navic.domain.server.RemoteMusicServerFactory
@@ -27,7 +29,8 @@ import java.util.UUID
 
 class JellyfinMusicServerFactory(
 	private val context: Context,
-	private val okHttpClient: OkHttpClient
+	private val okHttpClient: OkHttpClient,
+	private val radioDao: RadioDao
 ) : RemoteMusicServerFactory {
 
 	private val jellyfin by lazy {
@@ -56,7 +59,8 @@ class JellyfinMusicServerFactory(
 			api = apiClient,
 			baseUrl = baseUrl,
 			userId = UUID.fromString(userIdString),
-			accessToken = accessToken ?: ""
+			accessToken = accessToken ?: "",
+			radioServer = DatabaseRadioServer(radioDao)
 		)
 	}
 

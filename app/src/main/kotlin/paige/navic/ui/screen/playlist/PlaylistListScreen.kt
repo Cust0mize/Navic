@@ -232,6 +232,7 @@ fun PlaylistListScreen(
 		onDismiss = dialogViewModel::dismiss,
 		onShow = dialogViewModel::show,
 		actions = LibraryDialogActions(
+			setPlaylistStarred = { id, starred -> viewModel.starPlaylist(id, starred) },
 			refreshPlaylists = { viewModel.refreshPlaylists(true) }
 		)
 	)

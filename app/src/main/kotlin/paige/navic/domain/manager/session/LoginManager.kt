@@ -6,6 +6,7 @@
 
 package paige.navic.domain.manager.session
 
+import android.content.Context
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -13,8 +14,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,12 +38,11 @@ import paige.navic.domain.server.InvalidCredentialsException
 import paige.navic.domain.server.ServerType
 import paige.navic.domain.server.UserCredentials
 import paige.navic.preferences.AccountSettings
-import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.core.LoginEvent
 import paige.navic.ui.core.LoginField
 import paige.navic.ui.core.LoginFormState
 import paige.navic.ui.util.AddressUtil
-import paige.navic.util.AppRestarter
+import paige.navic.util.rebirth
 
 class LoginManager(
 	private val sessionManager: SessionManager,
@@ -49,8 +51,7 @@ class LoginManager(
 	private val storageManager: StorageManager,
 	private val accountStore: AccountStore,
 	private val accountSettings: AccountSettings,
-	private val preferenceManager: PreferenceManager,
-	private val appRestarter: AppRestarter
+	private val context: Context
 ) {
 	val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 	private val mainScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
@@ -65,6 +66,10 @@ class LoginManager(
 
 	var localFolderUris by mutableStateOf<List<String>>(emptyList())
 		private set
+	var localExcludedFolderUris by mutableStateOf<List<String>>(emptyList())
+		private set
+	var localSeparators by mutableStateOf(AuthorizationData.LocalFolders.DEFAULT_SEPARATORS)
+		private set
 	var syncM3uPlaylists by mutableStateOf(true)
 
 	val hasLocalAccount: Boolean
@@ -72,6 +77,14 @@ class LoginManager(
 
 	fun setLocalFolders(uris: List<String>) {
 		localFolderUris = uris.distinct()
+	}
+
+	fun setLocalExcludedFolders(uris: List<String>) {
+		localExcludedFolderUris = uris.distinct()
+	}
+
+	fun updateLocalSeparators(value: String) {
+		localSeparators = value
 	}
 
 	fun updateSyncM3uPlaylists(enabled: Boolean) {
@@ -86,6 +99,9 @@ class LoginManager(
 			val account =
 				accountStore.accounts.value.firstOrNull { it.serverType == ServerType.LOCAL }
 			localFolderUris = account?.localFolderUris.orEmpty()
+			localExcludedFolderUris = account?.localExcludedFolderUris.orEmpty()
+			localSeparators = account?.localSeparators
+				?: AuthorizationData.LocalFolders.DEFAULT_SEPARATORS
 			syncM3uPlaylists = account?.syncM3uPlaylists ?: true
 		}
 		serverType = type
@@ -125,6 +141,8 @@ class LoginManager(
 	private val _events = MutableSharedFlow<LoginEvent>(extraBufferCapacity = 1)
 	val events: SharedFlow<LoginEvent> = _events.asSharedFlow()
 
+	private var loginJob: Job? = null
+
 	private fun normalizeUrl(url: String): String {
 		val trimmed = url.trim().removeSuffix("/")
 		return if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
@@ -154,6 +172,8 @@ class LoginManager(
 		account.serverType?.let(::selectServerType)
 		selectAuthMethod(account.authMethod)
 		localFolderUris = account.localFolderUris
+		localExcludedFolderUris = account.localExcludedFolderUris
+		localSeparators = account.localSeparators
 		syncM3uPlaylists = account.syncM3uPlaylists
 	}
 
@@ -183,7 +203,8 @@ class LoginManager(
 			return
 		}
 
-		scope.launch {
+		loginJob?.cancel()
+		loginJob = scope.launch {
 			val previousAccountId = sessionManager.activeAccountId
 
 			val account = try {
@@ -193,7 +214,9 @@ class LoginManager(
 						instanceUrl = "local",
 						authorization = AuthorizationData.LocalFolders(
 							folderUris = localFolderUris,
-							syncM3uPlaylists = syncM3uPlaylists
+							syncM3uPlaylists = syncM3uPlaylists,
+							excludedFolderUris = localExcludedFolderUris,
+							separators = localSeparators
 						),
 						serverType = ServerType.LOCAL
 					)
@@ -212,6 +235,8 @@ class LoginManager(
 						serverType
 					)
 				}
+			} catch (e: CancellationException) {
+				throw e
 			} catch (_: InvalidCredentialsException) {
 				_events.tryEmit(LoginEvent.InvalidCredentials)
 				return@launch
@@ -229,6 +254,15 @@ class LoginManager(
 
 			syncManager.startPeriodicSync()
 			_events.tryEmit(LoginEvent.Success)
+		}
+	}
+
+	fun cancelLogin() {
+		val job = loginJob ?: return
+		loginJob = null
+		if (job.isActive) {
+			job.cancel()
+			_events.tryEmit(LoginEvent.Cancelled)
 		}
 	}
 
@@ -254,16 +288,14 @@ class LoginManager(
 			sessionManager.removeAccount(accountId)
 
 			if (isActive) {
-				preferenceManager.lastFullSyncTime = 0
-				appRestarter.restart()
+				context.rebirth()
 			}
 		}
 	}
 
 	private suspend fun activate(accountId: String) {
 		downloadManager.cancelAllActiveDownloadsAndWait()
-		preferenceManager.lastFullSyncTime = 0
 		sessionManager.setActiveAccount(accountId)
-		appRestarter.restart()
+		context.rebirth()
 	}
 }

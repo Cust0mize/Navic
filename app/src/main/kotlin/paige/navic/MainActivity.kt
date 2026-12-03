@@ -7,6 +7,7 @@
 package paige.navic
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -15,9 +16,12 @@ import androidx.activity.enableEdgeToEdge
 import org.koin.android.ext.android.getKoin
 import paige.navic.domain.fcast.FCastConnectionState
 import paige.navic.domain.fcast.FCastManager
+import kotlinx.coroutines.flow.MutableStateFlow
 import paige.navic.util.withAppLocale
 
 class MainActivity : ComponentActivity() {
+	val intentFlow = MutableStateFlow<Intent?>(null)
+
 	override fun attachBaseContext(newBase: Context) {
 		super.attachBaseContext(newBase.withAppLocale())
 	}
@@ -25,27 +29,13 @@ class MainActivity : ComponentActivity() {
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		enableEdgeToEdge()
-		setContent { App() }
+		intentFlow.value = intent
+		setContent { App(intentFlow = intentFlow) }
 	}
 
-	//Yeah, kinda not works in sheets!?
-	@Suppress("RestrictedApi")
-	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-		val fcastManager = runCatching { getKoin().get<FCastManager>() }.getOrNull()
-		if (event.action == KeyEvent.ACTION_DOWN &&
-			fcastManager?.connectionState?.value is FCastConnectionState.Connected
-		) {
-			when (event.keyCode) {
-				KeyEvent.KEYCODE_VOLUME_UP -> {
-					fcastManager.volumeUp()
-					return true
-				}
-				KeyEvent.KEYCODE_VOLUME_DOWN -> {
-					fcastManager.volumeDown()
-					return true
-				}
-			}
-		}
-		return super.dispatchKeyEvent(event)
+	override fun onNewIntent(intent: Intent) {
+		super.onNewIntent(intent)
+		setIntent(intent)
+		intentFlow.value = intent
 	}
 }

@@ -15,6 +15,8 @@ import kotlin.time.Instant
 fun BaseItemDto.toDomainPlaylist(songs: List<DomainSong> = emptyList()): DomainPlaylist {
 	val playlistId = id.toString()
 	val durationMs = runTimeTicks?.let { it / 10_000L } ?: 0L
+	val isStarred = userData?.isFavorite == true
+	val starredInstant = if (isStarred) Instant.fromEpochMilliseconds(0) else null
 
 	return DomainPlaylist(
 		id = playlistId,
@@ -30,6 +32,7 @@ fun BaseItemDto.toDomainPlaylist(songs: List<DomainSong> = emptyList()): DomainP
 		readOnly = false,
 		allowedUsers = emptyList(),
 		validUntil = null,
+		starredAt = starredInstant,
 		songs = songs
 	)
 }

@@ -59,6 +59,8 @@
 	<string name="title_library_download">Download entire library</string>
 	<string name="title_confirm">Confirm</string>
 	<string name="title_update">Update available</string>
+	<string name="title_updates">Updates</string>
+	<string name="title_update_installed">Update installed</string>
 	<string name="title_network">Network</string>
 	<string name="title_streaming_quality">Streaming quality</string>
 	<string name="title_download_quality">Download quality</string>
@@ -138,6 +140,7 @@
 	<string name="subtitle_download_location">Where new downloads are saved</string>
 	<string name="subtitle_sd_card_unavailable">No SD card detected; downloads will use internal storage</string>
 	<string name="subtitle_confirm_download_deletion">Choose when to ask for confirmation before deleting downloads</string>
+	<string name="subtitle_pause_downloads_on_metered">Wait for Wi-Fi before continuing downloads</string>
 	<string name="subtitle_swipe_to_dismiss">\"Hide if idle\" needs to be enabled</string>
 	<string name="subtitle_clear_pending_sync_actions">Clear queued offline actions, like scrobbles</string>
 	<string name="subtitle_auto_fill_queue">Automatically add a random song when only one is left in the queue</string>
@@ -237,6 +240,7 @@
 	<string name="option_download_storage_internal">Internal storage</string>
 	<string name="option_download_storage_external">SD card</string>
 	<string name="option_confirm_download_deletion">Confirm download deletion</string>
+	<string name="option_pause_downloads_on_metered">Pause downloads on metered networks</string>
 	<string name="option_custom_headers">Custom headers</string>
 	<string name="option_connection_options">Connection options</string>
 	<string name="option_check_for_updates">Check for updates</string>
@@ -491,6 +495,7 @@
 	<string name="info_listening_stats_ratio">%1$s%% of total listening time</string>
 	<string name="info_plays_stats_ratio">%1$s%% of total plays</string>
 	<string name="info_update">Version "%1$s" has been released</string>
+	<string name="info_update_installed">Tap to open Navic</string>
 	<string name="info_shared_by">Shared by %1$s</string>
 	<string name="info_share_expires_in">Expires in %1$s</string>
 	<string name="info_share_expired">Expired</string>
@@ -510,6 +515,7 @@
 	<string name="info_download_failed">Download failed</string>
 	<string name="info_click_to_retry">Click to retry</string>
 	<string name="info_downloaded">Downloaded</string>
+	<string name="info_download_storage_unavailable">Downloaded to unavailable storage</string>
 	<string name="info_delete_download_single">Are you sure you want to delete the downloaded file for %1$s?</string>
 	<string name="info_delete_download_collection">Are you sure you want to delete downloaded songs for %1$s?</string>
 	<string name="info_delete_download_library">Are you sure you want to delete all downloaded songs from your device?</string>
@@ -593,9 +599,14 @@
 	<string name="subtitle_local_library">Local library</string>
 	<string name="title_music_folders">Music folders</string>
 	<string name="subtitle_music_folders">Folders indexed for your local library</string>
+	<string name="title_excluded_folders">Excluded folders</string>
+	<string name="title_tag_separators">Tag separators</string>
+	<string name="subtitle_tag_separators">Characters that split multi-value tags such as artists and genres</string>
 	<string name="action_choose_music_folders">Choose music folders</string>
+	<string name="action_choose_excluded_folders">Choose excluded folders</string>
 	<string name="action_select_this_folder">Select this folder</string>
 	<string name="action_add_music_folder">Add music folder</string>
+	<string name="action_add_excluded_folder">Add excluded folder</string>
 	<string name="action_remove_folder">Remove folder</string>
 	<string name="action_create_local_library">Create local library</string>
 	<string name="action_save_local_folders">Save local folders</string>

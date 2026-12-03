@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -19,6 +19,7 @@ import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.repository.DbRepository
+import paige.navic.domain.repository.collectOrThrow
 import paige.navic.domain.sync.SyncCoordinator
 
 class SettingsDataStorageViewModel(
@@ -69,7 +70,7 @@ class SettingsDataStorageViewModel(
 		viewModelScope.launch(Dispatchers.IO) {
 			syncManager.stopPeriodicSyncAndWait()
 			syncCoordinator.awaitIdle()
-			dbRepository.removeEverything()
+			dbRepository.removeEverything().collectOrThrow()
 			pendingActionCount.value = 0
 			syncManager.triggerManualSync()
 		}

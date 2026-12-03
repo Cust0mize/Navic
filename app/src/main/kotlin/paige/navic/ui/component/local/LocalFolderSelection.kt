@@ -6,29 +6,29 @@
 
 package paige.navic.ui.component.local
 
-import android.content.Intent
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,9 +40,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import androidx.core.net.toUri
 import paige.navic.R
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.ArrowBack
@@ -59,6 +59,8 @@ fun LocalFolderSelection(
 	modifier: Modifier = Modifier,
 	folderUris: List<String>,
 	enabled: Boolean = true,
+	@StringRes emptyLabelRes: Int = R.string.action_choose_music_folders,
+	@StringRes addLabelRes: Int = R.string.action_add_music_folder,
 	onFoldersChanged: (List<String>) -> Unit,
 	onPermissionError: () -> Unit
 ) {
@@ -113,7 +115,7 @@ fun LocalFolderSelection(
 				.animateContentSize(),
 			verticalArrangement = Arrangement.spacedBy(8.dp)
 		) {
-			Button(
+			FilledTonalButton(
 				modifier = Modifier.fillMaxWidth(),
 				onClick = {
 					if (PlatformSupport.DIRECT_FILE_ACCESS_PREFERRED) {
@@ -134,11 +136,7 @@ fun LocalFolderSelection(
 				enabled = enabled
 			) {
 				val label = stringResource(
-					if (folderUris.isEmpty()) {
-						R.string.action_choose_music_folders
-					} else {
-						R.string.action_add_music_folder
-					}
+					if (folderUris.isEmpty()) emptyLabelRes else addLabelRes
 				)
 				Text(text = label)
 			}

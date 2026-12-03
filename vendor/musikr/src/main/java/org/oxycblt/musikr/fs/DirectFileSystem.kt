@@ -9,17 +9,19 @@ package org.oxycblt.musikr.fs
 import android.net.Uri
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import org.oxycblt.musikr.util.tryAsyncWith
-import java.io.File as IoFile
 import java.net.URLConnection
+import java.io.File as IoFile
 
-class DirectFileSystem private constructor(private val roots: List<IoFile>) : FS {
+class DirectFileSystem private constructor(
+    private val roots: List<IoFile>,
+    private val exclude: List<IoFile>
+) : FS {
     override suspend fun explore(files: Channel<File>) = coroutineScope {
         tryAsyncWith(files, Dispatchers.IO) { channel ->
             roots.forEach { root ->
@@ -38,7 +40,7 @@ class DirectFileSystem private constructor(private val roots: List<IoFile>) : FS
                     val directoryDeferred = CompletableDeferred<Directory>()
 
                     entries.forEach { entry ->
-                        if (entry.name.startsWith('.')) return@forEach
+                        if (entry.name.startsWith('.') || isExcluded(entry)) return@forEach
                         val childPath = Path(rootPath.volume, relative.child(entry.name))
                         if (entry.isDirectory) {
                             visit(entry, relative.child(entry.name))
@@ -76,7 +78,16 @@ class DirectFileSystem private constructor(private val roots: List<IoFile>) : FS
         awaitClose { }
     }
 
+    private fun isExcluded(file: IoFile): Boolean {
+        val path = file.absolutePath
+        return exclude.any { excluded ->
+            val excludedPath = excluded.absolutePath
+            path == excludedPath || path.startsWith("$excludedPath${IoFile.separator}")
+        }
+    }
+
     companion object {
-        fun from(roots: List<IoFile>) = DirectFileSystem(roots.distinct())
+        fun from(roots: List<IoFile>, exclude: List<IoFile> = emptyList()) =
+            DirectFileSystem(roots.distinct(), exclude.distinct())
     }
 }

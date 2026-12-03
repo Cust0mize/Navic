@@ -6,14 +6,10 @@
 
 package paige.navic.ui.screen.album.component
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
@@ -22,11 +18,10 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.di.LocalNavStack
 import paige.navic.domain.model.DomainAlbum
-import paige.navic.icons.Icons
-import paige.navic.icons.filled.Star
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.CoverArt
 import paige.navic.ui.component.common.MarqueeText
+import paige.navic.ui.component.common.StarredTitle
 import paige.navic.ui.navigation.Screen
 import paige.navic.ui.util.appendBulletPoint
 
@@ -50,20 +45,11 @@ fun AlbumListScreenListItem(
 			)
 		},
 		content = {
-			Row(
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(4.dp),
-			) {
+			StarredTitle(starred = album.starredAt != null) {
 				MarqueeText(
-					text = album.name ?: "[unknown album]"
+					text = album.name ?: "[unknown album]",
+					modifier = Modifier.weight(1f)
 				)
-				if (album.starredAt != null) {
-					Icon(
-						Icons.Filled.Star,
-						null,
-						modifier = Modifier.size(16.dp)
-					)
-				}
 			}
 		},
 		supportingContent = {

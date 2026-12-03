@@ -23,7 +23,6 @@ import kotlinx.coroutines.withContext
 import paige.navic.R
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SessionState
-import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainAlbumInfo
@@ -32,6 +31,7 @@ import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongCollection
 import paige.navic.domain.repository.AlbumRepository
 import paige.navic.domain.repository.CollectionRepository
+import paige.navic.domain.repository.PlaylistRepository
 import paige.navic.domain.repository.SongRepository
 import paige.navic.ui.viewmodel.AsyncViewModel
 import paige.navic.util.Logger
@@ -54,9 +54,9 @@ class CollectionDetailViewModel(
 	private val repository: CollectionRepository,
 	private val songRepository: SongRepository,
 	private val albumRepository: AlbumRepository,
+	private val playlistRepository: PlaylistRepository,
 	private val sessionManager: SessionManager,
-	private val snackBarManager: SnackBarManager,
-	reachability: ReachabilityFlow
+	private val snackBarManager: SnackBarManager
 ) : AsyncViewModel<CollectionViewState>(snackBarManager = snackBarManager) {
 
 	init {
@@ -68,8 +68,6 @@ class CollectionDetailViewModel(
 	}
 
 	val listState = LazyListState()
-
-	val isReachable = reachability.isReachable
 
 	val pagedSongs: Flow<PagingData<DomainSong>> = repository
 		.getPagedPlaylistSongs(collectionId)
@@ -99,18 +97,24 @@ class CollectionDetailViewModel(
 				sessionManager.playlistCovers?.isImageAbsent(playlistId = collectionId)
 			}.getOrNull() ?: false
 
+			val isStarred = when (collection) {
+				is DomainAlbum -> albumRepository.isAlbumStarred(collection.id)
+				is DomainPlaylist -> playlistRepository.isPlaylistStarred(collection.id)
+			}
+
 			if (collection is DomainAlbum) {
 				CollectionViewState(
 					collection = collection,
 					isCoverAbsent = isCoverAbsent,
-					starred = albumRepository.isAlbumStarred(collection.id),
+					starred = isStarred,
 					rating = albumRepository.getAlbumRating(collection.id),
 					albumInfo = repository.getAlbumInfo(collectionId)
 				)
 			} else {
 				CollectionViewState(
 					collection = collection,
-					isCoverAbsent = isCoverAbsent
+					isCoverAbsent = isCoverAbsent,
+					starred = isStarred
 				)
 			}
 		}
@@ -203,14 +207,24 @@ class CollectionDetailViewModel(
 		}
 	}
 
-	fun starAlbum(starred: Boolean) {
+	fun starCollection(starred: Boolean) {
 		launch {
-			val collection = data?.collection
-			if (collection !is DomainAlbum) return@launch
-			if (starred) {
-				albumRepository.starAlbum(collection.id)
-			} else {
-				albumRepository.unstarAlbum(collection.id)
+			val collection = data?.collection ?: return@launch
+			when (collection) {
+				is DomainAlbum -> {
+					if (starred) {
+						albumRepository.starAlbum(collection.id)
+					} else {
+						albumRepository.unstarAlbum(collection.id)
+					}
+				}
+				is DomainPlaylist -> {
+					if (starred) {
+						playlistRepository.starPlaylist(collection.id)
+					} else {
+						playlistRepository.unstarPlaylist(collection.id)
+					}
+				}
 			}
 			refreshCollection(false)
 		}

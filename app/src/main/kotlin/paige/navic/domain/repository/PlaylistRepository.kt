@@ -9,16 +9,20 @@ package paige.navic.domain.repository
 import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
 import paige.navic.database.dao.PlaylistDao
+import paige.navic.database.entity.SyncActionType
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.database.paging.createPagedFlow
 import paige.navic.database.query.toSqlQuery
 import paige.navic.domain.manager.session.SessionManager
+import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.model.DomainFilter
 import paige.navic.domain.model.DomainPlaylist
 import paige.navic.domain.model.DomainPlaylistListType
+import kotlin.time.Clock
 
 class PlaylistRepository(
 	private val playlistDao: PlaylistDao,
+	private val syncManager: SyncManager,
 	private val dbRepository: DbRepository,
 	private val sessionManager: SessionManager,
 ) {
@@ -71,5 +75,17 @@ class PlaylistRepository(
 		} else {
 			localData
 		}
+	}
+
+	suspend fun isPlaylistStarred(playlistId: String) = playlistDao.isPlaylistStarred(playlistId)
+
+	suspend fun starPlaylist(playlistId: String) {
+		playlistDao.updatePlaylistStarredAt(playlistId, Clock.System.now())
+		syncManager.enqueueAction(SyncActionType.STAR, playlistId)
+	}
+
+	suspend fun unstarPlaylist(playlistId: String) {
+		playlistDao.updatePlaylistStarredAt(playlistId, null)
+		syncManager.enqueueAction(SyncActionType.UNSTAR, playlistId)
 	}
 }

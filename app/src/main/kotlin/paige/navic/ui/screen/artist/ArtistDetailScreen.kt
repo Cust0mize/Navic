@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -41,6 +41,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,10 +65,13 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
 import paige.navic.database.entity.DownloadStatus
+import paige.navic.database.entity.toQueueSong
 import paige.navic.designsystem.theme.NavicTheme
 import paige.navic.di.LocalNavStack
+import paige.navic.domain.manager.runtime.ShortcutManager
 import paige.navic.domain.manager.session.DownloadManager
-import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
+import paige.navic.domain.manager.session.SessionManager
+import paige.navic.domain.manager.session.supportsDownloads
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.domain.model.settings.ArtistAlbumViewMode
@@ -100,6 +104,7 @@ import paige.navic.ui.screen.library.dialog.LibraryDialogHost
 import paige.navic.ui.screen.library.dialog.LibraryDialogViewModel
 import paige.navic.ui.util.label
 import paige.navic.ui.util.rememberColorSchemeFromCoverArt
+import paige.navic.util.AppIntents
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -118,6 +123,7 @@ fun ArtistDetailScreen(
 	val dialog by dialogViewModel.dialog.collectAsStateWithLifecycle()
 
 	val downloadManager = koinInject<DownloadManager>()
+	val sessionManager = koinInject<SessionManager>()
 	val density = LocalDensity.current
 	val backStack = LocalNavStack.current
 	val layoutDirection = LocalLayoutDirection.current
@@ -148,6 +154,18 @@ fun ArtistDetailScreen(
 		)
 	} else {
 		null
+	}
+
+	val shortcutManager = koinInject<ShortcutManager>()
+	LaunchedEffect(artistState) {
+		artistState.data?.let { (artist) ->
+			shortcutManager.pushShortcut(
+				id = artist.id,
+				coverArtId = artist.coverArtId,
+				title = artist.name,
+				destination = AppIntents.DESTINATION_ARTIST
+			)
+		}
 	}
 
 	NavicTheme(colorScheme) {
@@ -214,6 +232,7 @@ fun ArtistDetailScreen(
 						) {
 							ArtistDetailScreenHeading(
 								artistName = state.artist.name,
+								starred = starred,
 								coverArtId = state.artist.coverArtId,
 								subtitle = state.artist.biography,
 								lastfm = state.artist.lastFmUrl,
@@ -244,6 +263,7 @@ fun ArtistDetailScreen(
 								},
 								downloadStatus = downloadStatus,
 								playEnabled = state.albums.isNotEmpty(),
+								showDownloadButton = sessionManager.supportsDownloads(),
 								modifier = Modifier.padding(top = 8.dp)
 							)
 							Column(
@@ -439,9 +459,6 @@ private fun TopSongsList(
 ) {
 	val backStack = LocalNavStack.current
 
-	val reachabilityFlow = koinInject<ReachabilityFlow>()
-	val isReachable by reachabilityFlow.isReachable.collectAsStateWithLifecycle()
-
 	val downloadManager = koinInject<DownloadManager>()
 	val allDownloads by downloadManager.allDownloads.collectAsStateWithLifecycle(
 		initialValue = emptyList()
@@ -503,14 +520,13 @@ private fun TopSongsList(
 							song = song,
 							onClick = {
 								if (playerState.currentSong?.id != song.id) {
-									player.playNow(songs, index)
+									player.playNow(songs.map { it.toQueueSong() }, index)
 								} else {
 									player.togglePlay()
 								}
 							},
 							onLongClick = { onSongSelected(song) },
-							download = download,
-							isOnline = isReachable
+							download = download
 						)
 					}
 				}
@@ -524,9 +540,6 @@ private fun AppearsOnList(
 	songs: ImmutableList<DomainSong>,
 	onSongSelected: (DomainSong) -> Unit
 ) {
-	val reachabilityFlow = koinInject<ReachabilityFlow>()
-	val isReachable by reachabilityFlow.isReachable.collectAsStateWithLifecycle()
-
 	val downloadManager = koinInject<DownloadManager>()
 	val allDownloads by downloadManager.allDownloads.collectAsStateWithLifecycle(
 		initialValue = emptyList()
@@ -565,14 +578,13 @@ private fun AppearsOnList(
 				song = song,
 				onClick = {
 					if (playerState.currentSong?.id != song.id) {
-						player.playNow(songs, songs.indexOf(song))
+						player.playNow(songs.map { it.toQueueSong() }, songs.indexOf(song))
 					} else {
 						player.togglePlay()
 					}
 				},
 				onLongClick = { onSongSelected(song) },
-				download = download,
-				isOnline = isReachable
+				download = download
 			)
 		}
 	}

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.dao.ArtistDao
+import paige.navic.database.entity.toQueueSong
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.model.DomainAlbum
@@ -197,7 +198,7 @@ class ArtistDetailViewModel(
 			?: return
 
 		if (songs.isEmpty()) return
-		player.playNow(songs)
+		player.playNow(songs.map { it.toQueueSong() })
 	}
 
 	fun playArtistAlbumsShuffled(player: PlayerRepository) {
@@ -206,7 +207,7 @@ class ArtistDetailViewModel(
 			?: return
 
 		if (songs.isEmpty()) return
-		player.playNow(songs.shuffled())
+		player.playNow(songs.shuffled().map { it.toQueueSong() })
 	}
 
 }

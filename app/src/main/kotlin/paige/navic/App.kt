@@ -8,6 +8,7 @@ package paige.navic
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -77,6 +79,8 @@ import androidx.navigation3.ui.NavDisplay.popTransitionSpec
 import androidx.navigation3.ui.NavDisplay.predictivePopTransitionSpec
 import androidx.navigation3.ui.NavDisplay.transitionSpec
 import androidx.savedstate.serialization.SavedStateConfiguration
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.modules.SerializersModule
@@ -91,6 +95,7 @@ import paige.navic.di.LocalSizeClass
 import paige.navic.di.LocalSnackBarState
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SessionState
+import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.manager.ui.BottomBarScrollManager
 import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.model.settings.BottomBarVisibilityMode
@@ -98,8 +103,10 @@ import paige.navic.domain.model.settings.ExplicitContentPlayback
 import paige.navic.domain.model.snackbars.SnackBarEvent
 import paige.navic.domain.server.ServerCommand
 import paige.navic.playback.PlayerRepository
+import paige.navic.playback.exoplayer.ExoStateHolder
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.ErrorCodeBlock
+import paige.navic.ui.component.common.SyncProgressBar
 import paige.navic.ui.component.dialog.AlertDialog
 import paige.navic.ui.component.layout.RootBottomBar
 import paige.navic.ui.component.layout.SideBar
@@ -123,7 +130,6 @@ import paige.navic.ui.screen.lyrics.LyricsScreen
 import paige.navic.ui.screen.nowPlaying.NowPlayingScreen
 import paige.navic.ui.screen.nowPlaying.PlaybackSpeedScreen
 import paige.navic.ui.screen.playlist.PlaylistListScreen
-import paige.navic.ui.screen.queue.QueueScreen
 import paige.navic.ui.screen.radio.RadioListScreen
 import paige.navic.ui.screen.search.SearchScreen
 import paige.navic.ui.screen.settings.AudioEffectsScreen
@@ -154,6 +160,7 @@ import paige.navic.ui.screen.starred.StarredScreen
 import paige.navic.ui.screen.stats.StatisticsScreen
 import paige.navic.ui.util.Material3Transitions
 import paige.navic.update.UpdateSupport
+import paige.navic.util.AppIntents
 
 @OptIn(ExperimentalSerializationApi::class)
 private val config = SavedStateConfiguration {
@@ -166,7 +173,9 @@ private val config = SavedStateConfiguration {
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
-fun App() {
+fun App(
+	intentFlow: StateFlow<Intent?>? = (LocalActivity.current as? MainActivity)?.intentFlow
+) {
 	val density = LocalDensity.current
 	val activity = LocalActivity.current!!
 	val resources = LocalResources.current
@@ -176,6 +185,9 @@ fun App() {
 	val sessionManager = koinInject<SessionManager>()
 	val preferenceManager = koinInject<PreferenceManager>()
 	val player = koinInject<PlayerRepository>()
+	val syncManager = koinInject<SyncManager>()
+
+	val syncState by syncManager.syncState.collectAsStateWithLifecycle()
 
 	val sessionState by sessionManager.sessionState.collectAsStateWithLifecycle()
 	val backStack = rememberNavBackStack(
@@ -185,6 +197,40 @@ fun App() {
 			Screen.Library()
 		}
 	)
+
+	val mainActivity = LocalActivity.current as? MainActivity
+	val activeIntentFlow = intentFlow ?: remember { MutableStateFlow(null) }
+	val currentIntent by activeIntentFlow.collectAsStateWithLifecycle()
+
+	LaunchedEffect(currentIntent, sessionState) {
+		val intent = currentIntent ?: return@LaunchedEffect
+
+		if (sessionState !is SessionState.Unauthenticated) {
+			val destination = intent.getStringExtra("destination")
+			when (destination) {
+				AppIntents.DESTINATION_ARTIST -> {
+					val id = intent.getStringExtra("id")!!
+					backStack.add(Screen.ArtistDetail(artist = id))
+				}
+
+				AppIntents.DESTINATION_PLAYLIST -> {
+					val id = intent.getStringExtra("id")!!
+					backStack.add(Screen.CollectionDetail(collectionId = id))
+				}
+			}
+		}
+
+		if (intent.getBooleanExtra(ExoStateHolder.EXTRA_OPEN_NOW_PLAYING, false)) {
+			if (sessionState !is SessionState.Unauthenticated) {
+				if (Screen.NowPlaying !in backStack) {
+					backStack.add(Screen.NowPlaying)
+				}
+				intent.removeExtra(ExoStateHolder.EXTRA_OPEN_NOW_PLAYING)
+				(activeIntentFlow as? MutableStateFlow<Intent?>)?.value = null
+				mainActivity?.intentFlow?.value = null
+			}
+		}
+	}
 
 	LaunchedEffect(sessionState) {
 		when (sessionState) {
@@ -324,6 +370,17 @@ fun App() {
 					@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 					Scaffold(
 						modifier = Modifier.nestedScroll(scrollManager.connection),
+						topBar = {
+							SyncProgressBar(
+								modifier = Modifier.systemBarsPadding(),
+								visible = syncState.isSyncing,
+								progress = if (syncState.isSyncing) {
+									syncState.progress.takeIf { it > 0f }
+								} else {
+									null
+								}
+							)
+						},
 						snackbarHost = {
 							SwipeableSnackBarHost(hostState = snackBarState) { snackBarData, offset ->
 								NavicSnackBar(
@@ -496,9 +553,6 @@ private fun entryProvider(
 			val playerState by player.uiState.collectAsStateWithLifecycle()
 			val song = playerState.currentSong
 			LyricsScreen(song)
-		}
-		entry<Screen.Queue>(metadata = BottomSheetSceneStrategy.bottomSheet()) {
-			QueueScreen()
 		}
 		entry<Screen.PlaybackSpeed>(metadata = BottomSheetSceneStrategy.bottomSheet()) {
 			PlaybackSpeedScreen()

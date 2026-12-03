@@ -96,8 +96,8 @@ fun RootBottomBar(
 				}
 		) {
 			Swiper(
-				onSwipeLeft = { if (hasSong) player.previous() },
-				onSwipeRight = { if (hasSong) player.next() },
+				onSwipeLeft = { if (hasSong) player.next() },
+				onSwipeRight = { if (hasSong) player.previous() },
 				onSwipeUp = dropUnlessResumed {
 					if (Screen.NowPlaying !in backStack) {
 						backStack.add(Screen.NowPlaying)

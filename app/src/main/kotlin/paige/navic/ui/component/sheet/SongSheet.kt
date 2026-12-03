@@ -195,19 +195,6 @@ fun SongSheet(
 			HorizontalDivider(Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
 
 			Column(Modifier.verticalScroll(rememberScrollState())) {
-				if (onShare != null && sessionManager.canUserShare()) {
-					ListItem(
-						content = { Text(stringResource(R.string.action_share)) },
-						leadingContent = { Icon(Icons.Outlined.Share, null) },
-						onClick = {
-							onShare()
-							onDismissRequest()
-						},
-						colors = colors,
-						contentPadding = contentPadding
-					)
-				}
-
 				if (starred != null && onSetStarred != null) {
 					ListItem(
 						content = {
@@ -218,6 +205,19 @@ fun SongSheet(
 						},
 						onClick = {
 							onSetStarred(!starred)
+							onDismissRequest()
+						},
+						colors = colors,
+						contentPadding = contentPadding
+					)
+				}
+
+				if (onShare != null && sessionManager.canUserShare()) {
+					ListItem(
+						content = { Text(stringResource(R.string.action_share)) },
+						leadingContent = { Icon(Icons.Outlined.Share, null) },
+						onClick = {
+							onShare()
 							onDismissRequest()
 						},
 						colors = colors,

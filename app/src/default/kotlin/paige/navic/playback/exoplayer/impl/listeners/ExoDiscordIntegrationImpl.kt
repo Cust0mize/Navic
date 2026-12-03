@@ -1,3 +1,9 @@
+/*
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 package paige.navic.playback.exoplayer.impl.listeners
 
 import android.content.BroadcastReceiver
@@ -27,13 +33,14 @@ import night.milkyway.antisocialcord.model.ActivityTimestamps
 import night.milkyway.antisocialcord.model.ActivityType
 import night.milkyway.antisocialcord.model.StatusDisplayType
 import org.koin.core.component.inject
+import paige.navic.database.entity.QueueSong
+import paige.navic.database.entity.toQueueSong
 import paige.navic.discord.CoverArtUploadManager
-import paige.navic.preferences.PreferenceManager
 import paige.navic.domain.model.DomainAlbum
-import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.settings.DiscordStatusType
 import paige.navic.domain.repository.AlbumRepository
 import paige.navic.domain.repository.SongRepository
+import paige.navic.preferences.PreferenceManager
 
 class ExoDiscordIntegrationImpl(val player: Player) : ExoDiscordIntegration {
 	private val context: Context by inject()
@@ -160,7 +167,7 @@ class ExoDiscordIntegrationImpl(val player: Player) : ExoDiscordIntegration {
 				val album = song?.albumId?.let { albumRepository.getAlbumById(it) }
 
 				if (song != null) {
-					val activity = createDiscordActivity(song = song, album = album)
+					val activity = createDiscordActivity(song = song.toQueueSong(), album = album)
 					client.setActivity(activity)
 					return@withLock
 				}
@@ -177,7 +184,7 @@ class ExoDiscordIntegrationImpl(val player: Player) : ExoDiscordIntegration {
 		}
 	}
 
-	private suspend fun createDiscordActivity(song: DomainSong, album: DomainAlbum?): Activity {
+	private suspend fun createDiscordActivity(song: QueueSong, album: DomainAlbum?): Activity {
 		val nowMs = System.currentTimeMillis()
 		val currentPosMs = player.currentPosition.coerceAtLeast(0L)
 		val startSec = (nowMs - currentPosMs)

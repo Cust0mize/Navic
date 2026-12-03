@@ -28,6 +28,7 @@ import paige.navic.domain.manager.playback.EqualizerManager
 import paige.navic.domain.manager.playback.SleepTimerManager
 import paige.navic.domain.manager.runtime.NotificationManager
 import paige.navic.domain.manager.runtime.PermissionManager
+import paige.navic.domain.manager.runtime.ShortcutManager
 import paige.navic.domain.manager.runtime.StorageManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.LoginManager
@@ -58,7 +59,6 @@ import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
 import paige.navic.playback.exoplayer.impl.library.AndroidAutoLibrary
 import paige.navic.preferences.AccountSettings
 import paige.navic.preferences.PreferenceManager
-import paige.navic.util.AppRestarter
 import paige.navic.util.network.CronetSupport
 import paige.navic.util.network.CronetSupportImpl
 import paige.navic.util.network.NavicAddressHelper
@@ -140,7 +140,6 @@ val managerModule = module {
 		}.build()
 	}
 
-	singleOf(::AppRestarter)
 	single { AccountSettings(get(), get<AccountStore>().keyPrefix) }
 	singleOf(::AppIconManager)
 	singleOf(::AudioGainManager)
@@ -156,6 +155,7 @@ val managerModule = module {
 	singleOf(::LoginManager)
 	singleOf(::NotificationManager)
 	singleOf(::PermissionManager)
+	singleOf(::ShortcutManager)
 	singleOf(::PreferenceManager)
 	singleOf(::ReachabilityFlow)
 	singleOf(::SessionManager)

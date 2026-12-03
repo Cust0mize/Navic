@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import kotlinx.collections.immutable.toImmutableList
 import org.koin.compose.koinInject
 import paige.navic.database.entity.DownloadStatus
+import paige.navic.database.entity.toQueueSong
 import paige.navic.di.LocalNavStack
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.playback.PlayerRepository
@@ -100,6 +101,10 @@ fun LibraryDialogHost(
 					)
 				)
 			},
+			starred = dialog.playlist.starredAt != null,
+			onSetStarred = actions.setPlaylistStarred?.let { action ->
+				{ starred -> action(dialog.playlist.id, starred) }
+			},
 			onDelete = { show(LibraryDialog.DeletePlaylist(dialog.playlist.id)) }
 		)
 
@@ -128,17 +133,17 @@ fun LibraryDialogHost(
 					if (player.checkDuplicate(song.id, preferenceManager)) {
 						show(LibraryDialog.QueueDuplicate(song, playNext = true))
 					} else {
-						player.playNextSingle(song)
+						player.playNextSingle(song.toQueueSong())
 					}
 				},
 				onAddToQueue = {
 					if (player.checkDuplicate(song.id, preferenceManager)) {
 						show(LibraryDialog.QueueDuplicate(song, playNext = false))
 					} else {
-						player.addToQueueSingle(song)
+						player.addToQueueSingle(song.toQueueSong())
 					}
 				},
-				onInstantMix = { player.playInstantMix(song) },
+				onInstantMix = { player.playInstantMix(song.toQueueSong()) },
 				onTrackInfo = dropUnlessResumed {
 					backStack.add(Screen.SongDetailScreen(song.id, song.coverArtId))
 				},
@@ -188,9 +193,9 @@ fun LibraryDialogHost(
 			onDismissRequest = onDismiss,
 			onConfirm = {
 				if (dialog.playNext) {
-					player.playNextSingle(dialog.song)
+					player.playNextSingle(dialog.song.toQueueSong())
 				} else {
-					player.addToQueueSingle(dialog.song)
+					player.addToQueueSingle(dialog.song.toQueueSong())
 				}
 			}
 		)

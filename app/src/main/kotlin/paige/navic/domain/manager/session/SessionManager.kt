@@ -25,6 +25,7 @@ import paige.navic.domain.server.LibraryIndexer
 import paige.navic.domain.server.MusicProvider
 import paige.navic.domain.server.MusicProviderFactory
 import paige.navic.domain.server.MusicServer
+import paige.navic.domain.server.PlaybackStream
 import paige.navic.domain.server.PlaylistCoverServer
 import paige.navic.domain.server.RadioServer
 import paige.navic.domain.server.RemoteMusicServerFactory
@@ -56,7 +57,7 @@ class SessionManager(
 	private val providerFactory: MusicProviderFactory,
 	private val remoteFactory: RemoteMusicServerFactory
 ) {
-	val ttlLruCache = TTLLruCache<String, String>(
+	val ttlLruCache = TTLLruCache<String, PlaybackStream>(
 		maxSize = 500,
 		defaultTtlMillis = 30.minutes.toLong(DurationUnit.MILLISECONDS)
 	)
@@ -224,6 +225,9 @@ class SessionManager(
 				baseUrl = instanceUrl,
 				serverType = serverType,
 				localFolderUris = localFolders,
+				localExcludedFolderUris = localAuthorization?.excludedFolderUris.orEmpty(),
+				localSeparators = localAuthorization?.separators
+					?: AuthorizationData.LocalFolders.DEFAULT_SEPARATORS,
 				syncM3uPlaylists = localAuthorization?.syncM3uPlaylists ?: true
 			)
 		)
@@ -274,11 +278,21 @@ class SessionManager(
 		provider = createProvider(accountStore.activeAccount)
 	}
 
-	fun updateLocalLibrary(folderUris: List<String>, syncM3uPlaylists: Boolean) {
+	fun updateLocalLibrary(
+		folderUris: List<String>,
+		excludedFolderUris: List<String>,
+		syncM3uPlaylists: Boolean,
+		separators: String
+	) {
 		val account = accountStore.activeAccount ?: return
 		if (account.serverType != ServerType.LOCAL) return
-		accountStore.updateLocalFolders(account.id, folderUris)
-		accountStore.updateLocalM3uPlaylists(account.id, syncM3uPlaylists)
+		accountStore.updateLocalLibrary(
+			account.id,
+			folderUris,
+			excludedFolderUris,
+			syncM3uPlaylists,
+			separators
+		)
 		refreshClient()
 	}
 

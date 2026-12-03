@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -23,18 +22,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
-import kotlinx.coroutines.flow.first
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
-import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtistListType
-import paige.navic.domain.server.SyncProgressMessage
 import paige.navic.playback.PlayerRepository
-import paige.navic.ui.component.common.SyncProgressBar
 import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.component.layout.RootTopBar
@@ -55,7 +50,6 @@ import paige.navic.ui.viewmodel.RootViewModel
 @Composable
 fun LibraryScreen() {
 	val persistentViewModelStoreOwner = koinInject<PersistentViewModelStoreOwner>()
-	val sessionManager = koinInject<SessionManager>()
 
 	val albumsViewModel = koinViewModel<AlbumListViewModel>(
 		key = "libraryAlbums",
@@ -106,16 +100,10 @@ fun LibraryScreen() {
 
 	LaunchedEffect(syncState.isSyncing) {
 		if (!syncState.isSyncing) {
-			val indexer = sessionManager.indexer
-
-			if (indexer != null) {
-				indexer.index().first { it.message == SyncProgressMessage.Finished }
-			} else {
-				albumsViewModel.refreshAlbums(false)
-				playlistsViewModel.refreshPlaylists(false)
-				artistsViewModel.refreshArtists(false)
-				genresViewModel.refreshGenres(false)
-			}
+			albumsViewModel.refreshAlbums(false)
+			playlistsViewModel.refreshPlaylists(false)
+			artistsViewModel.refreshArtists(false)
+			genresViewModel.refreshGenres(false)
 		}
 	}
 
@@ -135,15 +123,6 @@ fun LibraryScreen() {
 				{
 					Text(stringResource(R.string.title_library))
 				}, scrollBehavior
-			)
-			SyncProgressBar(
-				modifier = Modifier.systemBarsPadding(),
-				visible = syncState.isSyncing || listsLoading,
-				progress = if (syncState.isSyncing) {
-					syncState.progress.takeIf { it > 0f }
-				} else {
-					null
-				}
 			)
 		},
 		bottomBar = { RootBottomBarSpace() }
@@ -196,6 +175,7 @@ fun LibraryScreen() {
 			setArtistStarred = { id, starred -> artistsViewModel.starArtist(id, starred) },
 			playArtistNext = { artistsViewModel.playArtistAlbumsNext(player, it) },
 			addArtistToQueue = { artistsViewModel.addArtistAlbumsToQueue(player, it) },
+			setPlaylistStarred = { id, starred -> playlistsViewModel.starPlaylist(id, starred) },
 			refreshPlaylists = { playlistsViewModel.refreshPlaylists(true) }
 		)
 	)

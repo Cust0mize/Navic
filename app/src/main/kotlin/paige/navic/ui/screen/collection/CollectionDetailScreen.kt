@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -48,8 +49,10 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
 import paige.navic.R.string.title_more_by_artist
+import paige.navic.database.entity.toQueueSong
 import paige.navic.designsystem.theme.NavicTheme
 import paige.navic.di.LocalNavStack
+import paige.navic.domain.manager.runtime.ShortcutManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.supportsDownloads
@@ -83,6 +86,7 @@ import paige.navic.ui.screen.collection.viewmodel.CollectionDetailViewModel
 import paige.navic.ui.screen.playlist.dialog.PlaylistUpdateDialog
 import paige.navic.ui.util.rememberColorSchemeFromCoverArt
 import paige.navic.ui.util.withoutTop
+import paige.navic.util.AppIntents
 
 @Composable
 fun CollectionDetailScreen(
@@ -104,7 +108,6 @@ fun CollectionDetailScreen(
 	val collection = state.data?.collection
 
 	val selectedAlbum = state.data?.selectedAlbum
-	val isReachable by viewModel.isReachable.collectAsStateWithLifecycle()
 
 	var shareId by remember { mutableStateOf<String?>(null) }
 
@@ -157,6 +160,19 @@ fun CollectionDetailScreen(
 		null
 	}
 
+	val shortcutManager = koinInject<ShortcutManager>()
+	LaunchedEffect(collection) {
+		(collection as? DomainPlaylist)?.let { collection ->
+			val name = collection.name ?: return@let
+			shortcutManager.pushShortcut(
+				id = collection.id,
+				coverArtId = collection.coverArtId,
+				title = name,
+				destination = AppIntents.DESTINATION_PLAYLIST
+			)
+		}
+	}
+
 	NavicTheme(colorScheme) {
 		Scaffold(
 			topBar = {
@@ -178,9 +194,7 @@ fun CollectionDetailScreen(
 						{ viewModel.rateAlbum(it) }
 					} else null,
 					starred = state.data?.starred,
-					onSetStarred = if (collection !is DomainPlaylist) {
-						{ viewModel.starAlbum(it) }
-					} else null,
+					onSetStarred = { viewModel.starCollection(it) },
 					refreshCollection = { viewModel.refreshCollection(false) }
 				)
 			},
@@ -259,14 +273,13 @@ fun CollectionDetailScreen(
 												viewModel.selectSong(song, index)
 											},
 											onPlayNext = {
-												player.playNextSingle(song)
+												player.playNextSingle(song.toQueueSong())
 											},
 											onAddToQueue = {
-												player.addToQueueSingle(song)
+												player.addToQueueSingle(song.toQueueSong())
 											},
 											isStarred = song.starredAt != null,
 											download = download,
-											isOffline = !isReachable,
 											showArtist = song.artists.toSet() != song.albumArtists.toSet()
 										)
 										CollectionDetailScreenSongRowDropdown(
@@ -284,8 +297,8 @@ fun CollectionDetailScreen(
 											onDownload = { downloadManager.downloadSong(song.id) },
 											onCancelDownload = { downloadManager.cancelDownload(song.id) },
 											onDeleteDownload = { downloadManager.deleteDownload(song.id) },
-											onPlayNext = { player.playNextSingle(song) },
-											onAddToQueue = { player.addToQueueSingle(song) },
+											onPlayNext = { player.playNextSingle(song.toQueueSong()) },
+											onAddToQueue = { player.addToQueueSingle(song.toQueueSong()) },
 											rating = song.userRating ?: 0,
 											onSetRating = { viewModel.rateSelectedSong(it) }
 										)
@@ -317,14 +330,13 @@ fun CollectionDetailScreen(
 										viewModel.selectSong(song, index)
 									},
 									onPlayNext = {
-										player.playNextSingle(song)
+										player.playNextSingle(song.toQueueSong())
 									},
 									onAddToQueue = {
-										player.addToQueueSingle(song)
+										player.addToQueueSingle(song.toQueueSong())
 									},
 									isStarred = song.starredAt != null,
-									download = download,
-									isOffline = !isReachable
+									download = download
 								)
 								CollectionDetailScreenSongRowDropdown(
 									expanded = state.data?.selectedIndex == index && state.data?.selectedSong?.id == song.id,
@@ -341,8 +353,8 @@ fun CollectionDetailScreen(
 									onDownload = { downloadManager.downloadSong(song.id) },
 									onCancelDownload = { downloadManager.cancelDownload(song.id) },
 									onDeleteDownload = { downloadManager.deleteDownload(song.id) },
-									onPlayNext = { player.playNextSingle(song) },
-									onAddToQueue = { player.addToQueueSingle(song) },
+									onPlayNext = { player.playNextSingle(song.toQueueSong()) },
+									onAddToQueue = { player.addToQueueSingle(song.toQueueSong()) },
 									rating = song.userRating ?: 0,
 									onSetRating = { viewModel.rateSelectedSong(it) }
 								)

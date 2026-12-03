@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -43,7 +43,7 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
-import paige.navic.preferences.PreferenceManager
+import paige.navic.database.entity.toQueueSong
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainAlbumListType
@@ -51,7 +51,11 @@ import paige.navic.domain.model.DomainArtist
 import paige.navic.domain.model.DomainArtistListType
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.settings.ListViewMode
+import paige.navic.icons.Icons
+import paige.navic.icons.outlined.Close
+import paige.navic.icons.outlined.History
 import paige.navic.playback.PlayerRepository
+import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.ContentUnavailable
 import paige.navic.ui.component.common.ErrorBox
 import paige.navic.ui.component.layout.ArtGrid
@@ -59,9 +63,6 @@ import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.component.layout.artGridPlaceholder
 import paige.navic.ui.component.layout.horizontalSection
 import paige.navic.ui.core.UiState
-import paige.navic.icons.Icons
-import paige.navic.icons.outlined.Close
-import paige.navic.icons.outlined.History
 import paige.navic.ui.navigation.PersistentViewModelStoreOwner
 import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.album.component.AlbumListScreenGridItem
@@ -125,9 +126,9 @@ fun SearchScreen(
 		if (player.checkDuplicate(song.id, preferenceManager)) {
 			dialogViewModel.show(LibraryDialog.QueueDuplicate(song, playNext))
 		} else if (playNext) {
-			player.playNextSingle(song)
+			player.playNextSingle(song.toQueueSong())
 		} else {
-			player.addToQueueSingle(song)
+			player.addToQueueSingle(song.toQueueSong())
 		}
 	}
 
@@ -223,7 +224,7 @@ fun SearchScreen(
 									SongListScreenItem(
 										modifier = Modifier.animateItem(),
 										song = song,
-										onClick = { player.playNow(song) },
+										onClick = { player.playNow(song.toQueueSong()) },
 										onLongClick = {
 											dialogViewModel.show(LibraryDialog.SongSheet(song))
 										},

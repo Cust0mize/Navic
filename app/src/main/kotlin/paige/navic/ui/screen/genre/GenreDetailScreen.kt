@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -19,6 +19,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import paige.navic.database.entity.toQueueSong
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainSongListType
@@ -61,7 +62,6 @@ fun GenreDetailScreen(
 	val allDownloads by downloadManager.allDownloads.collectAsStateWithLifecycle(
 		initialValue = emptyList()
 	)
-	val isReachable by songsViewModel.isReachable.collectAsStateWithLifecycle()
 
 	Scaffold(
 		topBar = { NestedTopBar({ Text(genreName) }) },
@@ -82,13 +82,12 @@ fun GenreDetailScreen(
 			GenreDetailScreenContent(
 				genreName = genreName,
 				innerPadding = innerPadding,
-				isOnline = isReachable,
 
 				songs = songsLazyItems,
 				allDownloads = allDownloads,
 				onSelectSong = { dialogViewModel.show(LibraryDialog.SongSheet(it)) },
 				onPlaySong = { index ->
-					player.playNow(songsLazyItems.itemSnapshotList.items, index)
+					player.playNow(songsLazyItems.itemSnapshotList.items.map { it.toQueueSong() }, index)
 				},
 
 				albumsState = albumsLazyItems,

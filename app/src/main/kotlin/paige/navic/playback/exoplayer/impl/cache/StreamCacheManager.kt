@@ -62,9 +62,10 @@ class StreamCacheManager(
 	val size: Long
 		get() = cache.cacheSpace + (transcodeDirectory.listFiles()?.sumOf { it.length() } ?: 0L)
 
-	fun getSongFileSize(songId: String): Long? {
-		return ContentMetadata.getContentLength(cacheInstance.getContentMetadata(keyFor(songId)))
-			.takeIf { it != C.LENGTH_UNSET.toLong() }
+	fun getSongFileSize(songId: String, bitrateKbps: Int = 0, format: String? = null): Long? {
+		return ContentMetadata.getContentLength(
+			cacheInstance.getContentMetadata(keyFor(songId, bitrateKbps, format))
+		).takeIf { it != C.LENGTH_UNSET.toLong() }
 	}
 
 	fun getTranscodeFileSize(songId: String, bitrateKbps: Int, format: String?): Long? =

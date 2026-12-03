@@ -24,6 +24,7 @@ import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.manager.session.supportsFeature
 import paige.navic.domain.server.ServerFeature
+import paige.navic.playback.exoplayer.PlaybackTranscodeTracker
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
 import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
 import java.io.File
@@ -69,6 +70,13 @@ internal class NavicMediaSourceFactory(
 			?.takeIf { downloadable && !downloaded && (bitrateKbps > 0 || format != null) }
 			?.let { streamCacheManager.transcodeFileFor(it, bitrateKbps, format) }
 			?.takeIf(File::exists)
+
+		PlaybackTranscodeTracker.set(
+			songId,
+			hlsUrl != null ||
+				cachedTranscode != null ||
+				(downloaded && downloadManager.transcodedDownloads.value.contains(songId))
+		)
 
 		return when {
 			hlsUrl != null -> delegate.createMediaSource(

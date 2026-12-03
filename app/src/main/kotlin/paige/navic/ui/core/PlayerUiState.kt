@@ -1,12 +1,13 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.ui.core
 
 import kotlinx.serialization.Serializable
+import paige.navic.database.entity.QueueSong
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongCollection
 
@@ -27,19 +28,23 @@ data class PlayerUiState(
 	val playbackBitrate: Int? = null,
 	val playbackBitDepth: Int? = null,
 	val playbackSampleRate: Int? = null,
-	val playbackMimeType: String? = null
+	val playbackMimeType: String? = null,
+	val isTranscode: Boolean = false
 ) {
-	val isShuffled: Boolean
-		get() = isShuffleEnabled && shuffleOrder.size == queue.size &&
+	val isShuffled: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
+		isShuffleEnabled && shuffleOrder.size == queue.size &&
 			shuffleOrder.isNotEmpty() && shuffleOrder.toSet().size == queue.size &&
 			shuffleOrder.all { it in queue.indices }
+	}
 
-	val activeQueue: List<QueueSong>
-		get() = if (isShuffled) shuffleOrder.map(queue::get) else queue
+	val activeQueue: List<QueueSong> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+		if (isShuffled) shuffleOrder.map(queue::get) else queue
+	}
 
-	val activeIndex: Int
-		get() = if (!isShuffled) currentIndex
+	val activeIndex: Int by lazy(LazyThreadSafetyMode.PUBLICATION) {
+		if (!isShuffled) currentIndex
 		else shuffleOrder.indexOf(currentIndex).takeIf { it >= 0 } ?: currentIndex
+	}
 
 	fun normalIndex(index: Int): Int =
 		if (isShuffled) shuffleOrder.getOrElse(index) { index } else index

@@ -30,6 +30,8 @@ import paige.navic.ui.viewmodel.SelectableViewModel
 
 
 class PlaylistListViewModel(
+	initialListType: DomainPlaylistListType? = null,
+	initialFilters: Set<DomainFilter>? = null,
 	private val repository: PlaylistRepository,
 	private val sessionManager: SessionManager,
 	private val preferenceManager: PreferenceManager,
@@ -38,13 +40,13 @@ class PlaylistListViewModel(
 ) : SelectableViewModel<DomainPlaylist>(snackBarManager) {
 
 	val selectedSorting: StateFlow<DomainPlaylistListType>
-		field = MutableStateFlow(preferenceManager.playlistSortType)
+		field = MutableStateFlow(initialListType ?: preferenceManager.playlistSortType)
 
 	val selectedReversed: StateFlow<Boolean>
 		field = MutableStateFlow(preferenceManager.playlistSortReversed)
 
 	val selectedFilters: StateFlow<Set<DomainFilter>>
-		field = MutableStateFlow(preferenceManager.playlistFilters.toDomainFilters())
+		field = MutableStateFlow(initialFilters ?: preferenceManager.playlistFilters.toDomainFilters())
 
 	val gridState = LazyGridState()
 	val canImportM3u: Boolean
@@ -95,6 +97,13 @@ class PlaylistListViewModel(
 		selectedFilters.value = newFilters
 		preferenceManager.playlistFilters = newFilters.toBitmask()
 		refreshPlaylists(false)
+	}
+
+	fun starPlaylist(playlistId: String, isStarred: Boolean) {
+		launch {
+			if (isStarred) repository.starPlaylist(playlistId) else repository.unstarPlaylist(playlistId)
+			refreshPlaylists(false)
+		}
 	}
 
 }

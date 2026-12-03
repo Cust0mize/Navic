@@ -15,6 +15,7 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.contentLength
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -179,7 +180,6 @@ class DownloadProcessor(
 			preferenceManager.downloadQuality.container
 		}
 
-		val isOriginal = container.isNullOrBlank() && bitrate <= 0
 		val extension = container?.takeIf { it.isNotBlank() } ?: song.fileExtension ?: "bin"
 		val finalPath = storageManager.getDownloadPath(
 			song.id,
@@ -190,14 +190,13 @@ class DownloadProcessor(
 
 		storageManager.deleteTempFile(finalPath)
 
-		val request = client.prepareRequest(
-			sessionManager.provider.getPlaybackStreamUrl(
-				id = song.id,
-				bitrateKbps = bitrate,
-				format = container?.takeIf { it.isNotBlank() },
-				skipTranscodeDecisions = true
-			)
-		) {
+		val stream = sessionManager.provider.getPlaybackStream(
+			id = song.id,
+			bitrateKbps = bitrate,
+			format = container?.takeIf { it.isNotBlank() },
+			skipTranscodeDecisions = true
+		)
+		val request = client.prepareRequest(stream.url) {
 			method = HttpMethod.Get
 			onDownload { bytesSentTotal, contentLength ->
 				val progress = contentLength
@@ -224,7 +223,11 @@ class DownloadProcessor(
 			request.execute { response ->
 				mimeType = response.headers[HttpHeaders.ContentType] ?: mimeType
 				Logger.i("DownloadProcessor", "writing download for ${song.id}")
-				storageManager.saveFile(tempPath, response.bodyAsChannel())
+				storageManager.saveFile(
+					tempPath,
+					response.bodyAsChannel(),
+					response.contentLength()
+				)
 				Logger.i("DownloadProcessor", "wrote download for ${song.id}")
 			}
 
@@ -241,7 +244,7 @@ class DownloadProcessor(
 					1f,
 					finalPath,
 					storageManager.getFileSize(finalPath),
-					isOriginal,
+					!stream.isTranscode,
 					mimeType
 				)
 			)

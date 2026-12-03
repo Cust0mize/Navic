@@ -70,6 +70,7 @@ import paige.navic.ui.screen.nowPlaying.component.controls.NowPlayingArtworkPage
 import paige.navic.ui.screen.nowPlaying.component.rows.NowPlayingControlsRow
 import paige.navic.ui.screen.nowPlaying.sheet.CastSheet
 import paige.navic.ui.screen.nowPlaying.viewmodel.NowPlayingViewModel
+import paige.navic.ui.screen.queue.QueueSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,9 +81,9 @@ fun NowPlayingScreen() {
 
 	val currentScreen = backStack.lastOrNull()
 	val isPlayerCurrent = currentScreen is Screen.NowPlaying
-		|| currentScreen is Screen.Queue
 		|| currentScreen is Screen.PlaybackSpeed
 		|| currentScreen is Screen.SongDetailSheet
+	var showQueue by rememberSaveable { mutableStateOf(false) }
 
 	val playerState by player.uiState.collectAsStateWithLifecycle()
 	val song = playerState.currentSong
@@ -145,38 +146,20 @@ fun NowPlayingScreen() {
 					SheetActionButton(
 						icon = Icons.Outlined.List,
 						contentDescription = stringResource(R.string.action_queue),
-						onClick = dropUnlessResumed { backStack.add(Screen.Queue) },
+						onClick = dropUnlessResumed { showQueue = true },
 						isEndRounded = true
 					)
 				}
 			)
 		}
 	) { contentPadding ->
-		Box(
-			modifier = Modifier
-				.fillMaxSize()
-				.onPreviewKeyEvent { event ->
-					fcastConnectionState is FCastConnectionState.Connected && event.type == KeyEventType.KeyDown && when (event.key) {
-						Key.VolumeUp -> {
-							player.fcastManager.volumeUp()
-							true
-						}
-
-						Key.VolumeDown -> {
-							player.fcastManager.volumeDown()
-							true
-						}
-
-						else -> false
-					}
-				}
-		) {
+		Box(Modifier.fillMaxSize()) {
 			if (preferenceManager.nowPlayingBackgroundStyle
 				== NowPlayingBackgroundStyle.Dynamic
 			) {
 				BlendBackground(
 					coverArtId = song?.coverArtId,
-					isPaused = playerState.isPaused || currentScreen is Screen.Queue
+					isPaused = playerState.isPaused || showQueue
 				)
 			}
 			if (!isPlayerCurrent) return@Box
@@ -268,6 +251,10 @@ fun NowPlayingScreen() {
 				}
 			}
 		}
+	}
+
+	if (showQueue) {
+		QueueSheet(onDismissRequest = { showQueue = false })
 	}
 
 	if (castSheetOpen) {

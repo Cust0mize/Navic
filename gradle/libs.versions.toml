@@ -6,6 +6,7 @@ android-targetSdk = "37"
 android-ndk = "28.2.13676358"
 cronetOkhttp = "0.1.2"
 junit = "4.13.2"
+juniversalchardet = "2.5.2"
 kotlin = "2.4.21"
 
 # Androidx
@@ -87,6 +88,7 @@ androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version
 # Kotlinx
 cronet-okhttp = { module = "com.google.net.cronet:cronet-okhttp", version.ref = "cronetOkhttp" }
 junit = { module = "junit:junit", version.ref = "junit" }
+juniversalchardet = { module = "com.github.albfernandez:juniversalchardet", version.ref = "juniversalchardet" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-guava = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-guava", version.ref = "kotlinxCoroutines" }

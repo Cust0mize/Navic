@@ -37,6 +37,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,6 +88,10 @@ fun LoginPage(
 	onNavigateBack: () -> Unit
 ) {
 	val viewModel = koinInject<LoginManager>()
+
+	DisposableEffect(Unit) {
+		onDispose { viewModel.cancelLogin() }
+	}
 
 	LaunchedEffect(authMethod) {
 		when (authMethod) {
@@ -204,7 +209,10 @@ fun LoginPage(
 					navigationIcon = {
 						TopBarButton(
 							modifier = Modifier.padding(horizontal = 12.dp),
-							onClick = onNavigateBack
+							onClick = {
+								viewModel.cancelLogin()
+								onNavigateBack()
+							}
 						) {
 							Icon(
 								imageVector = Icons.Outlined.ArrowBack,

@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import kotlinx.collections.immutable.persistentListOf
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.database.entity.toQueueSong
 import paige.navic.designsystem.theme.NavicTheme
 import paige.navic.di.LocalNavStack
 import paige.navic.domain.model.DomainPlaylist
@@ -73,7 +74,7 @@ fun NowPlayingMoreButton(
 				song = song,
 				isPlaylist = playerState.currentCollection is DomainPlaylist,
 				onInstantMix = if (song.id.startsWith("radio_")) null else {
-					{ player.playInstantMix(song) }
+					{ player.playInstantMix(song.toQueueSong()) }
 				},
 				onViewAlbum = dropUnlessResumed {
 					playerState.currentCollection?.let { collection ->

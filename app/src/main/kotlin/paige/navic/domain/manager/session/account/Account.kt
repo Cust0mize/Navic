@@ -27,6 +27,8 @@ data class Account(
 	val jellyfinToken: String? = null,
 	val jellyfinUserId: String? = null,
 	val localFolderUris: List<String> = emptyList(),
+	val localExcludedFolderUris: List<String> = emptyList(),
+	val localSeparators: String = AuthorizationData.LocalFolders.DEFAULT_SEPARATORS,
 	val syncM3uPlaylists: Boolean = true
 ) {
 	val hasCredentials: Boolean
@@ -49,7 +51,12 @@ data class Account(
 	fun authorization(): AuthorizationData? = when {
 		serverType == ServerType.LOCAL ->
 			localFolderUris.takeIf { it.isNotEmpty() }?.let {
-				AuthorizationData.LocalFolders(it, syncM3uPlaylists)
+				AuthorizationData.LocalFolders(
+					folderUris = it,
+					syncM3uPlaylists = syncM3uPlaylists,
+					excludedFolderUris = localExcludedFolderUris,
+					separators = localSeparators
+				)
 			}
 
 		serverType == ServerType.JELLYFIN -> {

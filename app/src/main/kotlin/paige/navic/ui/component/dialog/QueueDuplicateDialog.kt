@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -26,13 +26,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import org.koin.compose.koinInject
 import paige.navic.R
-import paige.navic.preferences.PreferenceManager
+import paige.navic.database.entity.toQueueSong
 import paige.navic.domain.model.DomainSong
-import paige.navic.playback.PlayerRepository
-import paige.navic.ui.component.common.SegmentedListButton
-import paige.navic.ui.component.common.SegmentedListButtonDefaults
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.PlaylistAdd
+import paige.navic.playback.PlayerRepository
+import paige.navic.preferences.PreferenceManager
+import paige.navic.ui.component.common.SegmentedListButton
+import paige.navic.ui.component.common.SegmentedListButtonDefaults
 
 @Composable
 fun QueueDuplicateDialog(
@@ -89,7 +90,7 @@ fun QueueDuplicateDialog(
 						if (onConfirm != null) {
 							onConfirm()
 						} else if (song != null) {
-							player.addToQueueSingle(song)
+							player.addToQueueSingle(song.toQueueSong())
 						}
 						onDismissRequest()
 					},

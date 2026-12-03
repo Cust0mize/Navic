@@ -25,12 +25,12 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
@@ -101,7 +101,7 @@ fun CollectionSheet(
 	val scope = rememberCoroutineScope()
 	val downloadStatus by downloadManager
 		.getCollectionDownloadStatus(collection.songs.map { it.id })
-		.collectAsState(initial = DownloadStatus.NOT_DOWNLOADED)
+		.collectAsStateWithLifecycle(initialValue = DownloadStatus.NOT_DOWNLOADED)
 
 	val contentPadding = PaddingValues(horizontal = 16.dp)
 	val colors = ListItemDefaults.colors(
@@ -170,6 +170,23 @@ fun CollectionSheet(
 		val lastFmUrl = albumInfo?.lastFmUrl
 		val musicBrainzId = albumInfo?.musicBrainzId
 		Column(Modifier.verticalScroll(rememberScrollState())) {
+			if (starred != null && onSetStarred != null) {
+				ListItem(
+					content = {
+						Text(stringResource(if (starred) R.string.action_remove_star else R.string.action_star))
+					},
+					leadingContent = {
+						Icon(if (starred) Icons.Filled.Star else Icons.Outlined.Star, null)
+					},
+					onClick = {
+						onSetStarred(!starred)
+						onDismissRequest()
+					},
+					colors = colors,
+					contentPadding = contentPadding
+				)
+			}
+
 			if (lastFmUrl != null) {
 				ListItem(
 					content = { Text(stringResource(R.string.action_view_on_lastfm)) },
@@ -291,24 +308,6 @@ fun CollectionSheet(
 					leadingContent = { Icon(Icons.Outlined.Artist, null) },
 					onClick = {
 						onViewArtist()
-						onDismissRequest()
-					},
-					colors = colors,
-					contentPadding = contentPadding
-				)
-			}
-
-
-			if (starred != null && onSetStarred != null) {
-				ListItem(
-					content = {
-						Text(stringResource(if (starred) R.string.action_remove_star else R.string.action_star))
-					},
-					leadingContent = {
-						Icon(if (starred) Icons.Filled.Star else Icons.Outlined.Star, null)
-					},
-					onClick = {
-						onSetStarred(!starred)
 						onDismissRequest()
 					},
 					colors = colors,

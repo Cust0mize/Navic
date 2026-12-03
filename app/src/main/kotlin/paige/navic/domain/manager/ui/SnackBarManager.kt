@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -17,11 +17,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import paige.navic.R
 import paige.navic.domain.model.snackbars.SnackBarEvent
-import paige.navic.util.AppRestarter
+import paige.navic.util.rebirth
 import kotlin.coroutines.cancellation.CancellationException
 
 class SnackBarManager(
-	val appRestarter: AppRestarter
+	val context: Context
 ) {
 	private val _events = MutableSharedFlow<SnackBarEvent>()
 	val events: SharedFlow<SnackBarEvent> = _events.asSharedFlow()
@@ -73,7 +73,7 @@ class SnackBarManager(
 		notifyWithAction(
 			resource = R.string.notice_restart_required,
 			actionLabelRes = R.string.action_restart,
-			onAction = { appRestarter.restart() }
+			onAction = { context.rebirth() }
 		)
 	}
 }

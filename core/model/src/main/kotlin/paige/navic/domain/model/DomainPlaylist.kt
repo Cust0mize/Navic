@@ -27,5 +27,6 @@ data class DomainPlaylist(
 	val readOnly: Boolean?,
 	val allowedUsers: List<String>,
 	val validUntil: Instant?,
+	val starredAt: Instant? = null,
 	override val songs: List<DomainSong>
 ) : DomainSongCollection

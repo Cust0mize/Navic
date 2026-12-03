@@ -26,6 +26,7 @@ import paige.navic.BuildConfig
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.connectivity.ConnectivityManager
+import paige.navic.playback.exoplayer.PlaybackTranscodeTracker
 import paige.navic.preferences.PreferenceManager
 import paige.navic.util.Logger
 import paige.navic.util.withQueryParameter
@@ -145,6 +146,10 @@ class NavicDataSource(
 				withContext(Dispatchers.IO) {
 					val localPath = downloadManager.getDownloadedFilePath(it)
 					if (localPath != null) {
+						PlaybackTranscodeTracker.set(
+							it,
+							downloadManager.transcodedDownloads.value.contains(it)
+						)
 						Uri.fromFile(File(localPath))
 					} else {
 						val (bitrateKbps, format) = getCurrentQuality(preferenceManager, connectivityManager)
@@ -156,7 +161,10 @@ class NavicDataSource(
 							}
 
 						when {
-							cachedTranscode?.exists() == true -> Uri.fromFile(cachedTranscode)
+							cachedTranscode?.exists() == true -> {
+								PlaybackTranscodeTracker.set(it, true)
+								Uri.fromFile(cachedTranscode)
+							}
 							!isTranscode -> {
 								cacheKey = streamCacheManager.keyFor(it, bitrateKbps, format)
 								resolveStreamUrl(it).withSeekOffset(timeOffsetSeconds)
@@ -241,22 +249,24 @@ class NavicDataSource(
 	private suspend fun resolveStreamUrl(id: String): Uri {
 		val (bitrateKbps, format) = getCurrentQuality(preferenceManager, connectivityManager)
 		val cacheKey = "$id|$bitrateKbps|${format.orEmpty()}"
-		val cachedStreamUrl = ttlLruCache.get(cacheKey)
+		val cachedStream = ttlLruCache.get(cacheKey)
 
-		if (cachedStreamUrl != null) {
-			return cachedStreamUrl.toUri()
+		if (cachedStream != null) {
+			PlaybackTranscodeTracker.set(id, cachedStream.isTranscode)
+			return cachedStream.url.toUri()
 		}
 
-		val streamUrl = try {
-			sessionManager.provider.getPlaybackStreamUrl(id, bitrateKbps, format)
+		val stream = try {
+			sessionManager.provider.getPlaybackStream(id, bitrateKbps, format)
 		} catch (e: Exception) {
 			if (e is CancellationException) throw e
 			Logger.w(TAG, "stream url resolution failed for $id, skipping transcode decisions", e)
-			sessionManager.provider.getPlaybackStreamUrl(id, bitrateKbps, format, true)
+			sessionManager.provider.getPlaybackStream(id, bitrateKbps, format, true)
 		}
 
-		ttlLruCache.put(cacheKey, streamUrl)
-		return streamUrl.toUri()
+		ttlLruCache.put(cacheKey, stream)
+		PlaybackTranscodeTracker.set(id, stream.isTranscode)
+		return stream.url.toUri()
 	}
 
 	private fun Uri.withSeekOffset(seconds: Int?): Uri {

@@ -96,6 +96,7 @@ class PreferenceManager(
 
 	var downloadStorage by preference(DownloadStorage.Internal)
 	var downloadQuality by preference(StreamingQuality.Lossless)
+	var pauseDownloadsOnMetered by preference(false)
 	var isAdvancedDownloadTranscodingActive by preference(false)
 	var customDownloadMaxBitrate by preference(0)
 	var customDownloadFormat by preference("")
@@ -145,9 +146,6 @@ class PreferenceManager(
 	var paletteAccentH by preference(0f)
 	var paletteAccentS by preference(1f)
 	var paletteAccentV by preference(1f)
-
-	// sync related settings
-	var lastFullSyncTime by preference(0L)
 
 	// sorting/view mode preferences
 	var albumListViewMode by preference(ListViewMode.Grid)
