@@ -848,11 +848,14 @@ class PlayerRepository(
 
 	fun toggleShuffle() = launch {
 		val player = controller ?: return@launch
-		player.shuffleModeEnabled = !player.shuffleModeEnabled
+		val enabled = !player.shuffleModeEnabled
+		queueRepository.setShuffleEnabled(enabled)
+		player.shuffleModeEnabled = enabled
 	}
 
 	fun setShuffle(mode: Boolean) = launch {
 		val player = controller ?: return@launch
+		queueRepository.setShuffleEnabled(mode)
 		if (player.shuffleModeEnabled == mode) {
 			if (mode) {
 				player.shuffleModeEnabled = false

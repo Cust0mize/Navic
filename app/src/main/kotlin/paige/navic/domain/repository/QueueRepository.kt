@@ -148,6 +148,23 @@ class QueueRepository(
 		)
 	}
 
+	fun setShuffleEnabled(shuffleEnabled: Boolean) {
+		val current = _state.value
+		if (current.shuffleEnabled == shuffleEnabled) return
+		apply(current.copy(shuffleEnabled = shuffleEnabled))
+	}
+
+	fun syncShuffleStateOnly(shuffleEnabled: Boolean, shuffleOrder: List<Int>) {
+		val current = _state.value
+		val order = when {
+			!shuffleEnabled -> emptyList()
+			shuffleOrder.isValidOrder(current.ids.size) -> shuffleOrder
+			current.shuffleOrder.isValidOrder(current.ids.size) -> current.shuffleOrder
+			else -> emptyList()
+		}
+		apply(current.copy(shuffleEnabled = shuffleEnabled, shuffleOrder = order))
+	}
+
 	fun replace(ids: List<String>, songs: List<QueueSong>) {
 		ready = true
 		val shuffleEnabled = _state.value.shuffleEnabled

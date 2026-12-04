@@ -494,7 +494,12 @@ class ExoControllerHandler(
 	}
 
 	override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
-		refreshPlayerQueue()
+		val order = playerShuffleOrder()
+		scope.launch {
+			withContext(Dispatchers.IO) {
+				queueRepository.syncShuffleStateOnly(shuffleModeEnabled, order)
+			}
+		}
 	}
 
 	override fun onRepeatModeChanged(repeatMode: Int) {
