@@ -33,6 +33,7 @@ import paige.navic.domain.repository.PlayerStateRepository
 import paige.navic.domain.repository.QueueRepository
 import paige.navic.playback.exoplayer.ExoStateHolder.Companion.COMMAND_REPEAT
 import paige.navic.playback.exoplayer.ExoStateHolder.Companion.COMMAND_SHUFFLE
+import paige.navic.playback.exoplayer.RoutingPlayer
 import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
 import paige.navic.playback.exoplayer.toMediaItem
 
@@ -40,7 +41,7 @@ import paige.navic.playback.exoplayer.toMediaItem
 internal class MediaSessionCallback(
 	private val stateRepository: PlayerStateRepository,
 	private val queueRepository: QueueRepository,
-	private val instance: ExoPlayer,
+	private val instance: Player,
 	private val library: AndroidAutoLibrary,
 ) : MediaLibraryService.MediaLibrarySession.Callback {
 	private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -136,7 +137,11 @@ internal class MediaSessionCallback(
 					// no order means the notification button, toggle the mode
 					instance.shuffleModeEnabled = !instance.shuffleModeEnabled
 				} else if (order.size == instance.mediaItemCount) {
-					instance.shuffleOrder = BetterShuffleOrder(order)
+					when (val player = instance) {
+						is ExoPlayer -> player.shuffleOrder = BetterShuffleOrder(order)
+						is RoutingPlayer -> player.localPlayer.shuffleOrder =
+							BetterShuffleOrder(order)
+					}
 				}
 			}
 

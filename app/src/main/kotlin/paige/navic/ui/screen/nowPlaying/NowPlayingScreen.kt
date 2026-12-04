@@ -33,6 +33,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,9 +54,12 @@ import paige.navic.core.ui.component.toolbar.SheetActionButton
 import paige.navic.core.ui.component.toolbar.SheetToolbar
 import paige.navic.core.ui.component.toolbar.TopBarButton
 import paige.navic.di.LocalSheetState
+import paige.navic.domain.fcast.FCastConnectionState
 import paige.navic.domain.model.settings.NowPlayingBackgroundStyle
 import paige.navic.domain.model.settings.ToolbarPosition
 import paige.navic.icons.Icons
+import paige.navic.icons.outlined.Cast
+import paige.navic.icons.outlined.CastConnected
 import paige.navic.icons.outlined.KeyboardArrowDown
 import paige.navic.icons.outlined.List
 import paige.navic.icons.outlined.Lyrics
@@ -60,6 +68,7 @@ import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.BlendBackground
 import paige.navic.ui.screen.nowPlaying.component.controls.NowPlayingArtworkPager
 import paige.navic.ui.screen.nowPlaying.component.rows.NowPlayingControlsRow
+import paige.navic.ui.screen.nowPlaying.sheet.CastSheet
 import paige.navic.ui.screen.nowPlaying.viewmodel.NowPlayingViewModel
 import paige.navic.ui.screen.queue.QueueSheet
 
@@ -82,6 +91,9 @@ fun NowPlayingScreen() {
 	val viewModel = koinViewModel<NowPlayingViewModel> { parametersOf(player) }
 	val songIsStarred by viewModel.songIsStarred.collectAsStateWithLifecycle()
 	val songRating by viewModel.songRating.collectAsStateWithLifecycle()
+
+	val fcastConnectionState by player.fcastManager.connectionState.collectAsStateWithLifecycle()
+	var castSheetOpen by rememberSaveable { mutableStateOf(false) }
 
 	val sheetState = LocalSheetState.current
 	val closeScope = rememberCoroutineScope()
@@ -117,10 +129,19 @@ fun NowPlayingScreen() {
 				},
 				actions = {
 					SheetActionButton(
+						icon = if (fcastConnectionState is FCastConnectionState.Connected) {
+							Icons.Outlined.CastConnected
+						} else {
+							Icons.Outlined.Cast
+						},
+						contentDescription = "FCast",
+						onClick = { castSheetOpen = true },
+						isStartRounded = true
+					)
+					SheetActionButton(
 						icon = Icons.Outlined.Lyrics,
 						contentDescription = stringResource(R.string.action_lyrics),
-						onClick = dropUnlessResumed { backStack.add(Screen.Lyrics) },
-						isStartRounded = true
+						onClick = dropUnlessResumed { backStack.add(Screen.Lyrics) }
 					)
 					SheetActionButton(
 						icon = Icons.Outlined.List,
@@ -234,5 +255,11 @@ fun NowPlayingScreen() {
 
 	if (showQueue) {
 		QueueSheet(onDismissRequest = { showQueue = false })
+	}
+
+	if (castSheetOpen) {
+		CastSheet(
+			onDismissRequest = { castSheetOpen = false }
+		)
 	}
 }

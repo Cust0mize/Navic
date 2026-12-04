@@ -29,6 +29,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import paige.navic.R
 import paige.navic.core.common.util.Logger
 import paige.navic.database.dao.AlbumDao
+import paige.navic.domain.fcast.FCastManager
 import paige.navic.database.entity.QueueSong
 import paige.navic.database.entity.toDomainSong
 import paige.navic.database.entity.toQueueSong
@@ -74,7 +75,8 @@ class PlayerRepository(
 	private val snackBarManager: SnackBarManager,
 	private val streamCacheManager: StreamCacheManager,
 	private val connectivityManager: ConnectivityManager,
-	private val playbackThread: PlaybackThread
+	private val playbackThread: PlaybackThread,
+	val fcastManager: FCastManager
 ) {
 	private val _uiState = MutableStateFlow(PlayerUiState())
 	val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -451,6 +453,7 @@ class PlayerRepository(
 		isUserAction: Boolean = true
 	) {
 		val items = withContext(Dispatchers.Default) { songs.map { it.toMediaItem() } }
+		queueRepository.rememberSongs(songs)
 		controller?.addMediaItems(items)
 		if (isUserAction) markQueueModified(true)
 		if (notify) snackBarManager.notifyAddedToQueue()
@@ -834,12 +837,17 @@ class PlayerRepository(
 	}
 
 	fun next() = launch {
-		if (controller?.hasNextMediaItem() == true) controller?.seekToNextMediaItem()
+		val controller = controller ?: return@launch
+		if (controller.hasNextMediaItem()) {
+			controller.seekToNextMediaItem()
+		} else if (controller.repeatMode == Player.REPEAT_MODE_ALL && controller.mediaItemCount > 0) {
+			controller.seekTo(0, 0L)
+		}
 	}
 
 	fun previous() = launch {
 		val controller = controller ?: return@launch
-		if (controller.hasPreviousMediaItem() && controller.currentPosition <= 1000) {
+		if (controller.hasPreviousMediaItem() && controller.currentPosition <= 3000) {
 			controller.seekToPreviousMediaItem()
 		} else {
 			controller.seekTo(0)

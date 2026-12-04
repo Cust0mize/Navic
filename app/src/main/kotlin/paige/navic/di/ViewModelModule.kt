@@ -66,7 +66,8 @@ val viewModelModule = module {
 			audioGainManager = get(),
 			streamCacheManager = get(),
 			connectivityManager = get(),
-			playbackThread = get()
+			playbackThread = get(),
+			fcastManager = get()
 		)
 	}
 	single<NavicAddressHelper> {

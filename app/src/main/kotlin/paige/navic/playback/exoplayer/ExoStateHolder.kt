@@ -83,6 +83,9 @@ import paige.navic.playback.exoplayer.impl.listeners.ScrobbleExoListener
 import paige.navic.playback.exoplayer.impl.playback.ExoAudioGainProcessor
 import paige.navic.playback.exoplayer.impl.playback.ExoEqualizerManager
 import paige.navic.playback.exoplayer.impl.source.NavicMediaSourceFactory
+import paige.navic.domain.fcast.FCastManager
+import paige.navic.domain.fcast.FCastPlayer
+import paige.navic.playback.MediaUrlResolver
 import paige.navic.preferences.PreferenceManager
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
@@ -102,7 +105,9 @@ class ExoStateHolder(
 	private val connectivityManager: ConnectivityManager,
 	private val downloadManager: DownloadManager,
 	private val streamCacheManager: StreamCacheManager,
-	private val playbackThread: PlaybackThread
+	private val playbackThread: PlaybackThread,
+	private val fcastManager: FCastManager,
+	private val mediaUrlResolver: MediaUrlResolver
 ) {
 	private val mutex = Mutex()
 	private val listenerScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -116,6 +121,8 @@ class ExoStateHolder(
 
 	// ExoPlaybackService and AudioGainManager depends on these fields below
 	lateinit var player: ExoPlayer
+	lateinit var fcastPlayer: FCastPlayer
+	lateinit var routingPlayer: RoutingPlayer
 	lateinit var mediaSession: MediaLibraryService.MediaLibrarySession
 	private var mediaSessionCallback: MediaSessionCallback? = null
 
@@ -418,7 +425,7 @@ class ExoStateHolder(
 				PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 			)
 
-			this.player.let {
+			this.routingPlayer.let {
 				val callback = MediaSessionCallback(
 					stateRepository,
 					queueRepository,
@@ -444,6 +451,20 @@ class ExoStateHolder(
 		if (isInitialized) return@runBlocking
 
 		createPlayerInstance()
+
+		fcastPlayer = FCastPlayer(
+			looper = playbackThread.looper,
+			fcastManager = fcastManager,
+			getStreamUrlForMediaItem = mediaUrlResolver::getStreamUrlForMediaItem,
+			getCoverUrlForMediaItem = mediaUrlResolver::getCoverUrlForMediaItem
+		)
+
+		routingPlayer = RoutingPlayer(
+			localPlayer = player,
+			fcastPlayer = fcastPlayer,
+			fcastManager = fcastManager
+		)
+
 		createMediaSession()
 
 		// the service can start without the UI, so restore the last mode here too
@@ -483,12 +504,6 @@ class ExoStateHolder(
 			it.release()
 		}
 		isInitialized = !isInitialized
-	}
-
-	fun restartPlayback() {
-		if (!isInitialized) return
-		destroySession()
-		initState()
 	}
 
 	fun reloadNetworkDataSource() {

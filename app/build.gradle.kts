@@ -129,11 +129,13 @@ android {
 			dimension = "version"
 			isDefault = true
 			buildConfigField("boolean", "FDROID", "false")
+			matchingFallbacks += listOf("minimal")
 		}
 		create("fdroid") {
 			dimension = "version"
 			description = "removes Discord RPC, Cronet GMS provider and update checker features"
 			buildConfigField("boolean", "FDROID", "true")
+			matchingFallbacks += listOf("minimal")
 		}
 	}
 
@@ -269,4 +271,10 @@ dependencies {
 	"defaultImplementation"(libs.antisocialcord)
 	implementation(libs.kotlinx.coroutines.guava)
 	implementation(libs.juniversalchardet)
+
+	// FCast
+	implementation(libs.fcast.sender) {
+		exclude(group = "net.java.dev.jna")
+	}
+	implementation("net.java.dev.jna:jna:5.13.0@aar")
 }

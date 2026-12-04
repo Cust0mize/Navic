@@ -102,6 +102,7 @@
 	<string name="title_appears_on">Appears on</string>
 	<string name="title_welcome">Welcome to Navic</string>
 	<string name="title_developer_list">Developers</string>
+	<string name="title_cast">Cast</string>
 
 	<!-- Subtitles -->
 
@@ -127,6 +128,7 @@
 	<string name="subtitle_dynamic_theming">Dynamically theme the album and artist view based on the cover art</string>
 	<string name="subtitle_app_icon_designer">Designed by: %1$s</string>
 	<string name="subtitle_local_network_denied">You need to grant Navic access to your local network in order for your server to be reachable.</string>
+	<string name="subtitle_nearby_devices_denied">You need to grant Navic access to nearby devices in order to use casting.</string>
 	<string name="subtitle_notifications_denied">You need to grant Navic notification permissions to receive download and sync notifications.</string>
 	<string name="subtitle_equalizer">Tune &amp; enhance audio</string>
 	<string name="subtitle_equalizer_disabled">Not available when audio offload is enabled</string>
@@ -422,6 +424,8 @@
 	<string name="action_replace_cover">Replace cover</string>
 	<string name="action_restart_application">Restart application</string>
 	<string name="action_view_all_contributors">All contributors</string>
+	<string name="action_cast_stop">Stop</string>
+	<string name="action_done">Done</string>
 
 	<!-- Notices -->
 
@@ -571,6 +575,7 @@
 	<string name="info_external_song_description">This song was marked as external by your server, so you may not be able to listen to it.</string>
 	<string name="info_sync_actions">Some actions that you perform in Navic while your server isn\'t reachable get queued so that those actions can be re-performed when the server is reachable again.</string>
 	<string name="info_library_syncing">Navic stores a local database of metadata from your library. This makes it so that you can access your library even when your server isn\'t reachable. Navic periodically updates this database, but you can also manually sync it with this option.</string>
+	<string name="info_cast_connected">Connected</string>
 
 	<string name="alt_addresses_edit_address">Edit address</string>
 	<string name="alt_addresses_dialog_hint">Insert a bare IP or hostname:</string>
