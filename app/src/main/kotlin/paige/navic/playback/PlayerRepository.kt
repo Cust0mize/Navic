@@ -423,7 +423,7 @@ class PlayerRepository(
 		}
 	}
 
-	fun addToQueueSingle(song: QueueSong, notify: Boolean = true) {
+	fun addToQueueSingle(song: QueueSong, notify: Boolean = true) = launch {
 		controller?.addMediaItem(song.toMediaItem())
 		markQueueModified(true)
 		if (notify) snackBarManager.notifyAddedToQueue()
