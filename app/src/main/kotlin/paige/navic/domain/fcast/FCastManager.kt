@@ -20,14 +20,17 @@ import org.fcast.sender_sdk.DeviceConnectionState
 import org.fcast.sender_sdk.DeviceDiscovererEventHandler
 import org.fcast.sender_sdk.DeviceEventHandler
 import org.fcast.sender_sdk.DeviceInfo
-import org.fcast.sender_sdk.KeyEvent
 import org.fcast.sender_sdk.LoadRequest
 import org.fcast.sender_sdk.LogLevelFilter
-import org.fcast.sender_sdk.MediaEvent
+import org.fcast.sender_sdk.MediaTrack
+import org.fcast.sender_sdk.MediaTrackType
 import org.fcast.sender_sdk.Metadata
 import org.fcast.sender_sdk.NsdDeviceDiscoverer
 import org.fcast.sender_sdk.PlaybackState
+import org.fcast.sender_sdk.QueueState
+import org.fcast.sender_sdk.ReceiverError
 import org.fcast.sender_sdk.Source
+import org.fcast.sender_sdk.TrackList
 import org.fcast.sender_sdk.initLogger
 
 sealed interface FCastConnectionState {
@@ -78,7 +81,8 @@ class FCastManager(
 		Log.d(TAG, "Starting device discovery")
 
 		runCatching {
-			val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+			val wifiManager =
+				context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
 			multicastLock = wifiManager?.createMulticastLock("FCastMulticastLock")?.apply {
 				setReferenceCounted(true)
 				acquire()
@@ -97,7 +101,8 @@ class FCastManager(
 
 				override fun deviceRemoved(deviceName: String) {
 					Log.d(TAG, "Device removed: $deviceName")
-					discoveredDevices.value = discoveredDevices.value.filter { it.name != deviceName }
+					discoveredDevices.value =
+						discoveredDevices.value.filter { it.name != deviceName }
 				}
 			}
 
@@ -154,12 +159,14 @@ class FCastManager(
 								connectionState.value = FCastConnectionState.Connected(deviceInfo)
 								playbackState.value = playbackState.value.copy(isCasting = true)
 							}
+
 							is DeviceConnectionState.Disconnected -> {
 								activeCastingDevice = null
 								connectionState.value = FCastConnectionState.Disconnected
 								currentDevice = null
 								playbackState.value = FCastPlaybackState()
 							}
+
 							else -> {}
 						}
 					}
@@ -182,11 +189,16 @@ class FCastManager(
 
 					override fun speedChanged(speed: Double) {}
 					override fun sourceChanged(source: Source) {}
-					override fun keyEvent(event: KeyEvent) {}
-					override fun mediaEvent(event: MediaEvent) {}
+					override fun playbackStopped() {}
 					override fun playbackError(message: String) {
 						Log.e(TAG, "Playback error: $message")
 					}
+
+					override fun tracksAvailable(tracks: List<MediaTrack>) {}
+					override fun trackSelected(id: UInt?, typ: MediaTrackType) {}
+					override fun tracksChanged(tracks: TrackList) {}
+					override fun queueChanged(queue: QueueState) {}
+					override fun commandError(error: ReceiverError) {}
 				}
 
 				newDevice.connect(null, handler, 2000u)
@@ -235,7 +247,8 @@ class FCastManager(
 						volume = null,
 						metadata = Metadata(title = title, thumbnailUrl = coverUrl),
 						requestHeaders = null
-					)
+					),
+					null
 				)
 			}.onFailure { e ->
 				Log.e(TAG, "Failed to load media URL on FCast device", e)
