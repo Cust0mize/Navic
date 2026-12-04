@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -78,11 +78,12 @@ abstract class NowPlayingWidget : GlanceAppWidget() {
 			component = ComponentName(context, "androidx.media3.session.MediaButtonReceiver")
 		}
 
-	protected fun launchIntent(context: Context) = Intent().apply {
-		setClassName(context, "MainActivity")
-		action = Intent.ACTION_MAIN
-		addCategory(Intent.CATEGORY_LAUNCHER)
-		addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+	protected fun launchIntent(context: Context): Intent {
+		return context.packageManager.getLaunchIntentForPackage(context.packageName)!!.apply {
+			action = Intent.ACTION_MAIN
+			addCategory(Intent.CATEGORY_LAUNCHER)
+			addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+		}
 	}
 
 	private suspend fun fetchBitmap(context: Context, url: String?): Bitmap? {
