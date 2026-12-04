@@ -27,6 +27,7 @@ A modern **(Open)Subsonic/Jellyfin** music streaming app for Android.
 * **Home widgets**: a couple of home screen widgets are inbuilt
 * **Share music**: share links to music to your friends\*
 * **Android Auto**: control music playback through Android Auto
+* **FCast/GCast**: cast music to supported devices over the network
 * **Lightweight**: Navic is fast, small (~15MB), and uses minimal resources (~150-300MB RAM)
 * **Compatible**: supports older devices and most Subsonic
   servers ([LMS](https://github.com/epoupon/lms), [gonic](https://github.com/sentriz/gonic), [Navidrome](https://navidrome.org),
