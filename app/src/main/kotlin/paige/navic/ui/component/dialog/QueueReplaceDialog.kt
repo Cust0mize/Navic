@@ -14,11 +14,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import paige.navic.R
+import paige.navic.core.ui.component.SegmentedListButton
+import paige.navic.core.ui.component.SegmentedListButtonDefaults
+import paige.navic.core.ui.component.dialog.FormDialog
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.PlaylistAdd
 import paige.navic.playback.model.PendingQueueReplaceAction
-import paige.navic.ui.component.common.SegmentedListButton
-import paige.navic.ui.component.common.SegmentedListButtonDefaults
 
 @Composable
 fun QueueReplaceConfirmationDialog(

@@ -16,9 +16,9 @@ import androidx.room3.RoomRawQuery
 import androidx.room3.Transaction
 import androidx.room3.Upsert
 import kotlinx.coroutines.flow.Flow
+import paige.navic.core.common.util.Logger
 import paige.navic.database.entity.QueueSong
 import paige.navic.database.entity.SongEntity
-import paige.navic.util.Logger
 import kotlin.time.Duration
 import kotlin.time.Instant
 
@@ -33,12 +33,14 @@ interface SongDao {
 	@RawQuery
 	fun getPagedSongsByQuery(query: RoomRawQuery): PagingSource<Int, SongEntity>
 
-	@Query("""
+	@Query(
+		"""
 		SELECT s.* FROM SongEntity s
 		INNER JOIN PlaylistSongCrossRef ps ON s.songId = ps.songId
 		WHERE ps.playlistId = :playlistId
 		ORDER BY ps.position ASC
-	""")
+	"""
+	)
 	fun getPagedSongsByPlaylistId(playlistId: String): PagingSource<Int, SongEntity>
 
 	@RawQuery
@@ -98,7 +100,8 @@ interface SongDao {
 	@Query("SELECT * FROM SongEntity WHERE starredAt IS NOT NULL")
 	fun getStarredSongs(): Flow<List<SongEntity>>
 
-	@Query("""
+	@Query(
+		"""
 		SELECT songId AS id, title, artistName, artistId, albumTitle, belongsToAlbumId AS albumId, artists, albumArtists, duration, coverArtId, filePath, fileExtension, bitRate, bitDepth, sampleRate, year, playCount, isExternal, explicitStatus, replayGain FROM SongEntity WHERE songId IN (
 			SELECT songId FROM SongEntity WHERE starredAt IS NOT NULL
 			UNION
@@ -109,10 +112,12 @@ interface SongDao {
 			SELECT songId FROM SongEntity WHERE artistId IN (SELECT artistId FROM ArtistEntity WHERE starredAt IS NOT NULL)
 		)
 		ORDER BY title COLLATE NOCASE ASC
-	""")
+	"""
+	)
 	fun getAllStarredSongsFlow(): Flow<List<QueueSong>>
 
-	@Query("""
+	@Query(
+		"""
 		SELECT DISTINCT songId FROM (
 			SELECT songId FROM SongEntity WHERE starredAt IS NOT NULL
 			UNION
@@ -122,7 +127,8 @@ interface SongDao {
 			UNION
 			SELECT songId FROM SongEntity WHERE artistId IN (SELECT artistId FROM ArtistEntity WHERE starredAt IS NOT NULL)
 		)
-	""")
+	"""
+	)
 	fun getAllStarredSongIdsFlow(): Flow<List<String>>
 
 	@Query("SELECT belongsToAlbumId FROM SongEntity WHERE playCount > 0 GROUP BY belongsToAlbumId ORDER BY SUM(duration * playCount) DESC LIMIT :limit")
@@ -149,23 +155,27 @@ interface SongDao {
 	@Query("SELECT * FROM SongEntity WHERE belongsToAlbumId = :albumId")
 	suspend fun getSongsByAlbumId(albumId: String): List<SongEntity>
 
-	@Query("""
+	@Query(
+		"""
 		SELECT * FROM SongEntity 
 		WHERE (artistId = :artistId OR (artistName IS NOT NULL AND LOWER(artistName) = LOWER(:artistName)) OR artists LIKE '%' || :artistId || '^' || :artistName || '%')
 		AND (belongsToAlbumId IS NULL OR belongsToAlbumId NOT IN (:excludedAlbumIds))
 		ORDER BY playCount DESC, LOWER(title) ASC
-	""")
+	"""
+	)
 	suspend fun getAppearsOnSongsForArtistInternal(
 		artistId: String,
 		artistName: String,
 		excludedAlbumIds: List<String>
 	): List<SongEntity>
 
-	@Query("""
+	@Query(
+		"""
 		SELECT * FROM SongEntity 
 		WHERE (artistId = :artistId OR (artistName IS NOT NULL AND LOWER(artistName) = LOWER(:artistName)) OR artists LIKE '%' || :artistId || '^' || :artistName || '%')
 		ORDER BY playCount DESC, LOWER(title) ASC
-	""")
+	"""
+	)
 	suspend fun getAppearsOnSongsForArtistAll(
 		artistId: String,
 		artistName: String
@@ -233,20 +243,24 @@ interface SongDao {
 	@Query("SELECT COUNT(*) FROM SongEntity WHERE title LIKE '%' || :query || '%' COLLATE NOCASE")
 	suspend fun searchSongCount(query: String): Int
 
-	@Query("""
+	@Query(
+		"""
 		SELECT * FROM SongEntity
 		WHERE belongsToAlbumId = :albumId
 		ORDER BY discNumber, trackNumber, title COLLATE NOCASE
 		LIMIT :limit OFFSET :offset
-	""")
+	"""
+	)
 	suspend fun getAlbumSongs(albumId: String, limit: Int, offset: Int): List<SongEntity>
 
-	@Query("""
+	@Query(
+		"""
 		SELECT songId AS id, title, artistName, artistId, albumTitle, belongsToAlbumId AS albumId, artists, albumArtists, duration, coverArtId, filePath, fileExtension, bitRate, bitDepth, sampleRate, year, playCount, isExternal, explicitStatus, replayGain FROM SongEntity
 		WHERE belongsToAlbumId = :albumId
 		ORDER BY discNumber, trackNumber, title COLLATE NOCASE
 		LIMIT :limit OFFSET :offset
-	""")
+	"""
+	)
 	suspend fun getAlbumPlayableSongs(albumId: String, limit: Int, offset: Int): List<QueueSong>
 
 	@Transaction

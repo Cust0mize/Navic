@@ -37,6 +37,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.core.ui.component.MarqueeText
+import paige.navic.core.ui.component.SegmentedListItem
+import paige.navic.core.ui.component.SegmentedListItemDefaults
+import paige.navic.core.ui.component.SwipeToDismissBox
+import paige.navic.core.ui.component.Waveform
 import paige.navic.database.entity.QueueSong
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.model.DomainExplicitStatus
@@ -48,11 +53,6 @@ import paige.navic.icons.outlined.Lock
 import paige.navic.icons.outlined.Offline
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.CoverArt
-import paige.navic.ui.component.common.MarqueeText
-import paige.navic.ui.component.common.SegmentedListItem
-import paige.navic.ui.component.common.SegmentedListItemDefaults
-import paige.navic.ui.component.common.SwipeToDismissBox
-import paige.navic.ui.component.common.Waveform
 import paige.navic.ui.util.buildSongInfoString
 
 @Composable

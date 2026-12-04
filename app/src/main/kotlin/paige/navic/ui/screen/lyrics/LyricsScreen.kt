@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -30,24 +30,24 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
-import paige.navic.di.LocalNavStack
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.PersistentViewModelStoreOwner
+import paige.navic.core.navigation.Screen
+import paige.navic.core.ui.component.KeepScreenOn
+import paige.navic.core.ui.component.scaffold.SheetScaffold
 import paige.navic.di.LocalSheetState
-import paige.navic.preferences.PreferenceManager
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.settings.ToolbarPosition
+import paige.navic.domain.model.state.UiState
 import paige.navic.playback.PlayerRepository
+import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.ErrorBox
-import paige.navic.ui.component.layout.SheetScaffold
-import paige.navic.ui.core.UiState
-import paige.navic.ui.navigation.PersistentViewModelStoreOwner
-import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.lyrics.component.LyricsScreenContent
 import paige.navic.ui.screen.lyrics.component.LyricsScreenLoadingView
 import paige.navic.ui.screen.lyrics.component.LyricsScreenPlaceholder
 import paige.navic.ui.screen.lyrics.component.LyricsScreenToolbar
 import paige.navic.ui.screen.lyrics.dialog.LyricsShareSheet
 import paige.navic.ui.screen.lyrics.viewmodel.LyricsScreenViewModel
-import paige.navic.ui.util.KeepScreenOn
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

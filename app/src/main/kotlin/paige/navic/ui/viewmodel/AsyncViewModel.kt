@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import paige.navic.domain.manager.ui.SnackBarManager
-import paige.navic.ui.core.UiState
+import paige.navic.domain.model.state.UiState
 
 abstract class AsyncViewModel<T>(
 	initialState: UiState<T> = UiState.Loading(),
@@ -28,7 +28,7 @@ abstract class AsyncViewModel<T>(
 		get() = uiState.value.data
 
 	init {
-	    if (initialValue != null) {
+		if (initialValue != null) {
 			_uiState.value = UiState.Loading(initialValue)
 		}
 	}

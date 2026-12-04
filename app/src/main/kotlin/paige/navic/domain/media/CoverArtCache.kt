@@ -8,11 +8,11 @@ package paige.navic.domain.media
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import paige.navic.core.common.util.Logger
 import paige.navic.domain.manager.runtime.StorageManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.model.settings.CoverArtQuality
 import paige.navic.preferences.PreferenceManager
-import paige.navic.util.Logger
 import java.io.File
 import kotlin.math.abs
 

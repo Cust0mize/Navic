@@ -28,9 +28,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import paige.navic.core.ui.component.SegmentedListItemDefaults
+import paige.navic.core.ui.component.toolbar.NestedTopBar
 import paige.navic.designsystem.theme.NavicTheme
-import paige.navic.ui.component.common.SegmentedListItemDefaults
-import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.screen.song.component.SongDetailScreenInfoRow
 import paige.navic.ui.screen.song.viewmodel.SongDetailViewModel
 import paige.navic.ui.util.rememberColorSchemeFromCoverArt
@@ -49,7 +49,8 @@ fun SongDetailScreen(
 	val song = songState.data
 	val info by viewModel.info.collectAsStateWithLifecycle()
 
-	val activeCoverArtId = if (initialCoverArtId.isNullOrEmpty()) song?.coverArtId else initialCoverArtId
+	val activeCoverArtId =
+		if (initialCoverArtId.isNullOrEmpty()) song?.coverArtId else initialCoverArtId
 	val colorScheme = rememberColorSchemeFromCoverArt(activeCoverArtId)
 
 	NavicTheme(colorScheme) {

@@ -11,10 +11,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.dropUnlessResumed
 import kotlinx.coroutines.launch
-import paige.navic.di.LocalNavStack
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.ui.component.layout.ArtGridItem
-import paige.navic.ui.navigation.Screen
 
 @Composable
 fun AlbumListScreenGridItem(

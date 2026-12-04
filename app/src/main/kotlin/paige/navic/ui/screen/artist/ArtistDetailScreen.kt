@@ -64,10 +64,12 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
+import paige.navic.core.common.util.AppIntents
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
 import paige.navic.database.entity.DownloadStatus
 import paige.navic.database.entity.toQueueSong
 import paige.navic.designsystem.theme.NavicTheme
-import paige.navic.di.LocalNavStack
 import paige.navic.domain.manager.runtime.ShortcutManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
@@ -76,6 +78,7 @@ import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.domain.model.settings.ArtistAlbumViewMode
 import paige.navic.domain.model.settings.DownloadDeletionType
+import paige.navic.domain.model.state.UiState
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Grid
 import paige.navic.icons.outlined.List
@@ -90,8 +93,6 @@ import paige.navic.ui.component.dialog.rememberDownloadDeletionHandler
 import paige.navic.ui.component.layout.ArtCarousel
 import paige.navic.ui.component.layout.ArtCarouselItem
 import paige.navic.ui.component.layout.RootBottomBarSpace
-import paige.navic.ui.core.UiState
-import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.album.component.AlbumListScreenGridItem
 import paige.navic.ui.screen.album.component.AlbumListScreenListItem
 import paige.navic.ui.screen.artist.component.ArtistActionButtons
@@ -104,7 +105,6 @@ import paige.navic.ui.screen.library.dialog.LibraryDialogHost
 import paige.navic.ui.screen.library.dialog.LibraryDialogViewModel
 import paige.navic.ui.util.label
 import paige.navic.ui.util.rememberColorSchemeFromCoverArt
-import paige.navic.util.AppIntents
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -251,7 +251,8 @@ fun ArtistDetailScreen(
 									}
 								},
 								onDeleteDownload = {
-									val allSongIds = state.albums.flatMap { album -> album.songs.map { it.id } }
+									val allSongIds =
+										state.albums.flatMap { album -> album.songs.map { it.id } }
 									downloadDeletionHandler.requestDelete(
 										target = DeleteDownloadTarget.Collection(
 											state.artist.name,
@@ -352,7 +353,11 @@ fun ArtistDetailScreen(
 														modifier = Modifier.fillMaxWidth(),
 														album = album,
 														onLongClick = {
-															dialogViewModel.show(LibraryDialog.AlbumSheet(album))
+															dialogViewModel.show(
+																LibraryDialog.AlbumSheet(
+																	album
+																)
+															)
 														}
 													)
 												}
@@ -380,7 +385,11 @@ fun ArtistDetailScreen(
 																	modifier = Modifier.fillMaxWidth(),
 																	album = album,
 																	onLongClick = {
-																		dialogViewModel.show(LibraryDialog.AlbumSheet(album))
+																		dialogViewModel.show(
+																			LibraryDialog.AlbumSheet(
+																				album
+																			)
+																		)
 																	}
 																)
 															}

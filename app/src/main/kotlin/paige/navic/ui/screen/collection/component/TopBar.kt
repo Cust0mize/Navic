@@ -21,17 +21,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.dropUnlessResumed
 import kotlinx.collections.immutable.toPersistentList
 import paige.navic.R
-import paige.navic.di.LocalNavStack
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
+import paige.navic.core.ui.component.StarredTitle
+import paige.navic.core.ui.component.toolbar.NestedTopBar
+import paige.navic.core.ui.component.toolbar.TopBarButton
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainAlbumInfo
 import paige.navic.domain.model.DomainSongCollection
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.MoreVert
-import paige.navic.ui.component.common.StarredTitle
-import paige.navic.ui.component.layout.NestedTopBar
-import paige.navic.ui.component.layout.TopBarButton
 import paige.navic.ui.component.sheet.CollectionSheet
-import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.playlist.dialog.PlaylistUpdateDialog
 
 @Composable

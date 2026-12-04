@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -30,18 +30,18 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
 import paige.navic.R.string.info_no_genres
+import paige.navic.core.navigation.PersistentViewModelStoreOwner
+import paige.navic.core.ui.component.PullToRefreshBox
+import paige.navic.core.ui.component.toolbar.NestedTopBar
+import paige.navic.core.ui.util.withoutTop
+import paige.navic.domain.model.state.UiState
 import paige.navic.ui.component.common.ContentUnavailable
 import paige.navic.ui.component.layout.ArtGrid
-import paige.navic.ui.component.layout.NestedTopBar
-import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.component.layout.RootTopBar
-import paige.navic.ui.core.UiState
-import paige.navic.ui.navigation.PersistentViewModelStoreOwner
 import paige.navic.ui.screen.genre.component.GenreListScreenCard
 import paige.navic.ui.screen.genre.component.GenreListScreenCardPlaceholder
 import paige.navic.ui.screen.genre.viewmodel.GenreListViewModel
-import paige.navic.ui.util.withoutTop
 import paige.navic.ui.viewmodel.RootViewModel
 
 @Composable
@@ -81,7 +81,8 @@ fun GenreListScreen(
 		},
 		bottomBar = { RootBottomBarSpace() }
 	) { innerPadding ->
-		val isLoading = genresState is UiState.Loading || genresLazyItems?.loadState?.refresh is LoadState.Loading
+		val isLoading =
+			genresState is UiState.Loading || genresLazyItems?.loadState?.refresh is LoadState.Loading
 		val itemCount = genresLazyItems?.itemCount ?: 0
 
 		PullToRefreshBox(

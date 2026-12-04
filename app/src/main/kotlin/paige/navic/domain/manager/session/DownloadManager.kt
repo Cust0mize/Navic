@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import paige.navic.core.common.util.Logger
 import paige.navic.database.dao.DownloadDao
 import paige.navic.database.dao.SongDao
 import paige.navic.database.entity.DownloadEntity
@@ -37,12 +38,11 @@ import paige.navic.domain.manager.runtime.NotificationIds
 import paige.navic.domain.manager.runtime.NotificationManager
 import paige.navic.domain.manager.runtime.StorageManager
 import paige.navic.domain.model.settings.DownloadStorage
-import paige.navic.preferences.PreferenceManager
-import paige.navic.util.Logger
 import paige.navic.domain.work.DownloadMigrationWorker
 import paige.navic.domain.work.DownloadWorker
 import paige.navic.domain.work.WorkKeys
 import paige.navic.domain.work.WorkNames
+import paige.navic.preferences.PreferenceManager
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -215,7 +215,9 @@ class DownloadManager(
 
 	fun applyDownloadConstraint() {
 		scope.launch {
-			if (downloadDao.getDownloadsByStatus(DownloadStatus.DOWNLOADING).isEmpty()) return@launch
+			if (downloadDao.getDownloadsByStatus(DownloadStatus.DOWNLOADING)
+					.isEmpty()
+			) return@launch
 
 			workManager.cancelUniqueWork(WorkNames.DOWNLOAD_QUEUE).await()
 			enqueueWorker()

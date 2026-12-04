@@ -8,6 +8,7 @@ package paige.navic.util
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import paige.navic.core.common.util.xxHash32
 
 class HashUtilsTest {
 	@Test

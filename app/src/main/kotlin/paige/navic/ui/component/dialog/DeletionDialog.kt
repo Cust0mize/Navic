@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -28,16 +28,17 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
+import paige.navic.core.ui.component.SegmentedListButton
+import paige.navic.core.ui.component.SegmentedListButtonDefaults
+import paige.navic.core.ui.component.dialog.FormDialog
 import paige.navic.database.dao.PlaylistDao
 import paige.navic.database.entity.SyncActionType
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.manager.ui.SnackBarManager
+import paige.navic.domain.model.state.UiState
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Delete
-import paige.navic.ui.component.common.SegmentedListButton
-import paige.navic.ui.component.common.SegmentedListButtonDefaults
-import paige.navic.ui.core.UiState
 
 sealed interface DeletionTarget {
 	data class Playlist(val id: String) : DeletionTarget

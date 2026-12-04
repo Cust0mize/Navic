@@ -19,13 +19,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import paige.navic.R
+import paige.navic.core.common.util.Logger
 import paige.navic.domain.manager.runtime.NotificationIds
 import paige.navic.domain.manager.runtime.NotificationManager
 import paige.navic.domain.server.EntitySyncStatus
 import paige.navic.domain.server.SyncProgressMessage
 import paige.navic.domain.server.SyncProgressStatus
 import paige.navic.domain.sync.SyncCoordinator
-import paige.navic.util.Logger
 
 class LibrarySyncWorker(
 	context: Context,

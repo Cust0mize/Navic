@@ -15,12 +15,12 @@ import org.oxycblt.musikr.fs.File
 import org.oxycblt.musikr.metadata.Properties
 import org.oxycblt.musikr.tag.Date
 import org.oxycblt.musikr.tag.parse.ParsedTags
+import paige.navic.core.common.util.xxHash32
 import paige.navic.database.dao.SongDao
 import paige.navic.database.entity.SongEntity
 import paige.navic.domain.model.DomainExplicitStatus
 import paige.navic.domain.model.DomainReplayGain
 import paige.navic.domain.model.DomainSongArtist
-import paige.navic.util.xxHash32
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 

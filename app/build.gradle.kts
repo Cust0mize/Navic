@@ -110,9 +110,17 @@ android {
 		val commitBranchName = git("branch", "--show-current")
 
 		buildConfigField("String", "GIT_COMMIT_HASH", commitHash?.wrapString() ?: "\"unknown\"")
-		buildConfigField("String", "GIT_COMMIT_MESSAGE", commitMessage?.wrapString() ?: "\"unknown\"")
+		buildConfigField(
+			"String",
+			"GIT_COMMIT_MESSAGE",
+			commitMessage?.wrapString() ?: "\"unknown\""
+		)
 		buildConfigField("String", "GIT_COMMIT_AUTHOR", commitAuthor?.wrapString() ?: "\"unknown\"")
-		buildConfigField("String", "GIT_BRANCH_NAME", commitBranchName?.wrapString() ?: "\"unknown\"")
+		buildConfigField(
+			"String",
+			"GIT_BRANCH_NAME",
+			commitBranchName?.wrapString() ?: "\"unknown\""
+		)
 	}
 
 	flavorDimensions += "version"
@@ -182,10 +190,12 @@ dependencies {
 	implementation(project(":core:designsystem"))
 	implementation(project(":core:icons"))
 	implementation(project(":core:model"))
+	implementation(project(":core:navigation"))
 	implementation(project(":core:preferences"))
 	implementation(project(":core:server"))
-	implementation(project(":vendor:musikr"))
+	implementation(project(":core:ui"))
 	implementation(project(":core:widgets"))
+	implementation(project(":vendor:musikr"))
 	implementation(project(":feature:imagemanip"))
 
 	// Compose

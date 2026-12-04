@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -32,7 +32,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.runtime.NavKey
 import androidx.paging.compose.LazyPagingItems
 import paige.navic.R
-import paige.navic.di.LocalNavStack
+import paige.navic.core.navigation.LocalNavStack
 
 fun <T : Any> LazyGridScope.horizontalSection(
 	seeAll: Boolean,
@@ -124,8 +124,8 @@ fun LazyGridScope.header(
 						interactionSource = null,
 						indication = null,
 						onClick = dropUnlessResumed {
-					    	backStack.add(destination)
-					    }
+							backStack.add(destination)
+						}
 					)
 			)
 		}

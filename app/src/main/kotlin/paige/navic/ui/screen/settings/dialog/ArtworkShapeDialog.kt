@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -27,8 +27,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import paige.navic.R
+import paige.navic.core.ui.component.dialog.AlertDialog
 import paige.navic.domain.model.settings.CoverArtShape
-import paige.navic.ui.component.dialog.AlertDialog
 
 @Composable
 fun ArtworkShapeDialog(

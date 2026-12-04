@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import paige.navic.core.common.util.Logger
+import paige.navic.core.common.util.TTLLruCache
 import paige.navic.domain.manager.session.account.Account
 import paige.navic.domain.manager.session.account.AccountStore
 import paige.navic.domain.model.DomainUser
@@ -36,8 +38,6 @@ import paige.navic.domain.server.ServerType
 import paige.navic.domain.server.ShareServer
 import paige.navic.domain.server.UserCredentials
 import paige.navic.preferences.PreferenceManager
-import paige.navic.util.Logger
-import paige.navic.util.TTLLruCache
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.DurationUnit
@@ -127,7 +127,11 @@ class SessionManager(
 					Logger.e(TAG, "Credentials invalid, signing out", e)
 					signOut()
 				} catch (e: Exception) {
-					Logger.w(TAG, "Failed to reach server during restoration, treating as offline authenticated", e)
+					Logger.w(
+						TAG,
+						"Failed to reach server during restoration, treating as offline authenticated",
+						e
+					)
 					_state.value = SessionState.Authenticated(
 						currentUser = null,
 						serverInfo = null
@@ -212,7 +216,11 @@ class SessionManager(
 		return account
 	}
 
-	suspend fun login(instanceUrl: String, authorization: AuthorizationData, serverType: ServerType): Account {
+	suspend fun login(
+		instanceUrl: String,
+		authorization: AuthorizationData,
+		serverType: ServerType
+	): Account {
 		val provider = providerFactory.create(instanceUrl, authorization)
 		val serverInfo = provider.serverInfo()
 		val user = provider.currentUser()

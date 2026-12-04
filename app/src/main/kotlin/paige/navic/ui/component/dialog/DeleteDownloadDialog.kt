@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -18,17 +18,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import org.koin.compose.koinInject
 import paige.navic.R
-import paige.navic.preferences.PreferenceManager
+import paige.navic.core.ui.component.SegmentedListButton
+import paige.navic.core.ui.component.SegmentedListButtonDefaults
+import paige.navic.core.ui.component.dialog.FormDialog
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainPlaylist
 import paige.navic.domain.model.DomainSongCollection
 import paige.navic.domain.model.settings.DownloadDeletionType
-import paige.navic.ui.component.common.SegmentedListButton
-import paige.navic.ui.component.common.SegmentedListButtonDefaults
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Delete
+import paige.navic.preferences.PreferenceManager
 
 sealed interface DeleteDownloadTarget {
 	data class Single(val id: String, val title: String) : DeleteDownloadTarget
@@ -51,6 +52,7 @@ sealed interface DeleteDownloadTarget {
 			}
 		}
 	}
+
 	data object Library : DeleteDownloadTarget
 }
 

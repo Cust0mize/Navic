@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -22,7 +22,7 @@ import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.model.DomainPlaylist
-import paige.navic.ui.core.UiState
+import paige.navic.domain.model.state.UiState
 import paige.navic.ui.viewmodel.AsyncViewModel
 import java.util.UUID
 import kotlin.time.Clock
@@ -52,7 +52,8 @@ class PlaylistCreateDialogViewModel(
 			val now = Clock.System.now()
 
 			val songs = songDao.getSongsByIds(songIds)
-			val totalDuration = songs.map { it.duration }.fold(Duration.ZERO) { acc, dur -> acc + dur }
+			val totalDuration =
+				songs.map { it.duration }.fold(Duration.ZERO) { acc, dur -> acc + dur }
 
 			val entity = PlaylistEntity(
 				playlistId = localId,
@@ -76,7 +77,8 @@ class PlaylistCreateDialogViewModel(
 			}
 			playlistDao.insertPlaylistSongCrossRefs(crossRefs)
 
-			val content = Json.encodeToString(CreatePlaylistContent(name = playlistName, songIds = songIds))
+			val content =
+				Json.encodeToString(CreatePlaylistContent(name = playlistName, songIds = songIds))
 			syncManager.enqueueAction(
 				actionType = SyncActionType.CREATE_PLAYLIST,
 				itemId = localId,

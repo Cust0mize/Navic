@@ -59,7 +59,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.R
-import paige.navic.di.LocalNavStack
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
+import paige.navic.core.ui.component.MarqueeText
+import paige.navic.core.ui.component.Monogram
+import paige.navic.core.ui.component.SegmentedListItem
+import paige.navic.core.ui.component.SegmentedListItemDefaults
+import paige.navic.core.ui.component.ServerTypeIcon
+import paige.navic.core.ui.component.dialog.AlertDialog
 import paige.navic.domain.manager.session.LoginManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
@@ -79,13 +86,6 @@ import paige.navic.icons.outlined.Edit
 import paige.navic.icons.outlined.Forum
 import paige.navic.icons.outlined.Refresh
 import paige.navic.icons.outlined.Share
-import paige.navic.ui.component.common.MarqueeText
-import paige.navic.ui.component.common.Monogram
-import paige.navic.ui.component.common.SegmentedListItem
-import paige.navic.ui.component.common.SegmentedListItemDefaults
-import paige.navic.ui.component.common.ServerTypeIcon
-import paige.navic.ui.component.dialog.AlertDialog
-import paige.navic.ui.navigation.Screen
 import coil3.compose.LocalPlatformContext as LocalCoilPlatformContext
 
 @Composable

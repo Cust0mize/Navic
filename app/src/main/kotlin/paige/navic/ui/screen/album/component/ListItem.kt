@@ -16,13 +16,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
-import paige.navic.di.LocalNavStack
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
+import paige.navic.core.ui.component.MarqueeText
+import paige.navic.core.ui.component.StarredTitle
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.CoverArt
-import paige.navic.ui.component.common.MarqueeText
-import paige.navic.ui.component.common.StarredTitle
-import paige.navic.ui.navigation.Screen
 import paige.navic.ui.util.appendBulletPoint
 
 @Composable

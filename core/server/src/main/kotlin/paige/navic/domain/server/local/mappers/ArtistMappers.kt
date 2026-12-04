@@ -6,10 +6,10 @@
 
 package paige.navic.domain.server.local.mappers
 
+import paige.navic.core.common.util.xxHash32
 import paige.navic.database.entity.ArtistEntity
 import paige.navic.database.entity.LocalScanArtistMapEntity
 import paige.navic.database.entity.LocalScanArtistRoleMapEntity
-import paige.navic.util.xxHash32
 
 fun LocalScanArtistMapEntity.entityId() = displayName?.xxHash32() ?: ""
 

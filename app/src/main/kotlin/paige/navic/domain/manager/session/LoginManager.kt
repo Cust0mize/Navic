@@ -29,19 +29,19 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import paige.navic.core.common.util.network.AddressUtil
 import paige.navic.domain.manager.runtime.StorageManager
 import paige.navic.domain.manager.session.account.Account
 import paige.navic.domain.manager.session.account.AccountStore
+import paige.navic.domain.model.state.LoginEvent
+import paige.navic.domain.model.state.LoginField
+import paige.navic.domain.model.state.LoginFormState
 import paige.navic.domain.server.AuthMethod
 import paige.navic.domain.server.AuthorizationData
 import paige.navic.domain.server.InvalidCredentialsException
 import paige.navic.domain.server.ServerType
 import paige.navic.domain.server.UserCredentials
 import paige.navic.preferences.AccountSettings
-import paige.navic.ui.core.LoginEvent
-import paige.navic.ui.core.LoginField
-import paige.navic.ui.core.LoginFormState
-import paige.navic.ui.util.AddressUtil
 import paige.navic.util.rebirth
 
 class LoginManager(

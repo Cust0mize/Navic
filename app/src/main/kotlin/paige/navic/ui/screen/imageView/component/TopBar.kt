@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -25,15 +25,15 @@ import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.core.common.util.Logger
+import paige.navic.core.ui.component.toolbar.NestedTopBar
+import paige.navic.core.ui.component.toolbar.NestedTopBarButtonDefaults
+import paige.navic.core.ui.component.toolbar.NestedTopBarDefaults
+import paige.navic.core.ui.component.toolbar.TopBarButton
 import paige.navic.di.LocalSnackBarState
 import paige.navic.domain.manager.ui.ShareManager
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.MoreVert
-import paige.navic.ui.component.layout.NestedTopBar
-import paige.navic.ui.component.layout.NestedTopBarButtonDefaults
-import paige.navic.ui.component.layout.NestedTopBarDefaults
-import paige.navic.ui.component.layout.TopBarButton
-import paige.navic.util.Logger
 
 @Composable
 fun ImageViewScreenTopBar(

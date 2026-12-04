@@ -1,6 +1,6 @@
 /*
  * Navic - https://codeberg.org/paige/Navic
- * Copyright (c) 2026 paige
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -17,12 +17,12 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.R
-import paige.navic.di.LocalNavStack
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
+import paige.navic.core.ui.component.MarqueeText
 import paige.navic.domain.model.DomainArtist
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.CoverArt
-import paige.navic.ui.component.common.MarqueeText
-import paige.navic.ui.navigation.Screen
 
 @Composable
 fun ArtistListScreenListItem(

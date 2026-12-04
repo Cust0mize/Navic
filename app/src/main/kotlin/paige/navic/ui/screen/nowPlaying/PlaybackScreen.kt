@@ -46,9 +46,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.core.ui.component.Switch
+import paige.navic.core.ui.util.rememberDraggableListState
 import paige.navic.playback.PlayerRepository
-import paige.navic.ui.component.common.Switch
-import paige.navic.ui.util.rememberDraggableListState
 import kotlin.math.round
 
 @Composable

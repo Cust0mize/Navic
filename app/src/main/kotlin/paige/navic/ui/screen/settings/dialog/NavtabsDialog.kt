@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -32,17 +32,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
+import paige.navic.core.ui.component.dialog.AlertDialog
+import paige.navic.core.ui.util.DraggableListState
+import paige.navic.core.ui.util.dragHandle
+import paige.navic.core.ui.util.draggableItems
+import paige.navic.core.ui.util.rememberDraggableListState
 import paige.navic.domain.model.settings.NavbarTab
+import paige.navic.domain.model.state.UiState
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.DragHandle
 import paige.navic.ui.component.common.ErrorBox
-import paige.navic.ui.component.dialog.AlertDialog
-import paige.navic.ui.core.UiState
 import paige.navic.ui.screen.settings.viewmodel.NavtabsViewModel
-import paige.navic.ui.util.DraggableListState
-import paige.navic.ui.util.dragHandle
-import paige.navic.ui.util.draggableItems
-import paige.navic.ui.util.rememberDraggableListState
 
 @Composable
 fun NavtabsDialog(

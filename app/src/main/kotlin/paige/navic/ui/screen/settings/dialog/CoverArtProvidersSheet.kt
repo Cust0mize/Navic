@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -8,11 +8,11 @@ package paige.navic.ui.screen.settings.dialog
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,19 +43,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
-import paige.navic.preferences.PreferenceManager
+import paige.navic.core.ui.component.dialog.AlertDialog
+import paige.navic.core.ui.util.DraggableListState
+import paige.navic.core.ui.util.dragHandle
+import paige.navic.core.ui.util.draggableItems
+import paige.navic.core.ui.util.rememberDraggableListState
 import paige.navic.domain.model.settings.CoverArtHost
 import paige.navic.domain.model.settings.CoverArtProvider
-import paige.navic.ui.component.dialog.AlertDialog
-import paige.navic.ui.component.sheet.ModalBottomSheet
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.DragHandle
 import paige.navic.icons.outlined.Edit
+import paige.navic.preferences.PreferenceManager
+import paige.navic.ui.component.sheet.ModalBottomSheet
 import paige.navic.ui.screen.settings.viewmodel.CoverArtProvidersViewModel
-import paige.navic.ui.util.DraggableListState
-import paige.navic.ui.util.dragHandle
-import paige.navic.ui.util.draggableItems
-import paige.navic.ui.util.rememberDraggableListState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

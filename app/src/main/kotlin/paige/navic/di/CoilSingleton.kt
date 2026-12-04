@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -26,8 +26,8 @@ import paige.navic.util.network.buildKtorClient
 import kotlin.math.abs
 
 class CoilSingleton(
-    private val context: Context,
-    private val coverArtCache: CoverArtCache,
+	private val context: Context,
+	private val coverArtCache: CoverArtCache,
 	okHttpClient: OkHttpClient
 ) {
 	private var sharedDiskCache: DiskCache? = null

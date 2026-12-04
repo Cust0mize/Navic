@@ -49,8 +49,11 @@ import kotlinx.collections.immutable.toImmutableList
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
+import paige.navic.core.common.util.toSummaryString
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
+import paige.navic.core.ui.component.toolbar.NestedTopBar
 import paige.navic.designsystem.theme.NavicTheme
-import paige.navic.di.LocalNavStack
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtist
 import paige.navic.domain.model.DomainSongListType
@@ -64,15 +67,12 @@ import paige.navic.icons.outlined.Note
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.layout.ArtCarousel
 import paige.navic.ui.component.layout.ArtCarouselItem
-import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.component.layout.RootTopBar
 import paige.navic.ui.component.sheet.ArtistSheet
-import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.stats.component.StatSummaryCard
 import paige.navic.ui.screen.stats.component.TopArtistItem
 import paige.navic.ui.screen.stats.viewmodel.StatisticsViewModel
-import paige.navic.util.toSummaryString
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -261,9 +261,11 @@ fun StatisticsScreen(
 						key = { it.artist.id },
 						span = { GridItemSpan(maxLineSpan) }
 					) { stats ->
-						val isDurationMode = preferenceManager.statsCalculationMode == StatsCalculationMode.Duration
+						val isDurationMode =
+							preferenceManager.statsCalculationMode == StatsCalculationMode.Duration
 						val maxVal = if (isDurationMode) {
-							state.topArtists.firstOrNull()?.listeningTime?.inWholeMilliseconds?.toFloat() ?: 1f
+							state.topArtists.firstOrNull()?.listeningTime?.inWholeMilliseconds?.toFloat()
+								?: 1f
 						} else {
 							state.topArtists.firstOrNull()?.playCount?.toFloat() ?: 1f
 						}

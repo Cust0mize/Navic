@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -34,10 +34,10 @@ import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.coroutines.launch
+import paige.navic.core.ui.util.rememberScreenCornerRadius
 import paige.navic.ui.util.DurationLong1
 import paige.navic.ui.util.DurationLong2
 import paige.navic.ui.util.EmphasizedEasing
-import paige.navic.ui.util.rememberScreenCornerRadius
 
 val HorizontalPagerAnimationSpec = tween<Float>(
 	durationMillis = DurationLong2,

@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -22,13 +22,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.Dns
 import okhttp3.Interceptor
+import paige.navic.core.common.util.Logger
+import paige.navic.core.common.util.TTLLruCache
 import paige.navic.domain.manager.session.account.AccountStore
-import paige.navic.domain.model.settings.ServerAddress
-import paige.navic.preferences.AccountSettings
 import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.manager.session.connectivity.NetworkStatus
-import paige.navic.util.Logger
-import paige.navic.util.TTLLruCache
+import paige.navic.domain.model.settings.ServerAddress
+import paige.navic.preferences.AccountSettings
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket

@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -48,13 +48,13 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
-import paige.navic.di.LocalNavStack
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.ui.util.toImageBitmap
 import paige.navic.di.LocalSharedTransitionScope
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.ui.component.common.CoverArt
 import paige.navic.ui.screen.imageView.component.ImageViewScreenTopBar
 import paige.navic.ui.util.EmphasizedDecelerateEasing
-import paige.navic.ui.util.toImageBitmap
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import coil3.compose.LocalPlatformContext as LocalCoilPlatformContext
@@ -170,9 +170,11 @@ fun ImageViewScreen(
 					)
 				}
 				if (loading) {
-					Box(Modifier
-						.matchParentSize()
-						.background(Color.Black.copy(alpha = 0.5f)))
+					Box(
+						Modifier
+							.matchParentSize()
+							.background(Color.Black.copy(alpha = 0.5f))
+					)
 					ContainedLoadingIndicator(Modifier.size(48.dp))
 					NavigationBackHandler(
 						state = rememberNavigationEventState(NavigationEventInfo.None),

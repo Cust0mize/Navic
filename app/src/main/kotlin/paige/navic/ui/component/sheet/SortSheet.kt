@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.core.ui.component.SegmentedListItem
+import paige.navic.core.ui.component.SegmentedListItemDefaults
 import paige.navic.designsystem.theme.defaultFont
 import paige.navic.domain.manager.session.account.AccountStore
 import paige.navic.domain.model.DomainFilter
@@ -46,8 +48,6 @@ import paige.navic.icons.outlined.Grid
 import paige.navic.icons.outlined.List
 import paige.navic.icons.outlined.ListArrow
 import paige.navic.icons.outlined.Star
-import paige.navic.ui.component.common.SegmentedListItem
-import paige.navic.ui.component.common.SegmentedListItemDefaults
 import paige.navic.ui.util.label
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -132,30 +132,30 @@ fun <T> SortSheet(
 					DomainFilter.entries
 						.filterNot { it == DomainFilter.Downloaded && serverType == ServerType.LOCAL }
 						.forEach { filter ->
-						FilterChip(
-							selected = selectedFilters.contains(filter),
-							onClick = { onToggleFilter(filter) },
-							label = {
-								Text(
-									stringResource(
-										when (filter) {
-											DomainFilter.Starred -> R.string.option_sort_starred
-											DomainFilter.Downloaded -> R.string.option_sort_downloaded
-										}
+							FilterChip(
+								selected = selectedFilters.contains(filter),
+								onClick = { onToggleFilter(filter) },
+								label = {
+									Text(
+										stringResource(
+											when (filter) {
+												DomainFilter.Starred -> R.string.option_sort_starred
+												DomainFilter.Downloaded -> R.string.option_sort_downloaded
+											}
+										)
 									)
-								)
-							},
-							leadingIcon = {
-								Icon(
-									imageVector = when (filter) {
-										DomainFilter.Starred -> Icons.Outlined.Star
-										DomainFilter.Downloaded -> Icons.Outlined.Download
-									},
-									contentDescription = null
-								)
-							}
-						)
-					}
+								},
+								leadingIcon = {
+									Icon(
+										imageVector = when (filter) {
+											DomainFilter.Starred -> Icons.Outlined.Star
+											DomainFilter.Downloaded -> Icons.Outlined.Download
+										},
+										contentDescription = null
+									)
+								}
+							)
+						}
 				}
 			}
 

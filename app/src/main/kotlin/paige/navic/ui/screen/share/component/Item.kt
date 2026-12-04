@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -33,13 +33,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.R
-import paige.navic.preferences.PreferenceManager
+import paige.navic.core.common.util.toHoursMinutesSeconds
+import paige.navic.core.ui.component.SwipeToDismissBox
 import paige.navic.domain.model.DomainShare
-import paige.navic.ui.component.common.CoverArt
-import paige.navic.ui.component.common.SwipeToDismissBox
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Delete
-import paige.navic.util.toHoursMinutesSeconds
+import paige.navic.preferences.PreferenceManager
+import paige.navic.ui.component.common.CoverArt
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 

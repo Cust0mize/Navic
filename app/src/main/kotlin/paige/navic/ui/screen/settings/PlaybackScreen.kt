@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -30,8 +30,12 @@ import kotlinx.collections.immutable.toImmutableList
 import org.koin.compose.koinInject
 import paige.navic.BuildConfig
 import paige.navic.R
-import paige.navic.di.LocalNavStack
-import paige.navic.di.LocalSizeClass
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
+import paige.navic.core.ui.component.SegmentedListItemDefaults
+import paige.navic.core.ui.component.toolbar.NestedTopBar
+import paige.navic.core.ui.component.toolbar.NestedTopBarDefaults
+import paige.navic.designsystem.theme.LocalSizeClass
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.supportsPlaySubmission
 import paige.navic.domain.manager.session.supportsTranscoding
@@ -39,10 +43,6 @@ import paige.navic.domain.model.settings.DiscordStatusType
 import paige.navic.domain.model.settings.ExplicitContentPlayback
 import paige.navic.playback.exoplayer.impl.listeners.ExoDiscordIntegration
 import paige.navic.preferences.PreferenceManager
-import paige.navic.ui.component.common.SegmentedListItemDefaults
-import paige.navic.ui.component.layout.NestedTopBar
-import paige.navic.ui.component.layout.NestedTopBarDefaults
-import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.settings.component.SettingsChoiceItem
 import paige.navic.ui.screen.settings.component.SettingsGroup
 import paige.navic.ui.screen.settings.component.SettingsGroupDefaults

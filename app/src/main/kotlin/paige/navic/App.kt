@@ -86,12 +86,20 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.koin.compose.koinInject
+import paige.navic.core.common.util.AppIntents
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
+import paige.navic.core.navigation.showsRootBottomBar
+import paige.navic.core.ui.component.ErrorCodeBlock
+import paige.navic.core.ui.component.SyncProgressBar
+import paige.navic.core.ui.component.dialog.AlertDialog
+import paige.navic.core.ui.component.snackbar.NavicSnackBar
+import paige.navic.core.ui.component.snackbar.SwipeableSnackBarHost
+import paige.navic.designsystem.theme.LocalSizeClass
 import paige.navic.designsystem.theme.NavicTheme
 import paige.navic.di.LocalBottomBarHeight
 import paige.navic.di.LocalBottomBarScrollManager
-import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSharedTransitionScope
-import paige.navic.di.LocalSizeClass
 import paige.navic.di.LocalSnackBarState
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SessionState
@@ -105,18 +113,11 @@ import paige.navic.domain.server.ServerCommand
 import paige.navic.playback.PlayerRepository
 import paige.navic.playback.exoplayer.ExoStateHolder
 import paige.navic.preferences.PreferenceManager
-import paige.navic.ui.component.common.ErrorCodeBlock
-import paige.navic.ui.component.common.SyncProgressBar
-import paige.navic.ui.component.dialog.AlertDialog
 import paige.navic.ui.component.dialog.QueueReplaceConfirmationDialog
 import paige.navic.ui.component.layout.RootBottomBar
 import paige.navic.ui.component.layout.SideBar
-import paige.navic.ui.component.snackbar.NavicSnackBar
-import paige.navic.ui.component.snackbar.SwipeableSnackBarHost
 import paige.navic.ui.navigation.BottomSheetSceneStrategy
 import paige.navic.ui.navigation.NowPlayingSceneStrategy
-import paige.navic.ui.navigation.Screen
-import paige.navic.ui.navigation.showsRootBottomBar
 import paige.navic.ui.screen.album.AlbumListScreen
 import paige.navic.ui.screen.artist.ArtistDetailScreen
 import paige.navic.ui.screen.artist.ArtistListScreen
@@ -161,7 +162,6 @@ import paige.navic.ui.screen.starred.StarredScreen
 import paige.navic.ui.screen.stats.StatisticsScreen
 import paige.navic.ui.util.Material3Transitions
 import paige.navic.update.UpdateSupport
-import paige.navic.util.AppIntents
 
 @OptIn(ExperimentalSerializationApi::class)
 private val config = SavedStateConfiguration {
@@ -249,6 +249,7 @@ fun App(
 				backStack.clear()
 				backStack.add(Screen.Library())
 			}
+
 			else -> {}
 		}
 	}
@@ -313,6 +314,7 @@ fun App(
 				is ServerCommand.DisplayMessage -> snackBarState.showSnackbar(
 					message = "Message from server: ${command.message}"
 				)
+
 				is ServerCommand.PlaybackCommand.Stop,
 				is ServerCommand.PlaybackCommand.Pause -> player.pause()
 
@@ -329,7 +331,8 @@ fun App(
 	var nowPlayingExpanded by remember { mutableStateOf(false) }
 	val showBottomBar by remember(backStack, sizeClass, nowPlayingExpanded) {
 		derivedStateOf {
-			val allScreens = preferenceManager.bottomBarVisibilityMode == BottomBarVisibilityMode.AllScreens
+			val allScreens =
+				preferenceManager.bottomBarVisibilityMode == BottomBarVisibilityMode.AllScreens
 			val nowPlayingIndex = backStack.indexOfLast { it == Screen.NowPlaying }
 			val shouldShow = if (nowPlayingIndex >= 0 && !nowPlayingExpanded) {
 				backStack.getOrNull(nowPlayingIndex - 1).showsRootBottomBar(allScreens)
@@ -372,7 +375,7 @@ fun App(
 						}
 					)
 				}
-				Row(modifier = Modifier.fillMaxSize()) rowScope@ {
+				Row(modifier = Modifier.fillMaxSize()) rowScope@{
 					if (sizeClass.widthSizeClass >= WindowWidthSizeClass.Medium
 						&& !backStack.any { it is Screen.Login }
 					) {
@@ -410,7 +413,11 @@ fun App(
 									),
 								backStack = backStack,
 								sceneStrategies = listOf(
-									remember { NowPlayingSceneStrategy { nowPlayingExpanded = it } },
+									remember {
+										NowPlayingSceneStrategy {
+											nowPlayingExpanded = it
+										}
+									},
 									remember { BottomSheetSceneStrategy() },
 									rememberListDetailSceneStrategy()
 								),
@@ -448,20 +455,27 @@ fun App(
 								},
 								predictivePopTransitionSpec = {// edge ->
 									if (preferenceManager.enablePredictiveBackAnimations) {
-										val multi = 1 // if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1
+										val multi =
+											1 // if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1
 										val enter = unveilIn()
 											.plus(scaleIn(initialScale = 0.25f))
 											.plus(
 												slideInHorizontally(
-												animationSpec = tween(500, easing = EaseOutQuart),
-												initialOffsetX = { (-it * 25) * multi }
-											))
+													animationSpec = tween(
+														500,
+														easing = EaseOutQuart
+													),
+													initialOffsetX = { (-it * 25) * multi }
+												))
 										val exit = scaleOut(targetScale = 0.9f)
 											.plus(
 												slideOutHorizontally(
-												animationSpec = tween(300, easing = EaseOutQuart),
-												targetOffsetX = { (it / 10) * multi }
-											))
+													animationSpec = tween(
+														300,
+														easing = EaseOutQuart
+													),
+													targetOffsetX = { (it / 10) * multi }
+												))
 										enter togetherWith exit
 									} else {
 										ContentTransform(EnterTransition.None, ExitTransition.None)

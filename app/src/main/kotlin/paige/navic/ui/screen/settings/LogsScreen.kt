@@ -54,6 +54,9 @@ import kotlinx.coroutines.flow.cancellable
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.core.ui.component.TooltipBox
+import paige.navic.core.ui.component.toolbar.NestedTopBar
+import paige.navic.core.ui.component.toolbar.TopBarButton
 import paige.navic.domain.manager.ui.LogManager
 import paige.navic.domain.parser.LogLine
 import paige.navic.icons.Icons
@@ -61,9 +64,6 @@ import paige.navic.icons.outlined.ArrowDown
 import paige.navic.icons.outlined.Copy
 import paige.navic.icons.outlined.Delete
 import paige.navic.icons.outlined.Save
-import paige.navic.ui.component.common.TooltipBox
-import paige.navic.ui.component.layout.NestedTopBar
-import paige.navic.ui.component.layout.TopBarButton
 import java.util.Date
 
 @Composable

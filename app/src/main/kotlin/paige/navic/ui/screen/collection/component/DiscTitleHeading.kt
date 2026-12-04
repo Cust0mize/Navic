@@ -22,10 +22,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import paige.navic.R
+import paige.navic.core.ui.component.MarqueeText
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Album
 import paige.navic.ui.component.common.CoverArt
-import paige.navic.ui.component.common.MarqueeText
 
 @Composable
 fun DiscTitleHeading(

@@ -42,7 +42,12 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
-import paige.navic.di.LocalNavStack
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
+import paige.navic.core.ui.component.scaffold.SheetScaffold
+import paige.navic.core.ui.component.toolbar.SheetActionButton
+import paige.navic.core.ui.component.toolbar.SheetToolbar
+import paige.navic.core.ui.component.toolbar.TopBarButton
 import paige.navic.di.LocalSheetState
 import paige.navic.domain.model.settings.NowPlayingBackgroundStyle
 import paige.navic.domain.model.settings.ToolbarPosition
@@ -53,11 +58,6 @@ import paige.navic.icons.outlined.Lyrics
 import paige.navic.playback.PlayerRepository
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.BlendBackground
-import paige.navic.ui.component.layout.SheetScaffold
-import paige.navic.ui.component.layout.TopBarButton
-import paige.navic.ui.component.toolbar.SheetActionButton
-import paige.navic.ui.component.toolbar.SheetToolbar
-import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.nowPlaying.component.controls.NowPlayingArtworkPager
 import paige.navic.ui.screen.nowPlaying.component.rows.NowPlayingControlsRow
 import paige.navic.ui.screen.nowPlaying.viewmodel.NowPlayingViewModel

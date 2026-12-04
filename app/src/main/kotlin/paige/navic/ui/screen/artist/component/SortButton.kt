@@ -16,12 +16,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import kotlinx.collections.immutable.persistentListOf
 import paige.navic.R
+import paige.navic.core.ui.component.toolbar.TopBarButton
 import paige.navic.domain.model.DomainArtistListType
 import paige.navic.domain.model.DomainFilter
 import paige.navic.domain.model.settings.ListViewMode
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Sort
-import paige.navic.ui.component.layout.TopBarButton
 import paige.navic.ui.component.sheet.SortSheet
 
 @Composable

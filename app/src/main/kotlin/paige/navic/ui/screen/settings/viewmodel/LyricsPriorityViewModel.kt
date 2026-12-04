@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.Json
 import paige.navic.domain.model.lyrics.LyricsConfig
 import paige.navic.domain.model.lyrics.LyricsProvider
-import paige.navic.ui.core.UiState
+import paige.navic.domain.model.state.UiState
 
 class LyricsPriorityViewModel(
 	private val settings: Settings

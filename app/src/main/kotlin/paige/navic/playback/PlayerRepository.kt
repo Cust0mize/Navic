@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import paige.navic.R
+import paige.navic.core.common.util.Logger
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.entity.QueueSong
 import paige.navic.database.entity.toDomainSong
@@ -41,6 +42,7 @@ import paige.navic.domain.model.DomainRadio
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongCollection
 import paige.navic.domain.model.queue.QueueState
+import paige.navic.domain.model.state.PlayerUiState
 import paige.navic.domain.repository.PlayerStateRepository
 import paige.navic.domain.repository.QueueRepository
 import paige.navic.domain.repository.SongRepository
@@ -51,9 +53,7 @@ import paige.navic.playback.exoplayer.toBareMediaItem
 import paige.navic.playback.exoplayer.toMediaItem
 import paige.navic.playback.model.PendingQueueReplaceAction
 import paige.navic.preferences.PreferenceManager
-import paige.navic.ui.core.PlayerUiState
 import paige.navic.ui.core.SavedQueueSnapshot
-import paige.navic.util.Logger
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 
@@ -80,7 +80,8 @@ class PlayerRepository(
 	val queueState: StateFlow<QueueState> = queueRepository.state
 
 	private val _pendingReplaceAction = MutableStateFlow<PendingQueueReplaceAction?>(null)
-	val pendingReplaceAction: StateFlow<PendingQueueReplaceAction?> = _pendingReplaceAction.asStateFlow()
+	val pendingReplaceAction: StateFlow<PendingQueueReplaceAction?> =
+		_pendingReplaceAction.asStateFlow()
 
 	fun shouldConfirmQueueReplace(): Boolean =
 		queueRepository.state.value.size > 0 && uiState.value.isQueueModified
@@ -126,7 +127,8 @@ class PlayerRepository(
 
 	fun playNow(collection: DomainSongCollection, startIndex: Int = 0, force: Boolean = false) {
 		if (!force && shouldConfirmQueueReplace()) {
-			_pendingReplaceAction.value = PendingQueueReplaceAction.Collection(collection, startIndex)
+			_pendingReplaceAction.value =
+				PendingQueueReplaceAction.Collection(collection, startIndex)
 			return
 		}
 		playNowInternal(
@@ -332,8 +334,8 @@ class PlayerRepository(
 					queueRepository = queueRepository,
 					requestAutoFill = ::checkAndAutoFillQueue,
 					isRestoring = { isRestoring }
-				).also {
-					handler -> controllerHandler = handler
+				).also { handler ->
+					controllerHandler = handler
 					restoreState(controller)
 					observeAndSaveState()
 				}
@@ -647,8 +649,18 @@ class PlayerRepository(
 		val pending = _pendingReplaceAction.value ?: return
 		_pendingReplaceAction.value = null
 		when (pending) {
-			is PendingQueueReplaceAction.SongList -> playNow(pending.songs, pending.startIndex, force = true)
-			is PendingQueueReplaceAction.Collection -> playNow(pending.collection, pending.startIndex, force = true)
+			is PendingQueueReplaceAction.SongList -> playNow(
+				pending.songs,
+				pending.startIndex,
+				force = true
+			)
+
+			is PendingQueueReplaceAction.Collection -> playNow(
+				pending.collection,
+				pending.startIndex,
+				force = true
+			)
+
 			is PendingQueueReplaceAction.InstantMix -> playInstantMix(pending.seed, force = true)
 			is PendingQueueReplaceAction.Radio -> playRadio(pending.radio, force = true)
 		}
@@ -662,18 +674,22 @@ class PlayerRepository(
 				val songs = reorderSongsFromIndex(pending.songs, pending.startIndex)
 				playNext(songs)
 			}
+
 			is PendingQueueReplaceAction.Collection -> {
-				val sorted = (if (pending.collection is DomainAlbum) pending.collection.songs.sortedWith(
-					compareBy({ it.discNumber }, { it.trackNumber })
-				) else pending.collection.songs).map { it.toQueueSong() }
+				val sorted =
+					(if (pending.collection is DomainAlbum) pending.collection.songs.sortedWith(
+						compareBy({ it.discNumber }, { it.trackNumber })
+					) else pending.collection.songs).map { it.toQueueSong() }
 				val songs = reorderSongsFromIndex(sorted, pending.startIndex)
 				playNext(songs)
 			}
+
 			is PendingQueueReplaceAction.InstantMix -> launch {
 				val similar = songRepository.getSimilarSongs(pending.seed.id).getOrNull().orEmpty()
 				val mix = similar.filter { it.id != pending.seed.id }.map { it.toQueueSong() }
 				playNext(listOf(pending.seed) + mix)
 			}
+
 			is PendingQueueReplaceAction.Radio -> {
 				playRadio(pending.radio, force = true)
 			}
@@ -688,18 +704,22 @@ class PlayerRepository(
 				val songs = reorderSongsFromIndex(pending.songs, pending.startIndex)
 				appendQueue(songs)
 			}
+
 			is PendingQueueReplaceAction.Collection -> {
-				val sorted = (if (pending.collection is DomainAlbum) pending.collection.songs.sortedWith(
-					compareBy({ it.discNumber }, { it.trackNumber })
-				) else pending.collection.songs).map { it.toQueueSong() }
+				val sorted =
+					(if (pending.collection is DomainAlbum) pending.collection.songs.sortedWith(
+						compareBy({ it.discNumber }, { it.trackNumber })
+					) else pending.collection.songs).map { it.toQueueSong() }
 				val songs = reorderSongsFromIndex(sorted, pending.startIndex)
 				appendQueue(songs)
 			}
+
 			is PendingQueueReplaceAction.InstantMix -> launch {
 				val similar = songRepository.getSimilarSongs(pending.seed.id).getOrNull().orEmpty()
 				val mix = similar.filter { it.id != pending.seed.id }.map { it.toQueueSong() }
 				appendQueue(listOf(pending.seed) + mix)
 			}
+
 			is PendingQueueReplaceAction.Radio -> {
 				playRadio(pending.radio, force = true)
 			}

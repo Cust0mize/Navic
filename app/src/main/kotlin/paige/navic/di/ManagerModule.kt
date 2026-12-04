@@ -20,6 +20,7 @@ import okhttp3.OkHttpClient.Builder
 import org.koin.android.ext.koin.androidApplication
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
+import paige.navic.core.common.util.network.NoopTrustManager
 import paige.navic.discord.CoverArtUploadManager
 import paige.navic.domain.download.DownloadProcessor
 import paige.navic.domain.manager.playback.AudioGainManager
@@ -62,7 +63,6 @@ import paige.navic.preferences.PreferenceManager
 import paige.navic.util.network.CronetSupport
 import paige.navic.util.network.CronetSupportImpl
 import paige.navic.util.network.NavicAddressHelper
-import paige.navic.util.network.NoopTrustManager
 import paige.navic.util.network.createSSLSocketFactory
 import paige.navic.util.network.extractProxyConfigFromUrl
 import paige.navic.util.network.getProxyUrlOrNull

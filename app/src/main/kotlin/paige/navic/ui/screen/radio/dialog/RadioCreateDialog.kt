@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -26,10 +26,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
-import paige.navic.ui.component.common.SegmentedListButton
-import paige.navic.ui.component.common.SegmentedListButtonDefaults
-import paige.navic.ui.component.dialog.FormDialog
-import paige.navic.ui.core.UiState
+import paige.navic.core.ui.component.SegmentedListButton
+import paige.navic.core.ui.component.SegmentedListButtonDefaults
+import paige.navic.core.ui.component.dialog.FormDialog
+import paige.navic.domain.model.state.UiState
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Radio
 import paige.navic.ui.screen.radio.viewmodel.RadioCreateDialogViewModel

@@ -27,15 +27,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import paige.navic.R
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
+import paige.navic.core.ui.component.StarredTitle
 import paige.navic.designsystem.theme.defaultFont
-import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSharedTransitionScope
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainPlaylist
 import paige.navic.domain.model.DomainSongCollection
 import paige.navic.ui.component.common.CoverArt
-import paige.navic.ui.component.common.StarredTitle
-import paige.navic.ui.navigation.Screen
 import paige.navic.ui.util.EmphasizedDecelerateEasing
 
 @Composable
@@ -71,11 +71,13 @@ fun CollectionDetailScreenHeadingRow(
 			crossfadeMs = 0,
 			onClick = collection.coverArtId?.let { coverArtId ->
 				dropUnlessResumed {
-					backStack.add(Screen.ImageView(
-						coverArtId = coverArtId,
-						title = collection.name ?: "[unknown album]",
-						sharedTransitionKey = sharedTransitionKey
-					))
+					backStack.add(
+						Screen.ImageView(
+							coverArtId = coverArtId,
+							title = collection.name ?: "[unknown album]",
+							sharedTransitionKey = sharedTransitionKey
+						)
+					)
 				}
 			}
 		)

@@ -55,8 +55,17 @@ import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
-import paige.navic.di.LocalNavStack
-import paige.navic.di.LocalSizeClass
+import paige.navic.core.common.util.toFileSize
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
+import paige.navic.core.ui.component.SegmentedListButton
+import paige.navic.core.ui.component.SegmentedListButtonDefaults
+import paige.navic.core.ui.component.SegmentedListItem
+import paige.navic.core.ui.component.SegmentedListItemDefaults
+import paige.navic.core.ui.component.dialog.FormDialog
+import paige.navic.core.ui.component.toolbar.NestedTopBar
+import paige.navic.core.ui.component.toolbar.NestedTopBarDefaults
+import paige.navic.designsystem.theme.LocalSizeClass
 import paige.navic.domain.manager.runtime.StorageManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
@@ -71,18 +80,10 @@ import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
 import paige.navic.preferences.AccountSettings
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.HelpButton
-import paige.navic.ui.component.common.SegmentedListButton
-import paige.navic.ui.component.common.SegmentedListButtonDefaults
-import paige.navic.ui.component.common.SegmentedListItem
-import paige.navic.ui.component.common.SegmentedListItemDefaults
 import paige.navic.ui.component.dialog.BulkDownloadDialog
 import paige.navic.ui.component.dialog.BulkDownloadTarget
 import paige.navic.ui.component.dialog.DeleteDownloadTarget
-import paige.navic.ui.component.dialog.FormDialog
 import paige.navic.ui.component.dialog.rememberDownloadDeletionHandler
-import paige.navic.ui.component.layout.NestedTopBar
-import paige.navic.ui.component.layout.NestedTopBarDefaults
-import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.settings.component.SettingsChoiceItem
 import paige.navic.ui.screen.settings.component.SettingsGroup
 import paige.navic.ui.screen.settings.component.SettingsGroupDefaults
@@ -91,7 +92,6 @@ import paige.navic.ui.screen.settings.component.SettingsToggleItem
 import paige.navic.ui.screen.settings.dialog.ConfirmDownloadDeletionSheet
 import paige.navic.ui.screen.settings.viewmodel.SettingsDataStorageViewModel
 import paige.navic.ui.util.label
-import paige.navic.util.toFileSize
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -389,129 +389,129 @@ fun SettingsDataStorageScreen() {
 					SettingsGroup(title = { Text(stringResource(R.string.title_download_management)) }) {
 						SettingsChoiceItem(
 							choices = DownloadStorage.entries.toImmutableList(),
-						selectedChoice = preferenceManager.downloadStorage,
-						onChoiceSelected = { choice ->
-							if (choice != preferenceManager.downloadStorage) {
-								if (downloadCount > 0) {
-									pendingDownloadStorage = choice
-								} else {
-									preferenceManager.downloadStorage = choice
+							selectedChoice = preferenceManager.downloadStorage,
+							onChoiceSelected = { choice ->
+								if (choice != preferenceManager.downloadStorage) {
+									if (downloadCount > 0) {
+										pendingDownloadStorage = choice
+									} else {
+										preferenceManager.downloadStorage = choice
+									}
 								}
-							}
-						},
-						description = if (preferenceManager.downloadStorage == DownloadStorage.External &&
-							!hasExternalStorage
-						) {
-							stringResource(R.string.subtitle_sd_card_unavailable)
-						} else {
-							stringResource(R.string.subtitle_download_location)
-						},
-						choiceEnabled = {
-							it != DownloadStorage.External || hasExternalStorage
-						},
-						content = { Text(stringResource(R.string.option_download_location)) },
-						label = { it.label() },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 4)
-					)
+							},
+							description = if (preferenceManager.downloadStorage == DownloadStorage.External &&
+								!hasExternalStorage
+							) {
+								stringResource(R.string.subtitle_sd_card_unavailable)
+							} else {
+								stringResource(R.string.subtitle_download_location)
+							},
+							choiceEnabled = {
+								it != DownloadStorage.External || hasExternalStorage
+							},
+							content = { Text(stringResource(R.string.option_download_location)) },
+							label = { it.label() },
+							shapes = SegmentedListItemDefaults.segmentedShapes(index = 0, count = 4)
+						)
 
-					SettingsToggleItem(
-						checked = preferenceManager.pauseDownloadsOnMetered,
-						onCheckedChange = {
-							preferenceManager.pauseDownloadsOnMetered = it
-							downloadManager.applyDownloadConstraint()
-						},
-						content = { Text(stringResource(R.string.option_pause_downloads_on_metered)) },
-						supportingContent = {
-							Text(stringResource(R.string.subtitle_pause_downloads_on_metered))
-						},
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 1, count = 4)
-					)
+						SettingsToggleItem(
+							checked = preferenceManager.pauseDownloadsOnMetered,
+							onCheckedChange = {
+								preferenceManager.pauseDownloadsOnMetered = it
+								downloadManager.applyDownloadConstraint()
+							},
+							content = { Text(stringResource(R.string.option_pause_downloads_on_metered)) },
+							supportingContent = {
+								Text(stringResource(R.string.subtitle_pause_downloads_on_metered))
+							},
+							shapes = SegmentedListItemDefaults.segmentedShapes(index = 1, count = 4)
+						)
 
-					SegmentedListItem(
-						onClick = { showConfirmDeletionDialog = true },
-						content = { Text(stringResource(R.string.option_confirm_download_deletion)) },
-						supportingContent = { Text(stringResource(R.string.subtitle_confirm_download_deletion)) },
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 4)
-					)
+						SegmentedListItem(
+							onClick = { showConfirmDeletionDialog = true },
+							content = { Text(stringResource(R.string.option_confirm_download_deletion)) },
+							supportingContent = { Text(stringResource(R.string.subtitle_confirm_download_deletion)) },
+							shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 4)
+						)
 
-					SegmentedListItem(
-						onClick = {
-							if (!isDownloadingLibrary) {
-								showLibraryDownloadDialog = true
-							}
-						},
-						enabled = isReachable,
-						content = { Text(stringResource(R.string.title_library_download)) },
-						supportingContent = {
-							Column(Modifier.fillMaxWidth()) {
-								Text(
-									text = stringResource(
-										if (isDownloadingLibrary)
-											R.string.info_status_downloading
-										else R.string.info_library_download
+						SegmentedListItem(
+							onClick = {
+								if (!isDownloadingLibrary) {
+									showLibraryDownloadDialog = true
+								}
+							},
+							enabled = isReachable,
+							content = { Text(stringResource(R.string.title_library_download)) },
+							supportingContent = {
+								Column(Modifier.fillMaxWidth()) {
+									Text(
+										text = stringResource(
+											if (isDownloadingLibrary)
+												R.string.info_status_downloading
+											else R.string.info_library_download
+										)
 									)
-								)
-								AnimatedVisibility(
-									visible = isDownloadingLibrary,
-									enter = fadeIn() + expandVertically(clip = false),
-									exit = fadeOut() + shrinkVertically(clip = false)
-								) {
-									Column(
-										modifier = Modifier
-											.fillMaxWidth()
-											.padding(top = 12.dp)
+									AnimatedVisibility(
+										visible = isDownloadingLibrary,
+										enter = fadeIn() + expandVertically(clip = false),
+										exit = fadeOut() + shrinkVertically(clip = false)
 									) {
-										Row(
-											modifier = Modifier.fillMaxWidth(),
-											horizontalArrangement = Arrangement.SpaceBetween,
-											verticalAlignment = Alignment.CenterVertically
+										Column(
+											modifier = Modifier
+												.fillMaxWidth()
+												.padding(top = 12.dp)
 										) {
-											Text(
-												text = stringResource(R.string.info_progress),
-												style = MaterialTheme.typography.labelMedium,
-												color = MaterialTheme.colorScheme.primary
-											)
-
-											Row(verticalAlignment = Alignment.CenterVertically) {
-												TextButton(
-													onClick = {
-														viewModel.cancelLibraryDownload()
-													},
-													contentPadding = PaddingValues(
-														horizontal = 8.dp,
-														vertical = 0.dp
-													),
-													modifier = Modifier.padding(end = 8.dp)
-												) {
-													Text(
-														stringResource(R.string.action_cancel_download),
-														style = MaterialTheme.typography.labelLarge,
-														color = MaterialTheme.colorScheme.error
-													)
-												}
-
+											Row(
+												modifier = Modifier.fillMaxWidth(),
+												horizontalArrangement = Arrangement.SpaceBetween,
+												verticalAlignment = Alignment.CenterVertically
+											) {
 												Text(
-													text = "${(smoothLibraryDownloadProgress * 100).toInt()}%",
+													text = stringResource(R.string.info_progress),
 													style = MaterialTheme.typography.labelMedium,
 													color = MaterialTheme.colorScheme.primary
 												)
-											}
-										}
 
-										LinearProgressIndicator(
-											progress = { smoothLibraryDownloadProgress },
-											modifier = Modifier
-												.fillMaxWidth()
-												.padding(top = 4.dp)
-										)
+												Row(verticalAlignment = Alignment.CenterVertically) {
+													TextButton(
+														onClick = {
+															viewModel.cancelLibraryDownload()
+														},
+														contentPadding = PaddingValues(
+															horizontal = 8.dp,
+															vertical = 0.dp
+														),
+														modifier = Modifier.padding(end = 8.dp)
+													) {
+														Text(
+															stringResource(R.string.action_cancel_download),
+															style = MaterialTheme.typography.labelLarge,
+															color = MaterialTheme.colorScheme.error
+														)
+													}
+
+													Text(
+														text = "${(smoothLibraryDownloadProgress * 100).toInt()}%",
+														style = MaterialTheme.typography.labelMedium,
+														color = MaterialTheme.colorScheme.primary
+													)
+												}
+											}
+
+											LinearProgressIndicator(
+												progress = { smoothLibraryDownloadProgress },
+												modifier = Modifier
+													.fillMaxWidth()
+													.padding(top = 4.dp)
+											)
+										}
 									}
 								}
-							}
-						},
-						trailingContent = offlineIcon,
-						shapes = SegmentedListItemDefaults.segmentedShapes(index = 3, count = 4)
-					)
-				}
+							},
+							trailingContent = offlineIcon,
+							shapes = SegmentedListItemDefaults.segmentedShapes(index = 3, count = 4)
+						)
+					}
 				}
 				SettingsGroup(title = { Text(stringResource(R.string.title_storage_usage)) }) {
 					val storageUsageCount =

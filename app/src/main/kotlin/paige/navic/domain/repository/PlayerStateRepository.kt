@@ -14,9 +14,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import paige.navic.core.common.util.Logger
 import paige.navic.domain.manager.session.account.AccountStore
-import paige.navic.ui.core.PlayerUiState
-import paige.navic.util.Logger
+import paige.navic.domain.model.state.PlayerUiState
 
 class PlayerStateRepository(
 	private val preferences: DataStore<Preferences>,

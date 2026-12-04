@@ -33,20 +33,20 @@ import org.oxycblt.musikr.fs.saf.SAF
 import org.oxycblt.musikr.playlist.db.StoredPlaylists
 import org.oxycblt.musikr.tag.interpret.Naming
 import org.oxycblt.musikr.tag.interpret.Separators
+import paige.navic.core.common.compat.PlatformSupport
 import paige.navic.database.dao.SongDao
 import paige.navic.domain.model.DomainUser
 import paige.navic.domain.server.AuthorizationData
 import paige.navic.domain.server.LibraryIndexProgress
 import paige.navic.domain.server.LibraryIndexer
 import paige.navic.domain.server.MusicProvider
-import paige.navic.domain.server.PlaybackStream
 import paige.navic.domain.server.PlayHistoryRecorder
+import paige.navic.domain.server.PlaybackStream
 import paige.navic.domain.server.RadioServer
 import paige.navic.domain.server.ServerException
 import paige.navic.domain.server.ServerInfo
 import paige.navic.domain.server.ServerType
 import paige.navic.domain.server.SyncProgressMessage
-import paige.navic.util.PlatformSupport
 import java.io.File
 
 class LocalMusicLibrary(
@@ -61,7 +61,8 @@ class LocalMusicLibrary(
 	private val songDao: SongDao,
 	private val coverDir: File,
 	private val radioServer: RadioServer
-) : MusicProvider, LibraryIndexer, PlayHistoryRecorder by playHistoryRecorder, RadioServer by radioServer {
+) : MusicProvider, LibraryIndexer, PlayHistoryRecorder by playHistoryRecorder,
+	RadioServer by radioServer {
 	private val folderUris = folderUris.distinct()
 
 	override fun index(): Flow<LibraryIndexProgress> = channelFlow {

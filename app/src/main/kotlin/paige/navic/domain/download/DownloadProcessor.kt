@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -20,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import okhttp3.OkHttpClient
+import paige.navic.core.common.util.Logger
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.dao.DownloadDao
 import paige.navic.database.dao.LyricDao
@@ -36,7 +37,6 @@ import paige.navic.domain.model.DomainSong
 import paige.navic.domain.repository.LyricsRepository
 import paige.navic.domain.server.ServerException
 import paige.navic.preferences.PreferenceManager
-import paige.navic.util.Logger
 import paige.navic.util.network.buildKtorClient
 
 class DownloadCancelledException : Exception("Download was cancelled")

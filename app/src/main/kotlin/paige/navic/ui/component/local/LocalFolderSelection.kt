@@ -44,14 +44,14 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import paige.navic.R
+import paige.navic.core.common.compat.PlatformSupport
+import paige.navic.core.ui.component.SegmentedListItem
+import paige.navic.core.ui.component.SegmentedListItemDefaults
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.ArrowBack
 import paige.navic.icons.outlined.Delete
 import paige.navic.icons.outlined.Folder
 import paige.navic.icons.outlined.SdCard
-import paige.navic.ui.component.common.SegmentedListItem
-import paige.navic.ui.component.common.SegmentedListItemDefaults
-import paige.navic.util.PlatformSupport
 import java.io.File
 
 @Composable

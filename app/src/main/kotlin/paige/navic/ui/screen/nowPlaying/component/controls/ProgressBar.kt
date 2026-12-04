@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -20,12 +20,12 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.koinInject
-import paige.navic.preferences.PreferenceManager
+import paige.navic.core.ui.component.SlimSlider
+import paige.navic.core.ui.component.SpermSlider
+import paige.navic.core.ui.component.SpermSliderDefaults
 import paige.navic.domain.model.settings.NowPlayingSliderStyle
 import paige.navic.playback.PlayerRepository
-import paige.navic.ui.component.common.SlimSlider
-import paige.navic.ui.component.common.SpermSlider
-import paige.navic.ui.component.common.SpermSliderDefaults
+import paige.navic.preferences.PreferenceManager
 
 @Composable
 fun NowPlayingProgressBar() {

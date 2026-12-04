@@ -9,6 +9,7 @@ package paige.navic.ui.navigation
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.vector.ImageVector
 import paige.navic.R
+import paige.navic.core.navigation.Screen
 import paige.navic.icons.Icons
 import paige.navic.icons.filled.Album
 import paige.navic.icons.filled.Artist

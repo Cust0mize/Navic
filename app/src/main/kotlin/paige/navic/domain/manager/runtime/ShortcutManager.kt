@@ -18,8 +18,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import paige.navic.R
+import paige.navic.core.common.util.AppIntents
 import paige.navic.domain.manager.session.SessionManager
-import paige.navic.util.AppIntents
 
 class ShortcutManager(
 	private val context: Context,

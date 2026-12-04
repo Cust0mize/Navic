@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -10,20 +10,20 @@ import android.content.Context
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
-import android.os.storage.StorageManager as AndroidStorageManager
 import android.system.ErrnoException
 import android.system.Os
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.jvm.javaio.copyTo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import paige.navic.core.common.util.xxHash32
 import paige.navic.domain.manager.session.account.AccountStore
 import paige.navic.domain.model.settings.DownloadStorage
 import paige.navic.preferences.PreferenceManager
-import paige.navic.util.xxHash32
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
+import android.os.storage.StorageManager as AndroidStorageManager
 
 class StorageManager(
 	private val context: Context,

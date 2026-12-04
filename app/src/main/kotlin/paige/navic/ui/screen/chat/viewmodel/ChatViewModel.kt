@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -19,10 +19,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import paige.navic.core.common.util.Logger
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.model.DomainChatMessage
-import paige.navic.ui.core.UiState
-import paige.navic.util.Logger
+import paige.navic.domain.model.state.UiState
 import kotlin.time.Duration.Companion.seconds
 
 class ChatViewModel(
@@ -54,7 +54,9 @@ class ChatViewModel(
 			state.value = UiState.Loading(state.value.data)
 			try {
 				state.value =
-					UiState.Success(sessionManager.chat?.getChatMessages().orEmpty().toPersistentList())
+					UiState.Success(
+						sessionManager.chat?.getChatMessages().orEmpty().toPersistentList()
+					)
 			} catch (ex: Exception) {
 				state.value = UiState.Error(ex, state.value.data)
 				Logger.e("ChatViewModel", "could not refresh messages", ex)

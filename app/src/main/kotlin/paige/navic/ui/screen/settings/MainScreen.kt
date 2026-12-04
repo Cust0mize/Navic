@@ -32,8 +32,14 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.dropUnlessResumed
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
+import paige.navic.core.ui.component.SegmentedListItem
+import paige.navic.core.ui.component.SegmentedListItemDefaults
+import paige.navic.core.ui.component.toolbar.NestedTopBar
 import paige.navic.designsystem.theme.defaultFont
-import paige.navic.di.LocalNavStack
+import paige.navic.domain.manager.session.SessionManager
+import paige.navic.domain.manager.session.isLocal
 import paige.navic.domain.model.settings.ThemeStyle
 import paige.navic.icons.Icons
 import paige.navic.icons.filled.BottomNavigation
@@ -45,13 +51,7 @@ import paige.navic.icons.outlined.ChevronForward
 import paige.navic.icons.outlined.Code
 import paige.navic.icons.outlined.DataTable
 import paige.navic.icons.outlined.Note
-import paige.navic.domain.manager.session.SessionManager
-import paige.navic.domain.manager.session.isLocal
 import paige.navic.preferences.PreferenceManager
-import paige.navic.ui.component.common.SegmentedListItem
-import paige.navic.ui.component.common.SegmentedListItemDefaults
-import paige.navic.ui.component.layout.NestedTopBar
-import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.settings.component.SettingsGroup
 import paige.navic.ui.screen.settings.component.SettingsGroupDefaults
 

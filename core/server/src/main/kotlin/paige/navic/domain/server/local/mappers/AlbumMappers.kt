@@ -6,10 +6,10 @@
 
 package paige.navic.domain.server.local.mappers
 
+import paige.navic.core.common.util.xxHash32
 import paige.navic.database.dao.ScanAlbumAggregate
 import paige.navic.database.dao.ScanAlbumArtistRow
 import paige.navic.database.entity.AlbumEntity
-import paige.navic.util.xxHash32
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 

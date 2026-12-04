@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -29,9 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.runtime.NavKey
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
 import paige.navic.designsystem.theme.defaultFont
-import paige.navic.di.LocalNavStack
-import paige.navic.ui.navigation.Screen
 
 fun LazyGridScope.libraryScreenOverviewButton(
 	icon: ImageVector,

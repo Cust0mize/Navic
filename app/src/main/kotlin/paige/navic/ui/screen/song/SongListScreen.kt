@@ -49,12 +49,15 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
 import paige.navic.R.string.info_no_songs
+import paige.navic.core.navigation.PersistentViewModelStoreOwner
+import paige.navic.core.ui.component.toolbar.NestedTopBar
 import paige.navic.database.entity.toQueueSong
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.domain.model.settings.ListViewMode
+import paige.navic.domain.model.state.UiState
 import paige.navic.domain.model.toDomainFilters
 import paige.navic.icons.Icons
 import paige.navic.icons.filled.Play
@@ -63,11 +66,8 @@ import paige.navic.playback.PlayerRepository
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.ContentUnavailable
 import paige.navic.ui.component.layout.ArtGridPlaceholder
-import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.component.layout.RootTopBar
-import paige.navic.ui.core.UiState
-import paige.navic.ui.navigation.PersistentViewModelStoreOwner
 import paige.navic.ui.screen.library.dialog.LibraryDialog
 import paige.navic.ui.screen.library.dialog.LibraryDialogActions
 import paige.navic.ui.screen.library.dialog.LibraryDialogHost

@@ -35,6 +35,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import org.mozilla.universalchardet.ReaderFactory
 import org.oxycblt.musikr.metadata.LyricsReader
+import paige.navic.core.common.util.Logger
 import paige.navic.database.dao.LyricDao
 import paige.navic.database.dao.SongDao
 import paige.navic.database.entity.LyricEntity
@@ -47,7 +48,6 @@ import paige.navic.domain.model.lyrics.LyricsLine
 import paige.navic.domain.model.lyrics.LyricsProvider
 import paige.navic.domain.model.lyrics.LyricsResult
 import paige.navic.domain.parser.LyricsContentParser
-import paige.navic.util.Logger
 import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 

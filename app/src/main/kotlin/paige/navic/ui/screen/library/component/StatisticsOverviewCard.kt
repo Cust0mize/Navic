@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -36,12 +36,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.core.common.util.toSummaryString
 import paige.navic.domain.model.settings.StatsCalculationMode
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.CoverArt
 import paige.navic.ui.screen.stats.viewmodel.StatisticsState
 import paige.navic.ui.util.rememberColorSchemeFromCoverArt
-import paige.navic.util.toSummaryString
 import kotlin.time.Duration
 
 @Composable
@@ -164,8 +164,10 @@ private fun StatPageContent(
 	val ratio = when {
 		isDurationMode && totalDuration > Duration.ZERO ->
 			(duration.inWholeMilliseconds.toDouble() / totalDuration.inWholeMilliseconds.toDouble()).toFloat()
+
 		!isDurationMode && totalPlays > 0 ->
 			(playCount.toDouble() / totalPlays.toDouble()).toFloat()
+
 		else -> 0f
 	}
 

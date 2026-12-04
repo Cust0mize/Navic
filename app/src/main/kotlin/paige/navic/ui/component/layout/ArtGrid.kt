@@ -44,14 +44,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.koin.compose.koinInject
 import paige.navic.R
-import paige.navic.di.LocalSizeClass
+import paige.navic.core.ui.component.StarredTitle
+import paige.navic.core.ui.modifier.shimmerLoading
+import paige.navic.designsystem.theme.LocalSizeClass
 import paige.navic.domain.model.settings.ListViewMode
+import paige.navic.domain.model.state.UiState
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.CoverArt
 import paige.navic.ui.component.common.ErrorBox
-import paige.navic.ui.component.common.StarredTitle
-import paige.navic.ui.core.UiState
-import paige.navic.ui.util.shimmerLoading
 
 @Composable
 fun ArtGrid(

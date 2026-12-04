@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige, Nightdavisao
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -10,8 +10,8 @@ import android.media.MediaCodecList
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
-import paige.navic.util.Logger
 import dev.zt64.subsonic.api.model.ClientInfo
+import paige.navic.core.common.util.Logger
 
 @OptIn(UnstableApi::class)
 internal object SubsonicClientInfo {

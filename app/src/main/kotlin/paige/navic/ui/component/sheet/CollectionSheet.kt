@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -30,23 +30,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.core.ui.component.MarqueeText
 import paige.navic.database.entity.DownloadStatus
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.canUserShare
-import paige.navic.domain.manager.session.supportsDownloads
-import paige.navic.domain.manager.session.supportsRatings
 import paige.navic.domain.manager.session.isJellyfin
 import paige.navic.domain.manager.session.isNavidrome
+import paige.navic.domain.manager.session.supportsDownloads
+import paige.navic.domain.manager.session.supportsRatings
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainAlbumInfo
 import paige.navic.domain.model.DomainPlaylist
@@ -69,7 +70,6 @@ import paige.navic.icons.outlined.Share
 import paige.navic.icons.outlined.Star
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.CoverArt
-import paige.navic.ui.component.common.MarqueeText
 import paige.navic.ui.component.common.RatingRow
 import paige.navic.ui.component.dialog.DeleteDownloadTarget
 import paige.navic.ui.component.dialog.LinkConfirmationDialog
@@ -334,7 +334,11 @@ fun CollectionSheet(
 						content = { Text(stringResource(R.string.action_delete_download)) },
 						leadingContent = { Icon(Icons.Outlined.Delete, null) },
 						onClick = {
-							downloadDeletionHandler.requestDelete(DeleteDownloadTarget.Collection.of(collection))
+							downloadDeletionHandler.requestDelete(
+								DeleteDownloadTarget.Collection.of(
+									collection
+								)
+							)
 						},
 						colors = colors,
 						contentPadding = contentPadding

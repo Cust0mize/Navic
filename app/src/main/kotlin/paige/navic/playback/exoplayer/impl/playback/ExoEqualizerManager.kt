@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -17,9 +17,9 @@ import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import paige.navic.core.common.util.Logger
 import paige.navic.domain.manager.playback.EqualizerManager
 import paige.navic.domain.model.settings.EqualizerMode
-import paige.navic.util.Logger
 
 @OptIn(UnstableApi::class)
 class ExoEqualizerManager(

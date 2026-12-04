@@ -49,9 +49,14 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
 import paige.navic.R.string.title_more_by_artist
+import paige.navic.core.common.util.AppIntents
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen.ArtistDetail
+import paige.navic.core.navigation.Screen.CollectionDetail
+import paige.navic.core.ui.component.PullToRefreshBox
+import paige.navic.core.ui.util.withoutTop
 import paige.navic.database.entity.toQueueSong
 import paige.navic.designsystem.theme.NavicTheme
-import paige.navic.di.LocalNavStack
 import paige.navic.domain.manager.runtime.ShortcutManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
@@ -59,6 +64,7 @@ import paige.navic.domain.manager.session.supportsDownloads
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainPlaylist
 import paige.navic.domain.model.DomainSongCollection
+import paige.navic.domain.model.state.UiState
 import paige.navic.feature.imagemanip.component.ImageCropperDialog
 import paige.navic.feature.imagemanip.controller.rememberCropController
 import paige.navic.feature.imagemanip.model.CropDefaults
@@ -69,12 +75,8 @@ import paige.navic.ui.component.common.ContentUnavailable
 import paige.navic.ui.component.dialog.ShareSheet
 import paige.navic.ui.component.layout.ArtCarousel
 import paige.navic.ui.component.layout.ArtCarouselItem
-import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.component.sheet.CollectionSheet
-import paige.navic.ui.core.UiState
-import paige.navic.ui.navigation.Screen.ArtistDetail
-import paige.navic.ui.navigation.Screen.CollectionDetail
 import paige.navic.ui.screen.collection.component.CollectionDetailScreenFooterRow
 import paige.navic.ui.screen.collection.component.CollectionDetailScreenHeadingRow
 import paige.navic.ui.screen.collection.component.CollectionDetailScreenHeadingRowButtons
@@ -85,8 +87,6 @@ import paige.navic.ui.screen.collection.component.DiscTitleHeading
 import paige.navic.ui.screen.collection.viewmodel.CollectionDetailViewModel
 import paige.navic.ui.screen.playlist.dialog.PlaylistUpdateDialog
 import paige.navic.ui.util.rememberColorSchemeFromCoverArt
-import paige.navic.ui.util.withoutTop
-import paige.navic.util.AppIntents
 
 @Composable
 fun CollectionDetailScreen(

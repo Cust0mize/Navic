@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -35,13 +35,13 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.core.ui.component.VerticalSlider
+import paige.navic.core.ui.component.toolbar.NestedTopBar
+import paige.navic.core.ui.component.toolbar.TopBarButton
 import paige.navic.domain.manager.playback.EqualizerManager
 import paige.navic.domain.model.settings.EqualizerMode
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Refresh
-import paige.navic.ui.component.common.VerticalSlider
-import paige.navic.ui.component.layout.NestedTopBar
-import paige.navic.ui.component.layout.TopBarButton
 import paige.navic.ui.screen.settings.component.SettingsChoiceItem
 import paige.navic.ui.screen.settings.component.SettingsGroup
 import paige.navic.ui.screen.settings.component.SettingsGroupDefaults

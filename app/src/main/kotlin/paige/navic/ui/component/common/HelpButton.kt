@@ -1,3 +1,9 @@
+/*
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 package paige.navic.ui.component.common
 
 import androidx.compose.material3.Button
@@ -12,9 +18,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import paige.navic.R
+import paige.navic.core.ui.component.dialog.AlertDialog
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Help
-import paige.navic.ui.component.dialog.AlertDialog
 
 @Composable
 fun HelpButton(

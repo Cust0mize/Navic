@@ -6,6 +6,7 @@
 
 package paige.navic.domain.server.local.mappers
 
+import paige.navic.core.common.util.xxHash32
 import paige.navic.database.dao.ScanAlbumArtistRow
 import paige.navic.database.dao.ScanArtistRow
 import paige.navic.database.dao.ScanGenreRow
@@ -15,7 +16,6 @@ import paige.navic.database.entity.SongEntity
 import paige.navic.domain.model.DomainExplicitStatus
 import paige.navic.domain.model.DomainReplayGain
 import paige.navic.domain.model.DomainSongArtist
-import paige.navic.util.xxHash32
 import kotlin.time.Instant
 
 fun LocalScanSongEntity.toEntity(

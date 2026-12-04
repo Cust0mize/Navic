@@ -26,14 +26,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.core.ui.component.SegmentedListButton
+import paige.navic.core.ui.component.SegmentedListButtonDefaults
+import paige.navic.core.ui.component.dialog.FormDialog
 import paige.navic.database.entity.toQueueSong
 import paige.navic.domain.model.DomainSong
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.PlaylistAdd
 import paige.navic.playback.PlayerRepository
 import paige.navic.preferences.PreferenceManager
-import paige.navic.ui.component.common.SegmentedListButton
-import paige.navic.ui.component.common.SegmentedListButtonDefaults
 
 @Composable
 fun QueueDuplicateDialog(

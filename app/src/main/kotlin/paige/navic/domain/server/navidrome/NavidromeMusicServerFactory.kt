@@ -7,6 +7,7 @@
 package paige.navic.domain.server.navidrome
 
 import okhttp3.OkHttpClient
+import paige.navic.core.common.util.network.RateLimitInterceptor
 import paige.navic.domain.manager.session.account.AccountStore
 import paige.navic.domain.server.AuthorizationData
 import paige.navic.domain.server.MusicServer
@@ -16,7 +17,6 @@ import paige.navic.domain.server.UserCredentials
 import paige.navic.domain.server.navidrome.api.NavidromeClient
 import paige.navic.domain.server.subsonic.SubsonicMusicServerFactory
 import paige.navic.preferences.AccountSettings
-import paige.navic.util.network.RateLimitInterceptor
 import paige.navic.util.network.buildKtorEngine
 
 class NavidromeMusicServerFactory(

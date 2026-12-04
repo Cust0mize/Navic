@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import paige.navic.R
+import paige.navic.core.navigation.Screen
+import paige.navic.core.ui.util.withoutTop
 import paige.navic.database.entity.DownloadEntity
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainAlbumListType
@@ -32,9 +34,7 @@ import paige.navic.domain.model.DomainSongListType
 import paige.navic.ui.component.common.SongRow
 import paige.navic.ui.component.layout.header
 import paige.navic.ui.component.layout.horizontalSection
-import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.album.component.AlbumListScreenGridItem
-import paige.navic.ui.util.withoutTop
 
 @Composable
 fun GenreDetailScreenContent(

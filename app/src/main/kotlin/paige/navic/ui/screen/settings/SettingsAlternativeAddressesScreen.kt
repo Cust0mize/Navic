@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -44,17 +44,17 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 import paige.navic.R
-import paige.navic.preferences.AccountSettings
+import paige.navic.core.ui.component.dialog.AlertDialog
+import paige.navic.core.ui.component.toolbar.NestedTopBar
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.model.settings.ServerAddress
 import paige.navic.domain.model.settings.ServerScheme
-import paige.navic.ui.component.common.ContentUnavailable
-import paige.navic.ui.component.dialog.AlertDialog
-import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Add
 import paige.navic.icons.outlined.Delete
 import paige.navic.icons.outlined.Edit
+import paige.navic.preferences.AccountSettings
+import paige.navic.ui.component.common.ContentUnavailable
 import paige.navic.ui.screen.settings.component.SettingsGroup
 import paige.navic.ui.screen.settings.component.SettingsGroupDefaults
 import paige.navic.ui.screen.settings.component.SettingsToggleItem

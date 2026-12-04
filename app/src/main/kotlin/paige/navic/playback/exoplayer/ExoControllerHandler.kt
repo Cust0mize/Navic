@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import paige.navic.core.common.util.Logger
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.entity.QueueSong
 import paige.navic.database.entity.toDomainSong
@@ -49,6 +50,7 @@ import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongArtist
 import paige.navic.domain.model.settings.ExplicitContentPlayback
 import paige.navic.domain.model.settings.ReplayGainMode
+import paige.navic.domain.model.state.PlayerUiState
 import paige.navic.domain.repository.QueueRepository
 import paige.navic.domain.repository.SongRepository
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
@@ -58,8 +60,6 @@ import paige.navic.playback.exoplayer.impl.cache.NavicDataSource.Companion.build
 import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
 import paige.navic.playback.exoplayer.impl.library.MediaSessionCallback.Companion.SHUFFLE_ORDER_KEY
 import paige.navic.preferences.PreferenceManager
-import paige.navic.ui.core.PlayerUiState
-import paige.navic.util.Logger
 import java.io.File
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds

@@ -81,9 +81,12 @@ import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
+import paige.navic.core.ui.component.snackbar.NavicSnackBar
+import paige.navic.core.ui.component.snackbar.SwipeableSnackBarHost
 import paige.navic.database.entity.QueueSong
 import paige.navic.designsystem.theme.defaultFont
-import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSetSheetGesturesEnabled
 import paige.navic.di.LocalSheetState
 import paige.navic.domain.manager.ui.SnackBarManager
@@ -95,9 +98,6 @@ import paige.navic.playback.PlayerRepository
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.ContentUnavailable
 import paige.navic.ui.component.sheet.ModalBottomSheet
-import paige.navic.ui.component.snackbar.NavicSnackBar
-import paige.navic.ui.component.snackbar.SwipeableSnackBarHost
-import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.playlist.dialog.PlaylistCreateDialog
 import paige.navic.ui.screen.queue.component.QueueScreenItem
 import paige.navic.ui.screen.queue.viewmodel.QueueViewModel
@@ -144,7 +144,12 @@ fun QueueSheet(onDismissRequest: () -> Unit) {
 				SnackbarDuration.Short
 			}
 			val result = snackBarState.showSnackbar(
-				message = with(context) { resources.getString(event.resource, *event.args.toTypedArray()) },
+				message = with(context) {
+					resources.getString(
+						event.resource,
+						*event.args.toTypedArray()
+					)
+				},
 				actionLabel = actionLabel,
 				duration = duration
 			)
@@ -226,7 +231,10 @@ fun QueueSheet(onDismissRequest: () -> Unit) {
 										}
 									},
 									colors = ButtonDefaults.filledTonalButtonColors(),
-									contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+									contentPadding = PaddingValues(
+										horizontal = 12.dp,
+										vertical = 8.dp
+									),
 									modifier = Modifier.height(36.dp)
 								) {
 									Text(stringResource(R.string.action_clear_queue))
@@ -398,6 +406,7 @@ private class QueueRecyclerView(
 					canScrollVertically(-1) || canScrollVertically(1)
 				)
 			}
+
 			MotionEvent.ACTION_MOVE -> {
 				val draggingDown = event.y - lastY > 0
 				lastY = event.y
@@ -409,6 +418,7 @@ private class QueueRecyclerView(
 					setSheetGesturesEnabled(false)
 				}
 			}
+
 			MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
 				parent?.requestDisallowInterceptTouchEvent(false)
 		}

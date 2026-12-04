@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -42,8 +42,9 @@ import androidx.navigation3.scene.OverlayScene
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
 import paige.navic.designsystem.theme.NavicTheme
-import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSetSheetGesturesEnabled
 import paige.navic.di.LocalSheetState
 import paige.navic.ui.component.sheet.ModalBottomSheet
@@ -82,7 +83,7 @@ class BottomSheetScene<T : Any>(
 		}
 
 		NavicTheme(colorScheme) {
-			var isGesturesEnabled by remember{ mutableStateOf(true) }
+			var isGesturesEnabled by remember { mutableStateOf(true) }
 			val currentColorScheme = MaterialTheme.colorScheme
 
 			ModalBottomSheet(

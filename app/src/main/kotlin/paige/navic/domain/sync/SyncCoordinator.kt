@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import paige.navic.core.common.util.Logger
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SessionState
 import paige.navic.domain.repository.DbRepository
@@ -18,7 +19,6 @@ import paige.navic.domain.server.EntitySyncProgress
 import paige.navic.domain.server.EntitySyncStatus
 import paige.navic.domain.server.SyncProgressStatus
 import paige.navic.preferences.AccountSettings
-import paige.navic.util.Logger
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant

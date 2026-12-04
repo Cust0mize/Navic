@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import paige.navic.R
+import paige.navic.core.common.util.Logger
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SessionState
 import paige.navic.domain.manager.ui.SnackBarManager
@@ -34,7 +35,6 @@ import paige.navic.domain.repository.CollectionRepository
 import paige.navic.domain.repository.PlaylistRepository
 import paige.navic.domain.repository.SongRepository
 import paige.navic.ui.viewmodel.AsyncViewModel
-import paige.navic.util.Logger
 import java.io.ByteArrayOutputStream
 
 data class CollectionViewState(
@@ -86,7 +86,11 @@ class CollectionDetailViewModel(
 
 	init {
 		launch {
-			sessionManager.sessionState.collect { if (it is SessionState.Authenticated) refreshCollection(false) }
+			sessionManager.sessionState.collect {
+				if (it is SessionState.Authenticated) refreshCollection(
+					false
+				)
+			}
 		}
 	}
 
@@ -218,6 +222,7 @@ class CollectionDetailViewModel(
 						albumRepository.unstarAlbum(collection.id)
 					}
 				}
+
 				is DomainPlaylist -> {
 					if (starred) {
 						playlistRepository.starPlaylist(collection.id)

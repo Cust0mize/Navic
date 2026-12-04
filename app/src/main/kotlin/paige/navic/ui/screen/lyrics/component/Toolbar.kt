@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -23,13 +23,13 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.collections.immutable.ImmutableList
 import paige.navic.R
+import paige.navic.core.ui.component.toolbar.SheetToolbar
+import paige.navic.core.ui.component.toolbar.TopBarButton
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.ArrowBack
 import paige.navic.icons.outlined.Check
 import paige.navic.icons.outlined.KeyboardArrowDown
 import paige.navic.icons.outlined.Share
-import paige.navic.ui.component.layout.TopBarButton
-import paige.navic.ui.component.toolbar.SheetToolbar
 
 @Composable
 fun LyricsScreenToolbar(

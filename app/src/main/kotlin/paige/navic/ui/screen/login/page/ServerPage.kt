@@ -53,16 +53,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.core.ui.component.SegmentedListItem
+import paige.navic.core.ui.component.SegmentedListItemDefaults
+import paige.navic.core.ui.component.ServerTypeIcon
+import paige.navic.designsystem.theme.LocalSizeClass
 import paige.navic.designsystem.theme.defaultFont
-import paige.navic.di.LocalSizeClass
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.account.Account
 import paige.navic.domain.server.ServerType
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.ChevronForward
-import paige.navic.ui.component.common.SegmentedListItem
-import paige.navic.ui.component.common.SegmentedListItemDefaults
-import paige.navic.ui.component.common.ServerTypeIcon
 
 @Composable
 fun ServerPage(
@@ -87,7 +87,9 @@ fun ServerPage(
 				horizontalAlignment = Alignment.CenterHorizontally
 			) {
 				Content(
-					modifier = Modifier.weight(1f).widthIn(120.dp),
+					modifier = Modifier
+						.weight(1f)
+						.widthIn(120.dp),
 					showAccounts = showAccounts,
 					onServerTypeChanged = onServerTypeChanged,
 					onAccountSelected = onAccountSelected
@@ -102,7 +104,9 @@ fun ServerPage(
 				verticalAlignment = Alignment.CenterVertically
 			) {
 				Content(
-					modifier = Modifier.weight(1f).fillMaxHeight(),
+					modifier = Modifier
+						.weight(1f)
+						.fillMaxHeight(),
 					showAccounts = showAccounts,
 					onServerTypeChanged = onServerTypeChanged,
 					onAccountSelected = onAccountSelected

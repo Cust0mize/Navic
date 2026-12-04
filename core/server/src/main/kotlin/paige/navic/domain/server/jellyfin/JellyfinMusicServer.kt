@@ -47,6 +47,7 @@ import org.jellyfin.sdk.model.api.RepeatMode
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.extensions.getValue
 import org.jellyfin.sdk.model.extensions.ticks
+import paige.navic.core.common.util.Logger
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainAlbumInfo
 import paige.navic.domain.model.DomainAlbumListType
@@ -66,15 +67,14 @@ import paige.navic.domain.server.PlaybackStream
 import paige.navic.domain.server.PlaylistCoverServer
 import paige.navic.domain.server.RadioServer
 import paige.navic.domain.server.ServerCommand
-import paige.navic.domain.server.ServerFeature
 import paige.navic.domain.server.ServerException
+import paige.navic.domain.server.ServerFeature
 import paige.navic.domain.server.ServerInfo
 import paige.navic.domain.server.ServerType
 import paige.navic.domain.server.jellyfin.mapper.toDomainAlbum
 import paige.navic.domain.server.jellyfin.mapper.toDomainArtist
 import paige.navic.domain.server.jellyfin.mapper.toDomainPlaylist
 import paige.navic.domain.server.jellyfin.mapper.toDomainSong
-import paige.navic.util.Logger
 import java.util.UUID
 import kotlin.io.encoding.Base64
 

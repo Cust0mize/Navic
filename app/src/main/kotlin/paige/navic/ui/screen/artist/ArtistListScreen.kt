@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -28,19 +28,19 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
-import paige.navic.di.LocalNavStack
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.PersistentViewModelStoreOwner
+import paige.navic.core.navigation.Screen
+import paige.navic.core.ui.component.PullToRefreshBox
+import paige.navic.core.ui.component.toolbar.NestedTopBar
 import paige.navic.domain.model.DomainArtist
 import paige.navic.domain.model.DomainArtistListType
+import paige.navic.domain.model.state.UiState
 import paige.navic.playback.PlayerRepository
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.layout.ArtGridItem
-import paige.navic.ui.component.layout.NestedTopBar
-import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.component.layout.RootTopBar
-import paige.navic.ui.core.UiState
-import paige.navic.ui.navigation.PersistentViewModelStoreOwner
-import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.artist.component.ArtistListScreenContent
 import paige.navic.ui.screen.artist.component.ArtistListScreenSortButton
 import paige.navic.ui.screen.artist.viewmodel.ArtistListViewModel
@@ -115,7 +115,8 @@ fun ArtistListScreen(
 		},
 		bottomBar = { RootBottomBarSpace() }
 	) { innerPadding ->
-		val isLoading = state is UiState.Loading || lazyPagingItems?.loadState?.refresh is LoadState.Loading
+		val isLoading =
+			state is UiState.Loading || lazyPagingItems?.loadState?.refresh is LoadState.Loading
 
 		PullToRefreshBox(
 			modifier = Modifier

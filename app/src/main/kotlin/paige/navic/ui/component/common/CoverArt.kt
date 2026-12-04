@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -29,9 +29,9 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import org.koin.compose.koinInject
-import paige.navic.preferences.PreferenceManager
+import paige.navic.core.ui.modifier.fakeShadow
 import paige.navic.domain.manager.session.SessionManager
-import paige.navic.ui.util.fakeShadow
+import paige.navic.preferences.PreferenceManager
 import coil3.compose.LocalPlatformContext as LocalCoilPlatformContext
 
 @Composable

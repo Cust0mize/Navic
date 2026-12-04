@@ -29,11 +29,11 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.koin.compose.koinInject
-import paige.navic.di.LocalNavStack
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
 import paige.navic.domain.model.settings.CoverArtTapAction
 import paige.navic.playback.PlayerRepository
 import paige.navic.preferences.PreferenceManager
-import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.nowPlaying.component.NowPlayingArtwork
 import kotlin.time.Duration.Companion.milliseconds
 

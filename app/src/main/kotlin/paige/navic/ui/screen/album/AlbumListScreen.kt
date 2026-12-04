@@ -37,19 +37,20 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
 import paige.navic.R.string.info_no_albums
+import paige.navic.core.navigation.PersistentViewModelStoreOwner
+import paige.navic.core.ui.component.AlphabeticalScroller
+import paige.navic.core.ui.component.PullToRefreshBox
+import paige.navic.core.ui.component.toolbar.NestedTopBar
+import paige.navic.core.ui.util.withoutTop
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.settings.ListViewMode
+import paige.navic.domain.model.state.UiState
 import paige.navic.preferences.PreferenceManager
-import paige.navic.ui.component.common.AlphabeticalScroller
 import paige.navic.ui.component.common.ContentUnavailable
 import paige.navic.ui.component.layout.ArtGrid
-import paige.navic.ui.component.layout.NestedTopBar
-import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.component.layout.RootTopBar
 import paige.navic.ui.component.layout.artGridPlaceholder
-import paige.navic.ui.core.UiState
-import paige.navic.ui.navigation.PersistentViewModelStoreOwner
 import paige.navic.ui.screen.album.component.AlbumListScreenGridItem
 import paige.navic.ui.screen.album.component.AlbumListScreenListItem
 import paige.navic.ui.screen.album.component.AlbumListScreenSortButton
@@ -58,7 +59,6 @@ import paige.navic.ui.screen.library.dialog.LibraryDialog
 import paige.navic.ui.screen.library.dialog.LibraryDialogActions
 import paige.navic.ui.screen.library.dialog.LibraryDialogHost
 import paige.navic.ui.screen.library.dialog.LibraryDialogViewModel
-import paige.navic.ui.util.withoutTop
 import paige.navic.ui.viewmodel.RootViewModel
 
 @Composable
@@ -127,7 +127,8 @@ fun AlbumListScreen(
 		},
 		bottomBar = { RootBottomBarSpace() }
 	) { innerPadding ->
-		val isLoading = state is UiState.Loading || lazyPagingItems?.loadState?.refresh is LoadState.Loading
+		val isLoading =
+			state is UiState.Loading || lazyPagingItems?.loadState?.refresh is LoadState.Loading
 		val itemCount = lazyPagingItems?.itemCount ?: 0
 
 		PullToRefreshBox(
@@ -214,7 +215,9 @@ fun AlbumListScreen(
 						} else {
 							items(
 								lazyPagingItems.itemCount,
-								key = { index -> lazyPagingItems.peek(index)?.id ?: index }) { index ->
+								key = { index ->
+									lazyPagingItems.peek(index)?.id ?: index
+								}) { index ->
 								val album = lazyPagingItems[index] ?: return@items
 
 								if (selectedViewMode == ListViewMode.Grid) {

@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -38,12 +38,11 @@ import androidx.navigation3.scene.OverlayScene
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
-import kotlinx.coroutines.flow.collect
+import paige.navic.core.ui.util.rememberScreenCornerRadius
 import paige.navic.designsystem.theme.NavicTheme
 import paige.navic.di.LocalSheetState
 import paige.navic.ui.component.sheet.ModalBottomSheet
 import paige.navic.ui.util.rememberColorSchemeForCurrentSong
-import paige.navic.ui.util.rememberScreenCornerRadius
 
 class NowPlayingScene<T : Any>(
 	override val key: Any,

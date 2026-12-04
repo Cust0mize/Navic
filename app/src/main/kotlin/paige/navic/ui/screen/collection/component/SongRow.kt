@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -45,23 +45,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.core.common.util.toHoursMinutesSeconds
+import paige.navic.core.ui.component.MarqueeText
+import paige.navic.core.ui.component.SegmentedListItem
+import paige.navic.core.ui.component.SegmentedListItemDefaults
+import paige.navic.core.ui.component.SwipeToDismissBox
+import paige.navic.core.ui.component.Waveform
 import paige.navic.database.entity.DownloadEntity
 import paige.navic.database.entity.DownloadStatus
-import paige.navic.preferences.PreferenceManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.model.DomainExplicitStatus
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.settings.ExplicitContentPlayback
-import paige.navic.playback.PlayerRepository
-import paige.navic.ui.component.common.CoverArt
-import paige.navic.ui.component.common.MarqueeText
-import paige.navic.ui.component.common.SegmentedListItem
-import paige.navic.ui.component.common.SegmentedListItemDefaults
-import paige.navic.ui.component.common.SmallRatingRow
-import paige.navic.ui.component.common.SwipeToDismissBox
-import paige.navic.ui.component.common.Waveform
-import paige.navic.ui.component.dialog.QueueDuplicateDialog
 import paige.navic.icons.Icons
 import paige.navic.icons.filled.Star
 import paige.navic.icons.outlined.Check
@@ -71,9 +67,13 @@ import paige.navic.icons.outlined.Offline
 import paige.navic.icons.outlined.Queue
 import paige.navic.icons.outlined.QueuePlayNext
 import paige.navic.icons.outlined.SdCard
+import paige.navic.playback.PlayerRepository
+import paige.navic.preferences.PreferenceManager
+import paige.navic.ui.component.common.CoverArt
+import paige.navic.ui.component.common.SmallRatingRow
+import paige.navic.ui.component.dialog.QueueDuplicateDialog
 import paige.navic.ui.util.InlineExplicitIcon
 import paige.navic.ui.util.buildSongInfoString
-import paige.navic.util.toHoursMinutesSeconds
 
 @Composable
 fun CollectionDetailScreenSongRow(

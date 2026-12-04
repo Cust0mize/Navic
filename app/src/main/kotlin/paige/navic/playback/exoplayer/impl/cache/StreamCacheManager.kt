@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -16,10 +16,10 @@ import androidx.media3.datasource.cache.CacheEvictor
 import androidx.media3.datasource.cache.CacheSpan
 import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.SimpleCache
+import paige.navic.core.common.util.Logger
+import paige.navic.core.common.util.xxHash32
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.preferences.PreferenceManager
-import paige.navic.util.Logger
-import paige.navic.util.xxHash32
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream

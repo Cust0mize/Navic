@@ -25,7 +25,7 @@ import org.koin.compose.koinInject
 import paige.navic.designsystem.theme.defaultFont
 import paige.navic.domain.model.settings.ThemeStyle
 import paige.navic.preferences.PreferenceManager
-import paige.navic.ui.component.common.SegmentedListItemDefaults
+import paige.navic.core.ui.component.SegmentedListItemDefaults
 
 @Composable
 fun SettingsGroup(

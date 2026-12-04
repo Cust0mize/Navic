@@ -15,12 +15,12 @@ import androidx.room3.RawQuery
 import androidx.room3.RoomRawQuery
 import androidx.room3.Transaction
 import androidx.room3.Update
+import paige.navic.core.common.util.Logger
 import paige.navic.database.entity.PendingPlaylistEntryEntity
 import paige.navic.database.entity.PlaylistEntity
 import paige.navic.database.entity.PlaylistSongCrossRef
 import paige.navic.database.entity.QueueSong
 import paige.navic.database.relation.PlaylistWithSongs
-import paige.navic.util.Logger
 import kotlin.time.Instant
 
 @Dao
@@ -145,23 +145,31 @@ interface PlaylistDao {
 	@Query("SELECT COUNT(*) FROM PlaylistEntity WHERE name LIKE '%' || :query || '%' COLLATE NOCASE")
 	suspend fun searchPlaylistCount(query: String): Int
 
-	@Query("""
+	@Query(
+		"""
 		SELECT s.* FROM SongEntity s
 		INNER JOIN PlaylistSongCrossRef ps ON s.songId = ps.songId
 		WHERE ps.playlistId = :playlistId
 		ORDER BY ps.position ASC
 		LIMIT :limit OFFSET :offset
-	""")
-	suspend fun getPlaylistSongs(playlistId: String, limit: Int, offset: Int): List<paige.navic.database.entity.SongEntity>
+	"""
+	)
+	suspend fun getPlaylistSongs(
+		playlistId: String,
+		limit: Int,
+		offset: Int
+	): List<paige.navic.database.entity.SongEntity>
 
-	@Query("""
+	@Query(
+		"""
 		SELECT s.songId AS id, s.title, s.artistName, s.artistId, s.albumTitle, s.belongsToAlbumId AS albumId, s.artists, s.albumArtists, s.duration, s.coverArtId, s.filePath, s.fileExtension, s.bitRate, s.bitDepth, s.sampleRate, s.year, s.playCount, s.isExternal, s.explicitStatus, s.replayGain
 		FROM SongEntity s
 		INNER JOIN PlaylistSongCrossRef ps ON s.songId = ps.songId
 		WHERE ps.playlistId = :playlistId
 		ORDER BY ps.position ASC
 		LIMIT :limit OFFSET :offset
-	""")
+	"""
+	)
 	suspend fun getPlaylistPlayableSongs(
 		playlistId: String,
 		limit: Int,

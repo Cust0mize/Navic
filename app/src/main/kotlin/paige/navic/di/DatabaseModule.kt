@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -11,9 +11,9 @@ import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import org.koin.android.ext.koin.androidApplication
 import org.koin.dsl.module
+import paige.navic.core.common.util.Logger
 import paige.navic.database.CacheDatabase
 import paige.navic.domain.manager.session.account.AccountStore
-import paige.navic.util.Logger
 import java.io.File
 
 private const val ANONYMOUS_ACCOUNT = "anonymous"

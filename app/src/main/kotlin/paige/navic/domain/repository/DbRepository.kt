@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
+import paige.navic.core.common.util.Logger
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.dao.ArtistDao
 import paige.navic.database.dao.GenreDao
@@ -44,7 +45,6 @@ import paige.navic.domain.server.MusicServer
 import paige.navic.domain.server.ServerException
 import paige.navic.domain.server.SyncProgressMessage
 import paige.navic.domain.server.SyncProgressStatus
-import paige.navic.util.Logger
 import kotlin.coroutines.cancellation.CancellationException
 
 class DbRepository(

@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.model.DomainRadio
-import paige.navic.ui.core.UiState
+import paige.navic.domain.model.state.UiState
 import paige.navic.ui.viewmodel.AsyncViewModel
 
 class RadioUpdateDialogViewModel(

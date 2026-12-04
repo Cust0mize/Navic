@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -38,9 +38,9 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.runtime.NavKey
 import kotlinx.collections.immutable.ImmutableList
 import paige.navic.R
-import paige.navic.di.LocalNavStack
+import paige.navic.core.common.util.toSummaryString
+import paige.navic.core.navigation.LocalNavStack
 import paige.navic.ui.component.common.CoverArt
-import paige.navic.util.toSummaryString
 import kotlin.time.Duration
 
 // TODO: get rid of this and use ArtGrid and ArtGridItem
@@ -66,7 +66,9 @@ fun <T> ArtCarousel(
 					title,
 					style = MaterialTheme.typography.titleMediumEmphasized,
 					fontWeight = FontWeight(600),
-					modifier = Modifier.heightIn(min = 32.dp).padding(top = 12.dp)
+					modifier = Modifier
+						.heightIn(min = 32.dp)
+						.padding(top = 12.dp)
 				)
 				if (destination != null) {
 					Text(
@@ -74,7 +76,8 @@ fun <T> ArtCarousel(
 						fontSize = 12.sp,
 						color = MaterialTheme.colorScheme.primary,
 						modifier = Modifier
-							.heightIn(min = 32.dp).padding(top = 12.dp)
+							.heightIn(min = 32.dp)
+							.padding(top = 12.dp)
 							.clickable(onClick = dropUnlessResumed {
 								backStack.add(destination)
 							})

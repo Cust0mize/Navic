@@ -1,12 +1,12 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.domain.model.settings
 
-import paige.navic.util.PlatformSupport
+import paige.navic.core.common.compat.PlatformSupport
 
 
 enum class ThemeMode {

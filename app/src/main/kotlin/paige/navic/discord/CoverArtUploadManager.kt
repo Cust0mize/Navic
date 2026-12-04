@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -13,17 +13,17 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.Interceptor
+import paige.navic.core.common.util.Logger
 import paige.navic.discord.uploader.FreeImageHostUploader
 import paige.navic.discord.uploader.ImgBbUploader
 import paige.navic.discord.uploader.catbox.CatboxUploader
 import paige.navic.discord.uploader.catbox.LitterboxUploader
-import paige.navic.preferences.PreferenceManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.model.settings.CoverArtHost
-import paige.navic.util.Logger
+import paige.navic.preferences.PreferenceManager
 import paige.navic.util.network.NavicAddressHelper
 import paige.navic.util.network.createHttpClient
-import okhttp3.Interceptor
 import kotlin.time.Duration.Companion.seconds
 
 class CoverArtUploadManager(

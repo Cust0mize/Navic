@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -13,8 +13,8 @@ import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import paige.navic.domain.model.DomainReplayGain
 import paige.navic.domain.model.settings.ReplayGainMode
-import paige.navic.util.decibelsToLinear
-import paige.navic.util.effectiveGainAndPeak
+import paige.navic.domain.model.util.decibelsToLinear
+import paige.navic.domain.model.util.effectiveGainAndPeak
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
@@ -36,7 +36,10 @@ class ExoAudioGainProcessor : BaseAudioProcessor() {
 			val linear = (volume + rgAmpValue).decibelsToLinear()
 			val peak = activePeak
 			// clamp so gain * peak stays at or below full scale
-			return if (preventClipping && peak != null && peak > 0f) min(linear, 1f / peak) else linear
+			return if (preventClipping && peak != null && peak > 0f) min(
+				linear,
+				1f / peak
+			) else linear
 		}
 
 	// we should ONLY flush if the gain has changed, flushing needlessly will cause some "bits" of the music to skip
@@ -105,7 +108,8 @@ class ExoAudioGainProcessor : BaseAudioProcessor() {
 	override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
 		if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT ||
 			inputAudioFormat.encoding == C.ENCODING_PCM_32BIT ||
-			inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT) {
+			inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
+		) {
 			return inputAudioFormat
 		}
 		throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
@@ -141,6 +145,7 @@ class ExoAudioGainProcessor : BaseAudioProcessor() {
 				inputBuffer.position(inputBuffer.position() + shortInput.position() * 2)
 				outputBuffer.position(outputBuffer.position() + shortOutput.position() * 2)
 			}
+
 			C.ENCODING_PCM_32BIT -> {
 				val intInput = inputBuffer.asIntBuffer()
 				val intOutput = outputBuffer.asIntBuffer()
@@ -155,6 +160,7 @@ class ExoAudioGainProcessor : BaseAudioProcessor() {
 				inputBuffer.position(inputBuffer.position() + intInput.position() * 4)
 				outputBuffer.position(outputBuffer.position() + intOutput.position() * 4)
 			}
+
 			C.ENCODING_PCM_FLOAT -> {
 				val floatInput = inputBuffer.asFloatBuffer()
 				val floatOutput = outputBuffer.asFloatBuffer()
@@ -166,6 +172,7 @@ class ExoAudioGainProcessor : BaseAudioProcessor() {
 				inputBuffer.position(inputBuffer.position() + floatInput.position() * 4)
 				outputBuffer.position(outputBuffer.position() + floatOutput.position() * 4)
 			}
+
 			else -> {
 				throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
 			}

@@ -62,6 +62,7 @@ import kotlinx.serialization.json.Json
 import org.koin.compose.koinInject
 import paige.navic.BuildConfig
 import paige.navic.R
+import paige.navic.core.common.util.Logger
 import paige.navic.designsystem.theme.defaultFont
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.Markdown
@@ -69,7 +70,6 @@ import paige.navic.ui.component.dialog.LinkConfirmationDialog
 import paige.navic.ui.component.sheet.ModalBottomSheet
 import paige.navic.ui.screen.settings.component.SettingsGroup
 import paige.navic.ui.screen.settings.component.SettingsToggleItem
-import paige.navic.util.Logger
 
 private const val CODEBERG_URL = "https://codeberg.org/paige/Navic"
 private const val CODEBERG_API = "https://codeberg.org/api/v1/repos/paige/navic"
@@ -189,7 +189,8 @@ class ChangelogViewModel(
 						null
 					} else {
 						val artifacts: List<CiArtifact> =
-							updateClient.get("$CODEBERG_API/actions/runs/${run.id}/artifacts").body()
+							updateClient.get("$CODEBERG_API/actions/runs/${run.id}/artifacts")
+								.body()
 						val artifact = artifacts.firstOrNull {
 							it.name == CI_ARTIFACT_NAME && !it.expired
 						}

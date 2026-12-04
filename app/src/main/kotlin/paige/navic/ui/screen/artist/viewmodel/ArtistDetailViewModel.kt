@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import paige.navic.core.common.util.Logger
 import paige.navic.database.dao.AlbumDao
 import paige.navic.database.dao.ArtistDao
 import paige.navic.database.entity.toQueueSong
@@ -22,13 +23,12 @@ import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainArtist
 import paige.navic.domain.model.DomainSong
+import paige.navic.domain.model.state.UiState
 import paige.navic.domain.repository.AlbumRepository
 import paige.navic.domain.repository.ArtistRepository
 import paige.navic.domain.repository.DbRepository
 import paige.navic.domain.repository.SongRepository
 import paige.navic.playback.PlayerRepository
-import paige.navic.ui.core.UiState
-import paige.navic.util.Logger
 
 @Immutable
 data class ArtistState(
@@ -88,7 +88,8 @@ class ArtistDetailViewModel(
 					excludedAlbumIds = mainAlbumIds
 				)
 
-				val allArtistSongs = (albumsWithSongs.flatMap { it.songs }.map { it.toDomainModel() } + appearsOnSongs)
+				val allArtistSongs = (albumsWithSongs.flatMap { it.songs }
+					.map { it.toDomainModel() } + appearsOnSongs)
 					.distinctBy { it.id }
 
 				val domainSongs = allArtistSongs

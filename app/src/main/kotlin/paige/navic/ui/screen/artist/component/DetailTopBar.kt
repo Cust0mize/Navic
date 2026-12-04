@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -29,14 +29,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.collections.immutable.toPersistentList
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.core.ui.component.StarredTitle
+import paige.navic.core.ui.component.toolbar.NestedTopBar
+import paige.navic.core.ui.component.toolbar.TopBarButton
+import paige.navic.domain.model.state.UiState
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.MoreVert
 import paige.navic.playback.PlayerRepository
-import paige.navic.ui.component.common.StarredTitle
-import paige.navic.ui.component.layout.NestedTopBar
-import paige.navic.ui.component.layout.TopBarButton
 import paige.navic.ui.component.sheet.ArtistSheet
-import paige.navic.ui.core.UiState
 import paige.navic.ui.screen.artist.viewmodel.ArtistState
 import paige.navic.ui.screen.playlist.dialog.PlaylistUpdateDialog
 
@@ -112,7 +112,8 @@ fun ArtistDetailScreenTopBar(
 		)
 		if (playlistDialogShown) {
 			PlaylistUpdateDialog(
-				songIds = state.albums.flatMap { album -> album.songs.map { it.id } }.toPersistentList(),
+				songIds = state.albums.flatMap { album -> album.songs.map { it.id } }
+					.toPersistentList(),
 				onDismissRequest = { playlistDialogShown = false }
 			)
 		}

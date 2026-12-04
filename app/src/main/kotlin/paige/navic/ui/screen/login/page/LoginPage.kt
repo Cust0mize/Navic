@@ -60,25 +60,25 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import paige.navic.R
+import paige.navic.core.navigation.LocalNavStack
+import paige.navic.core.navigation.Screen
+import paige.navic.core.navigation.Screen.Library
+import paige.navic.core.ui.component.SegmentedListButton
+import paige.navic.core.ui.component.dialog.FormDialog
+import paige.navic.core.ui.component.toolbar.TopBarButton
 import paige.navic.designsystem.theme.defaultFont
-import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSnackBarState
 import paige.navic.domain.manager.runtime.PermissionManager
 import paige.navic.domain.manager.session.LoginManager
+import paige.navic.domain.model.state.LoginEvent
+import paige.navic.domain.model.state.LoginField
+import paige.navic.domain.model.state.UiState
 import paige.navic.domain.server.AuthMethod
 import paige.navic.domain.server.ServerType
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.ArrowBack
 import paige.navic.icons.outlined.Error
 import paige.navic.ui.component.common.ErrorBox
-import paige.navic.ui.component.common.SegmentedListButton
-import paige.navic.ui.component.dialog.FormDialog
-import paige.navic.ui.component.layout.TopBarButton
-import paige.navic.ui.core.LoginEvent
-import paige.navic.ui.core.LoginField
-import paige.navic.ui.core.UiState
-import paige.navic.ui.navigation.Screen
-import paige.navic.ui.navigation.Screen.Library
 import paige.navic.ui.screen.login.component.LoginScreenFields
 
 @Composable

@@ -1,3 +1,9 @@
+/*
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 package paige.navic.preferences
 
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -12,6 +18,7 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicColorScheme
 import org.koin.compose.koinInject
+import paige.navic.core.common.compat.PlatformSupport
 import paige.navic.domain.model.settings.Theme
 import paige.navic.domain.model.settings.Theme.AppleMusic
 import paige.navic.domain.model.settings.Theme.Dynamic
@@ -19,7 +26,6 @@ import paige.navic.domain.model.settings.Theme.Seeded
 import paige.navic.domain.model.settings.Theme.Spotify
 import paige.navic.domain.model.settings.Theme.iOS
 import paige.navic.domain.model.settings.ThemeMode
-import paige.navic.util.PlatformSupport
 
 @Composable
 fun Theme.colorScheme(): ColorScheme {

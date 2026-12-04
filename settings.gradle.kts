@@ -70,8 +70,10 @@ include(
 	":core:designsystem",
 	":core:icons",
 	":core:model",
+	":core:navigation",
 	":core:preferences",
 	":core:server",
+	":core:ui",
 	":core:widgets",
 
 	// Feature

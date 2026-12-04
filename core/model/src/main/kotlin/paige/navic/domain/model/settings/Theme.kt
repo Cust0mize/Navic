@@ -6,7 +6,7 @@
 
 package paige.navic.domain.model.settings
 
-import paige.navic.util.PlatformSupport
+import paige.navic.core.common.compat.PlatformSupport
 
 /**
  * Theme choices that the user can choose from

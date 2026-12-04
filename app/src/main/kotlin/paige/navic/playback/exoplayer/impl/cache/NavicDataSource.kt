@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -13,9 +13,9 @@ import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
+import androidx.media3.datasource.ContentDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
-import androidx.media3.datasource.ContentDataSource
 import androidx.media3.datasource.FileDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import kotlinx.coroutines.CancellationException
@@ -23,13 +23,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import paige.navic.BuildConfig
+import paige.navic.core.common.util.Logger
+import paige.navic.core.common.util.withQueryParameter
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.playback.exoplayer.PlaybackTranscodeTracker
 import paige.navic.preferences.PreferenceManager
-import paige.navic.util.Logger
-import paige.navic.util.withQueryParameter
 import java.io.File
 import java.io.OutputStream
 
@@ -43,7 +43,8 @@ class NavicDataSource(
 	private val connectivityManager: ConnectivityManager,
 	upstreamFactoryProvider: () -> DataSource.Factory
 ) : BaseDataSource(true) {
-	private val upstreamFactory = DataSource.Factory { upstreamFactoryProvider().createDataSource() }
+	private val upstreamFactory =
+		DataSource.Factory { upstreamFactoryProvider().createDataSource() }
 
 	val ttlLruCache
 		get() = sessionManager.ttlLruCache
@@ -91,7 +92,10 @@ class NavicDataSource(
 				.build()
 		}
 
-		fun getCurrentQuality(preferenceManager: PreferenceManager, connectivityManager: ConnectivityManager): Pair<Int, String?> {
+		fun getCurrentQuality(
+			preferenceManager: PreferenceManager,
+			connectivityManager: ConnectivityManager
+		): Pair<Int, String?> {
 			if (preferenceManager.isAdvancedTranscodingActive) {
 				return preferenceManager.customMaxBitrate to
 					preferenceManager.customFormat.trim().takeIf { it.isNotEmpty() }
@@ -139,47 +143,53 @@ class NavicDataSource(
 
 		var cacheKey: String? = null
 
-		val targetUri = if (uri.scheme == "content" || uri.scheme == "file" || uri.scheme == "http" || uri.scheme == "https") {
-			uri
-		} else songId?.let {
-			runBlocking {
-				withContext(Dispatchers.IO) {
-					val localPath = downloadManager.getDownloadedFilePath(it)
-					if (localPath != null) {
-						PlaybackTranscodeTracker.set(
-							it,
-							downloadManager.transcodedDownloads.value.contains(it)
-						)
-						Uri.fromFile(File(localPath))
-					} else {
-						val (bitrateKbps, format) = getCurrentQuality(preferenceManager, connectivityManager)
-						val cachedTranscode =
-							if (isTranscode && timeOffsetSeconds == 0) {
-								streamCacheManager.transcodeFileFor(it, bitrateKbps, format)
-							} else {
-								null
-							}
+		val targetUri =
+			if (uri.scheme == "content" || uri.scheme == "file" || uri.scheme == "http" || uri.scheme == "https") {
+				uri
+			} else songId?.let {
+				runBlocking {
+					withContext(Dispatchers.IO) {
+						val localPath = downloadManager.getDownloadedFilePath(it)
+						if (localPath != null) {
+							PlaybackTranscodeTracker.set(
+								it,
+								downloadManager.transcodedDownloads.value.contains(it)
+							)
+							Uri.fromFile(File(localPath))
+						} else {
+							val (bitrateKbps, format) = getCurrentQuality(
+								preferenceManager,
+								connectivityManager
+							)
+							val cachedTranscode =
+								if (isTranscode && timeOffsetSeconds == 0) {
+									streamCacheManager.transcodeFileFor(it, bitrateKbps, format)
+								} else {
+									null
+								}
 
-						when {
-							cachedTranscode?.exists() == true -> {
-								PlaybackTranscodeTracker.set(it, true)
-								Uri.fromFile(cachedTranscode)
-							}
-							!isTranscode -> {
-								cacheKey = streamCacheManager.keyFor(it, bitrateKbps, format)
-								resolveStreamUrl(it).withSeekOffset(timeOffsetSeconds)
-							}
-							else -> {
-								// a stream from the start gets written to a whole file so
-								// later plays can be served locally instead of transcoded
-								if (cachedTranscode != null) transcodeFile = cachedTranscode
-								resolveStreamUrl(it).withSeekOffset(timeOffsetSeconds)
+							when {
+								cachedTranscode?.exists() == true -> {
+									PlaybackTranscodeTracker.set(it, true)
+									Uri.fromFile(cachedTranscode)
+								}
+
+								!isTranscode -> {
+									cacheKey = streamCacheManager.keyFor(it, bitrateKbps, format)
+									resolveStreamUrl(it).withSeekOffset(timeOffsetSeconds)
+								}
+
+								else -> {
+									// a stream from the start gets written to a whole file so
+									// later plays can be served locally instead of transcoded
+									if (cachedTranscode != null) transcodeFile = cachedTranscode
+									resolveStreamUrl(it).withSeekOffset(timeOffsetSeconds)
+								}
 							}
 						}
 					}
 				}
-			}
-		} ?: uri
+			} ?: uri
 
 		val resolvedDataSpecBuilder = dataSpec.buildUpon().setUri(targetUri)
 		if (cacheKey != null) {

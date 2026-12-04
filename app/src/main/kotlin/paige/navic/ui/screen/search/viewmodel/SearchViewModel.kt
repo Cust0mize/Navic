@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -19,9 +19,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
+import paige.navic.domain.model.state.UiState
 import paige.navic.domain.repository.SearchRepository
 import paige.navic.domain.repository.SongRepository
-import paige.navic.ui.core.UiState
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(FlowPreview::class)

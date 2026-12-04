@@ -22,17 +22,17 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
+import paige.navic.core.ui.component.PullToRefreshBox
+import paige.navic.core.ui.component.toolbar.NestedTopBar
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtistListType
 import paige.navic.domain.model.DomainFilter
 import paige.navic.domain.model.DomainPlaylistListType
 import paige.navic.domain.model.DomainSongListType
+import paige.navic.domain.model.state.UiState
 import paige.navic.domain.repository.SongRepository
 import paige.navic.playback.PlayerRepository
-import paige.navic.ui.component.layout.NestedTopBar
-import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBarSpace
-import paige.navic.ui.core.UiState
 import paige.navic.ui.screen.album.viewmodel.AlbumListViewModel
 import paige.navic.ui.screen.artist.viewmodel.ArtistListViewModel
 import paige.navic.ui.screen.library.dialog.LibraryDialog
@@ -94,8 +94,10 @@ fun StarredScreen() {
 	val dialog by dialogViewModel.dialog.collectAsStateWithLifecycle()
 
 	val songRepository = koinInject<SongRepository>()
-	val allStarredSongs by songRepository.getAllStarredSongs().collectAsStateWithLifecycle(initialValue = emptyList())
-	val allStarredSongIds by songRepository.getAllStarredSongIds().collectAsStateWithLifecycle(initialValue = emptyList())
+	val allStarredSongs by songRepository.getAllStarredSongs()
+		.collectAsStateWithLifecycle(initialValue = emptyList())
+	val allStarredSongIds by songRepository.getAllStarredSongIds()
+		.collectAsStateWithLifecycle(initialValue = emptyList())
 
 	val player = koinInject<PlayerRepository>()
 

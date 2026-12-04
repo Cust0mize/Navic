@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.Json
 import paige.navic.domain.model.settings.NavbarConfig
 import paige.navic.domain.model.settings.NavbarTab
-import paige.navic.ui.core.UiState
+import paige.navic.domain.model.state.UiState
 
 class NavtabsConfigStore(
 	private val settings: Settings

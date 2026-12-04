@@ -12,8 +12,8 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
-import java.util.Locale
 import androidx.core.content.edit
+import java.util.Locale
 
 private const val LOCALE_KEY = "app_locale"
 
