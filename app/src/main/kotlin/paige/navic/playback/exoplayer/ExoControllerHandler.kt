@@ -283,18 +283,21 @@ class ExoControllerHandler(
 
 	fun updatePlaybackState() {
 		scope.launch {
+			val isLoading = controller.playbackState == Player.STATE_BUFFERING
+			val isPaused = (!controller.playWhenReady ||
+				controller.playbackState == Player.STATE_ENDED ||
+				controller.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE)
 			state.update { current ->
 				current.copy(
-					isLoading = controller.playbackState == Player.STATE_BUFFERING,
+					isLoading = isLoading,
 					progress = current.progress,
-					isPaused = (!controller.playWhenReady ||
-						controller.playbackState == Player.STATE_ENDED ||
-						controller.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE),
+					isPaused = isPaused,
 					repeatMode = controller.repeatMode,
 					currentIndex = controller.currentMediaItemIndex
 				)
 			}
 			updateProgress()
+			sendWidgetIntent(isLoading, !isPaused)
 		}
 	}
 
@@ -437,20 +440,10 @@ class ExoControllerHandler(
 		}
 	}
 
-	override fun onMediaItemTransition(
-		mediaItem: MediaItem?,
-		reason: @Player.MediaItemTransitionReason Int
+	private fun sendWidgetIntent(
+		isLoading: Boolean,
+		isPlaying: Boolean
 	) {
-		updateCurrentSong(mediaItem)
-		skipUnavailableSong()
-		requestAutoFill()
-	}
-
-	override fun onIsPlayingChanged(isPlaying: Boolean) {
-		if (isPlaying) {
-			startProgressLoop()
-		}
-
 		val currentSong = state.value.currentSong
 		val displayArtist = currentSong?.artists?.joinToString { it.name }
 			?.ifBlank { currentSong.artistName }
@@ -458,6 +451,7 @@ class ExoControllerHandler(
 		val intent =
 			Intent("${context.packageName}.NOW_PLAYING_UPDATED").apply {
 				setPackage(context.packageName)
+				putExtra("isLoading", isLoading)
 				putExtra("isPlaying", isPlaying)
 				putExtra(
 					"title",
@@ -478,6 +472,21 @@ class ExoControllerHandler(
 			}
 
 		context.sendBroadcast(intent)
+	}
+
+	override fun onMediaItemTransition(
+		mediaItem: MediaItem?,
+		reason: @Player.MediaItemTransitionReason Int
+	) {
+		updateCurrentSong(mediaItem)
+		skipUnavailableSong()
+		requestAutoFill()
+	}
+
+	override fun onIsPlayingChanged(isPlaying: Boolean) {
+		if (isPlaying) {
+			startProgressLoop()
+		}
 		updatePlaybackState()
 	}
 

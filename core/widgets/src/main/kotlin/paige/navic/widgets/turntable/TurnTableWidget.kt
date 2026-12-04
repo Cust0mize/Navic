@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -17,6 +17,7 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.CircularProgressIndicator
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionSendBroadcast
 import androidx.glance.appwidget.action.actionStartActivity
@@ -42,6 +43,7 @@ class TurnTableWidget : NowPlayingWidget() {
 	@Composable
 	override fun Content(
 		context: Context,
+		isLoading: Boolean,
 		isPlaying: Boolean,
 		title: String,
 		artist: String,
@@ -84,17 +86,23 @@ class TurnTableWidget : NowPlayingWidget() {
 				modifier = GlanceModifier.fillMaxSize(),
 				contentAlignment = Alignment.BottomStart
 			) {
-				SquareIconButton(
-					imageProvider = ImageProvider(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
-					contentDescription = if (isPlaying) "Pause" else "Play",
-					onClick = actionSendBroadcast(
-						createMediaIntent(
-							context,
-							KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
-						)
-					),
-					modifier = GlanceModifier.size(55.dp)
-				)
+				if (isLoading) {
+					CircularProgressIndicator(
+						modifier = GlanceModifier.size(55.dp)
+					)
+				} else {
+					SquareIconButton(
+						imageProvider = ImageProvider(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
+						contentDescription = if (isPlaying) "Pause" else "Play",
+						onClick = actionSendBroadcast(
+							createMediaIntent(
+								context,
+								KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+							)
+						),
+						modifier = GlanceModifier.size(55.dp)
+					)
+				}
 			}
 		}
 	}

@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -29,6 +29,7 @@ abstract class NowPlayingReceiver : GlanceAppWidgetReceiver() {
 	override fun onReceive(context: Context, intent: Intent) {
 		super.onReceive(context, intent)
 
+		val isLoading = intent.getBooleanExtra("isLoading", false)
 		val isPlaying = intent.getBooleanExtra("isPlaying", false)
 		val title = intent.getStringExtra("title") ?: ""
 		val artist = intent.getStringExtra("artist") ?: ""
@@ -41,6 +42,7 @@ abstract class NowPlayingReceiver : GlanceAppWidgetReceiver() {
 				val glanceIds = GlanceAppWidgetManager(context).getGlanceIds(widgetClass)
 				glanceIds.forEach { id ->
 					updateAppWidgetState(context, id) { prefs ->
+						prefs[NowPlayingKeys.isLoading] = isLoading
 						prefs[NowPlayingKeys.isPlaying] = isPlaying
 						prefs[NowPlayingKeys.titleKey] = title
 						prefs[NowPlayingKeys.artistKey] = artist

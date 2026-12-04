@@ -37,6 +37,7 @@ abstract class NowPlayingWidget : GlanceAppWidget() {
 		provideContent {
 			val prefs = currentState<Preferences>()
 
+			val isLoading = prefs[NowPlayingKeys.isLoading] ?: false
 			val isPlaying = prefs[NowPlayingKeys.isPlaying] ?: false
 			val title = prefs[NowPlayingKeys.titleKey]?.takeIf { it.isNotBlank() } ?: "Not Playing"
 			val artist = prefs[NowPlayingKeys.artistKey]?.takeIf { it.isNotBlank() } ?: "No Artist"
@@ -49,6 +50,7 @@ abstract class NowPlayingWidget : GlanceAppWidget() {
 			GlanceTheme {
 				Content(
 					context = context,
+					isLoading = isLoading,
 					isPlaying = isPlaying,
 					title = title,
 					artist = artist,
@@ -61,6 +63,7 @@ abstract class NowPlayingWidget : GlanceAppWidget() {
 	@Composable
 	abstract fun Content(
 		context: Context,
+		isLoading: Boolean,
 		isPlaying: Boolean,
 		title: String,
 		artist: String,
