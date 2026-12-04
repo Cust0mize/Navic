@@ -44,7 +44,7 @@ playServicesCronet = "18.1.1"
 recyclerview = "1.4.0"
 robolectric = "4.18"
 fcast = "0.4.0"
-jna = "5.13.0"
+jna = "5.19.1"
 
 [libraries]
 # Compose

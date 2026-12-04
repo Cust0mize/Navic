@@ -276,5 +276,5 @@ dependencies {
 	implementation(libs.fcast.sender) {
 		exclude(group = "net.java.dev.jna")
 	}
-	implementation("net.java.dev.jna:jna:5.13.0@aar")
+	implementation(variantOf(libs.jna) { artifactType("aar") })
 }
