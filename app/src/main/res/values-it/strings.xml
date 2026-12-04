@@ -3,9 +3,7 @@
   ~ Navic, a Subsonic music streaming app for Android
   ~ Copyright (c) 2026 paige
   ~ SPDX-License-Identifier: GPL-3.0-only
-  -->
-
-<resources>
+  --><resources>
     <string name="action_add_to_another_playlist">Aggiungi ad un\'altra playlist</string>
     <string name="action_add_to_playlist">Aggiungi alla playlist</string>
     <string name="action_cancel">Annulla</string>
@@ -76,7 +74,7 @@
     <string name="option_cover_art_size">Dimensione copertina</string>
     <string name="option_enable_scrobbling">Attiva lo scrobbling</string>
     <string name="option_grid_items_per_row">Elementi per riga</string>
-    <string name="option_lyrics_autoscroll">Scorrimento automatico testo</string>
+    <string name="option_lyrics_autoscroll">Scorrimento automatico del testo</string>
     <string name="option_lyrics_beat_by_beat">Testo parola per parola</string>
     <string name="option_min_duration_to_scrobble">Durata min. per lo scrobble</string>
     <string name="option_playlist_name">Nome</string>
@@ -135,8 +133,8 @@
     <string name="title_layout">Layout</string>
     <string name="subtitle_playback">Effetti e comportamento audio, scrobbling</string>
     <string name="subtitle_developer">Debugging, testing, logs</string>
-    <string name="subtitle_gapless_playback">Sperimentale. Richiede il riavvio dell’applicazione. Sperimentale. Potrebbe conflittuale con l\'audio offload su alcuni dispositivi</string>
-    <string name="subtitle_audio_offload">Sperimentale. Richiede il riavvio dell’applicazione. Potrebbe conflittuale con il gapless playback su alcuni dispositivi</string>
+    <string name="subtitle_gapless_playback">Sperimentale. Richiede il riavvio. Sperimentale. Potrebbe conflittuale con l\'audio offload su alcuni dispositivi</string>
+    <string name="subtitle_audio_offload">Sperimentale. Richiede il riavvio. Potrebbe conflittuale con il gapless playback su alcuni dispositivi</string>
     <string name="subtitle_now_playing_background_style">Scegli statico se hai problemi con le performance</string>
     <string name="option_now_playing_background_style">Stile sfondo</string>
     <string name="option_now_playing_background_style_static">Statico</string>
@@ -204,7 +202,7 @@
     <string name="title_sync_control">Controllo sincronizzazione</string>
     <string name="title_danger_zone">Area pericolosa</string>
     <string name="subtitle_data_storage">Sincronizzazione, cache, dati</string>
-    <string name="subtitle_trigger_sync">Forza il download completo della libreria</string>
+    <string name="subtitle_trigger_sync">Aggiorna il database locale della tua libreria</string>
     <string name="subtitle_pending_actions">%1$d elementi in attesa di rete</string>
     <string name="option_lyrics_keep_alive">Mantieni lo schermo acceso nella visualizzazione del testo</string>
     <string name="option_live_status">Stato in tempo reale</string>
@@ -223,8 +221,8 @@
     <string name="action_clear_pending_actions">Elimina azioni di sync in sospeso</string>
     <string name="action_clear_downloads">Cancella download</string>
     <string name="action_rebuild_database">Ricostruisci il database</string>
-    <string name="action_trigger_sync">Esegui sincronizzazione manuale</string>
-    <string name="subtitle_rebuild_database">Cancella tutti i metadati locali e forza una nuova sincronizzazione</string>
+    <string name="action_trigger_sync">Sincronizza ora la libreria</string>
+    <string name="subtitle_rebuild_database">Elimina la copia locale della tua libreria ed effettua nuovamente la sincronizzazione</string>
     <string name="info_no_songs">Nessun brano</string>
     <string name="info_not_available_offline">Non disponibile offline</string>
     <string name="action_add_to_queue">Aggiungi alla coda</string>
@@ -282,7 +280,7 @@
     <string name="info_library_download">Salva tutti i brani per il playback offline</string>
     <string name="info_library_download_warning">Sei sicuro di voler scaricare tutta la libreria?\nVerranno saltati i brani già scaricati, ma potrebbe consumare comunque una significativa quantità di dati e disco.</string>
     <string name="title_network">Rete</string>
-    <string name="subtitle_offline_mode">Decide quando l\'app debba usare la modalità offline. Richiede il ravvio dell\'app</string>
+    <string name="subtitle_offline_mode">Decide quando l\'app debba usare la modalità offline</string>
     <string name="option_offline_mode">Modalità offline</string>
     <string name="option_offline_mode_auto">Auto</string>
     <string name="option_offline_mode_forced">Forzata</string>
@@ -499,8 +497,8 @@
     <string name="option_discord_rpc_status_type_artist_name">Nome artista</string>
     <string name="option_discord_rpc_status_type_song_name">Nome brano</string>
     <string name="option_discord_rpc_status_type_app_name">Nome app</string>
-    <string name="title_cover_art_providers">Provider cover art</string>
-    <string name="subtitle_cover_art_providers">Carica la cover art così Discord può mostrarla</string>
+    <string name="title_cover_art_providers">Hosting provider cover art</string>
+    <string name="subtitle_cover_art_providers">Carica le cover art così Discord può mostrarle</string>
     <string name="subtitle_cover_art_key_required">Chiave API richiesta</string>
     <string name="info_status_moving_downloads">Trasferimento download…</string>
     <string name="info_move_downloads">Questo muoverà i tuoi download esistenti in una posizione. Continuare?</string>
@@ -526,7 +524,7 @@
     <string name="title_branch_name">Nome del branch</string>
     <string name="title_commit_author">Autore del commit</string>
     <string name="option_float_output">Precisione dell\' output float</string>
-    <string name="subtitle_float_output">Sperimentale. Richiede che l\'app venga riavviata. La velocità del playback non funzionerà più se questa opzione è attiva</string>
+    <string name="subtitle_float_output">Sperimentale. Richiede il riavvio. La velocità del playback non funzionerà più se questa opzione è attiva</string>
     <string name="media_session_channel_name">Playback media</string>
     <string name="info_incorrect_credentials">Credenziali errate. Per favore ricontrolla e riprova.</string>
     <string name="title_integrations">Integrazioni</string>
@@ -537,4 +535,58 @@
     <string name="notice_app_icon_changed">Icona dell\' app cambiata, riavvio dell\' app!</string>
     <string name="option_mini_player_progress_style_line">Linea</string>
     <string name="option_mini_player_progress_style_overlay">Sovrapposto</string>
+    <string name="title_storage_usage">Utilizzo dello spazio di archiviazione</string>
+    <string name="title_wiki">Wiki</string>
+    <string name="title_authentication_method">Metodo di accesso</string>
+    <string name="title_website">Sito web</string>
+    <string name="title_links">Link</string>
+    <string name="title_build_info">Info sulla build</string>
+    <string name="title_download_management">Gestione download</string>
+    <string name="title_appears_on">Compare in</string>
+    <string name="title_welcome">Benvenuto su Navic</string>
+    <string name="title_developer_list">Sviluppatori</string>
+    <string name="subtitle_welcome">Seleziona il tuo tipo di server</string>
+    <string name="subtitle_clear_pending_sync_actions">Elimina le azioni offline in coda, come gli scrobble</string>
+    <string name="subtitle_prevent_clipping">Riduci il gain quando questo porterebbe il picco oltre il volume massimo</string>
+    <string name="option_share_description">Descrizione</string>
+    <string name="option_account_api_key">Chiave API</string>
+    <string name="option_account_use_api_key">Utilizza l\'autenticazione tramite chiave API</string>
+    <string name="option_account_subsonic">Subsonic</string>
+    <string name="option_account_jellyfin">Jellyfin</string>
+    <string name="option_language">Lingua</string>
+    <string name="option_system_default">Default di sistema</string>
+    <string name="option_prevent_clipping">Evita il clipping</string>
+    <string name="option_crossfade">Crossfade</string>
+    <string name="option_streaming_cache_size">Dimensione della cache streaming</string>
+    <string name="action_continue">Continua</string>
+    <string name="action_restart">Riavvia</string>
+    <string name="action_upload_cover">Carica Cover</string>
+    <string name="action_remove_cover">Rimuovi copertina</string>
+    <string name="action_save_as_playlist">Salva come playlist</string>
+    <string name="action_instant_mix">Mix istantaneo</string>
+    <string name="action_help">Aiuto</string>
+    <string name="action_undo">Annulla</string>
+    <string name="action_repeat">Ripeti</string>
+    <string name="action_replace_cover">Sostituisci cover</string>
+    <string name="action_restart_application">Riavvia applicazione</string>
+    <string name="action_view_all_contributors">Tutti i collaboratori</string>
+    <string name="notice_cover_uploaded">Cover caricata.</string>
+    <string name="notice_cover_removed">Cover rimossa.</string>
+    <string name="notice_cover_upload_failed">Impossibile caricare la cover.</string>
+    <string name="notice_cover_removal_failed">Impossibile rimuovere la cover.</string>
+    <string name="notice_restart_required">Riavviare ora per applicare questa modifica?</string>
+    <string name="notice_instant_mix_empty">Nessun brano simile trovato.</string>
+    <string name="notice_instant_mix_failed">Impossibile avviare il mix istantaneo.</string>
+    <string name="notice_syncing_library">Sincronizzazione della libreria…</string>
+    <string name="notice_cleared_queue">Coda svuotata.</string>
+    <string name="info_login_description_jellyfin">Accedi a un server Jellyfin.</string>
+    <string name="info_server_type">Tipologia server</string>
+    <string name="info_subsonic_server_version">Versione subsonic</string>
+    <string name="info_server_is_opensubsonic">E\' OpenSubsonic?</string>
+    <string name="info_server_info">Informazioni server</string>
+    <string name="info_supported_server_extensions">Estensioni server supportate</string>
+    <string name="info_server_version">Versione server</string>
+    <string name="info_sync_actions">Alcune operazioni eseguite su Navic mentre il server non è raggiungibile vengono messe in coda, in modo da poter essere trasmesse una volta che il server sarà nuovamente raggiungibile.</string>
+    <string name="info_library_syncing">Navic memorizza un database locale di metadati provenienti dalla tua libreria. In questo modo, puoi accedere alla tua libreria anche quando il tuo server non è raggiungibile. Navic aggiorna periodicamente questo database, ma puoi anche sincronizzarlo manualmente utilizzando questa opzione.</string>
+    <string name="option_share_downloadable">Permetti i download</string>
 </resources>

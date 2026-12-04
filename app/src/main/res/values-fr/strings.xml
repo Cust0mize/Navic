@@ -587,4 +587,6 @@
     <string name="info_server_version">Version du serveur</string>
     <string name="info_sync_actions">Certaines actions que vous effectuez dans Navic quand votre serveur n\'est pas accessible sont mises en file d\'attente afin de pouvoir être exécutées dès que le serveur sera à nouveau accessible.</string>
     <string name="info_library_syncing">Navic stocke localement une base de données contenant les métadonnées de votre bibliothèque. Cela vous permet d\'accéder à votre bibliothèque même lorsque votre serveur n\'est pas accessible. Navic met régulièrement à jour cette base de données, mais vous pouvez également la synchroniser manuellement à l\'aide de cette option.</string>
+    <string name="title_developer_list">Développeurs</string>
+    <string name="action_view_all_contributors">Tous les contributeurs</string>
 </resources>

@@ -599,4 +599,6 @@
     <string name="info_server_version">Версия сервера</string>
     <string name="info_sync_actions">Некоторые действия, выполняемые в Navic, когда сервер недоступен, ставятся в очередь, чтобы их можно было выполнить повторно, когда сервер снова станет доступен.</string>
     <string name="info_library_syncing">Navic хранит локальную базу данных метаданных вашей библиотеки. Это позволяет вам получать доступ к библиотеке, даже когда ваш сервер недоступен. Navic периодически обновляет эту базу данных, но вы также можете синхронизировать ее вручную с помощью этой опции.</string>
+    <string name="title_developer_list">Разработчики</string>
+    <string name="action_view_all_contributors">Все участники</string>
 </resources>
