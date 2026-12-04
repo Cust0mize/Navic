@@ -19,7 +19,7 @@ class MediaUrlResolver(
 	private val sessionManager: SessionManager,
 	private val localMediaServer: LocalMediaServer
 ) {
-	suspend fun getStreamUrlForSongId(songId: String, radioUri: String? = null): String? {
+	suspend fun getSongStreamUrl(songId: String, radioUri: String? = null): String? {
 		return runCatching {
 			if (songId.startsWith("radio_")) {
 				radioUri
@@ -36,11 +36,11 @@ class MediaUrlResolver(
 		}.getOrNull()
 	}
 
-	suspend fun getStreamUrlForMediaItem(mediaItem: MediaItem): String? {
-		return getStreamUrlForSongId(mediaItem.mediaId, mediaItem.localConfiguration?.uri?.toString())
+	suspend fun getMediaItemStreamUrl(mediaItem: MediaItem): String? {
+		return getSongStreamUrl(mediaItem.mediaId, mediaItem.localConfiguration?.uri?.toString())
 	}
 
-	fun getCoverUrlForId(coverArtId: String?): String? {
+	fun getCoverUrl(coverArtId: String?): String? {
 		if (coverArtId.isNullOrEmpty()) return null
 		val url = runCatching { sessionManager.getCoverArtUrl(coverArtId) }.getOrNull()
 		return if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
@@ -50,7 +50,7 @@ class MediaUrlResolver(
 		}
 	}
 
-	fun getCoverUrlForMediaItem(mediaItem: MediaItem): String? {
+	fun getMediaItemCoverUrl(mediaItem: MediaItem): String? {
 		val artworkUri = mediaItem.mediaMetadata.artworkUri ?: return null
 		val coverArtId = when {
 			artworkUri.scheme == "content" && artworkUri.authority?.contains("cover-art") == true -> artworkUri.lastPathSegment
@@ -58,6 +58,6 @@ class MediaUrlResolver(
 			!artworkUri.lastPathSegment.isNullOrEmpty() -> artworkUri.lastPathSegment
 			else -> null
 		}
-		return getCoverUrlForId(coverArtId)
+		return getCoverUrl(coverArtId)
 	}
 }

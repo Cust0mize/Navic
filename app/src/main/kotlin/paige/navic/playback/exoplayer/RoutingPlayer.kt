@@ -29,7 +29,7 @@ import java.util.concurrent.CopyOnWriteArraySet
 @OptIn(UnstableApi::class)
 class RoutingPlayer(
 	val localPlayer: ExoPlayer,
-	val fcastPlayer: FCastPlayer,
+	val castPlayer: FCastPlayer,
 	val fcastManager: FCastManager
 ) : ForwardingPlayer(localPlayer) {
 
@@ -42,7 +42,7 @@ class RoutingPlayer(
 		get() = fcastManager.connectionState.value is FCastConnectionState.Connected
 
 	val activePlayer: Player
-		get() = if (isCasting) fcastPlayer else localPlayer
+		get() = if (isCasting) castPlayer else localPlayer
 
 	override fun getWrappedPlayer(): Player = activePlayer
 
@@ -95,7 +95,7 @@ class RoutingPlayer(
 			}
 		}
 
-		fcastPlayer.addListener(forwarder)
+		castPlayer.addListener(forwarder)
 
 		scope.launch {
 			fcastManager.connectionState.collectLatest { state ->
@@ -106,17 +106,17 @@ class RoutingPlayer(
 							val items = (0 until count).map { localPlayer.getMediaItemAt(it) }
 							val currentIndex = localPlayer.currentMediaItemIndex
 							val pos = localPlayer.currentPosition
-							fcastPlayer.setMediaItems(items, currentIndex, pos)
-							fcastPlayer.prepare()
+							castPlayer.setMediaItems(items, currentIndex, pos)
+							castPlayer.prepare()
 							if (localPlayer.playWhenReady) {
-								fcastPlayer.play()
+								castPlayer.play()
 							}
 						}
 						localPlayer.pause()
 						notifyStateChanged()
 					}
 					is FCastConnectionState.Disconnected -> {
-						fcastPlayer.stop()
+						castPlayer.stop()
 						localPlayer.pause()
 						notifyStateChanged()
 					}
@@ -153,7 +153,7 @@ class RoutingPlayer(
 	override fun release() {
 		scope.cancel()
 		localPlayer.release()
-		fcastPlayer.release()
+		castPlayer.release()
 	}
 
 	override fun setPlayWhenReady(playWhenReady: Boolean) {
@@ -166,42 +166,42 @@ class RoutingPlayer(
 
 	override fun setMediaItems(mediaItems: List<MediaItem>) {
 		localPlayer.setMediaItems(mediaItems)
-		if (isCasting) fcastPlayer.setMediaItems(mediaItems)
+		if (isCasting) castPlayer.setMediaItems(mediaItems)
 	}
 
 	override fun setMediaItems(mediaItems: List<MediaItem>, resetPosition: Boolean) {
 		localPlayer.setMediaItems(mediaItems, resetPosition)
-		if (isCasting) fcastPlayer.setMediaItems(mediaItems, resetPosition)
+		if (isCasting) castPlayer.setMediaItems(mediaItems, resetPosition)
 	}
 
 	override fun setMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long) {
 		localPlayer.setMediaItems(mediaItems, startIndex, startPositionMs)
-		if (isCasting) fcastPlayer.setMediaItems(mediaItems, startIndex, startPositionMs)
+		if (isCasting) castPlayer.setMediaItems(mediaItems, startIndex, startPositionMs)
 	}
 
 	override fun addMediaItems(mediaItems: List<MediaItem>) {
 		localPlayer.addMediaItems(mediaItems)
-		if (isCasting) fcastPlayer.addMediaItems(mediaItems)
+		if (isCasting) castPlayer.addMediaItems(mediaItems)
 	}
 
 	override fun addMediaItems(index: Int, mediaItems: List<MediaItem>) {
 		localPlayer.addMediaItems(index, mediaItems)
-		if (isCasting) fcastPlayer.addMediaItems(index, mediaItems)
+		if (isCasting) castPlayer.addMediaItems(index, mediaItems)
 	}
 
 	override fun removeMediaItem(index: Int) {
 		localPlayer.removeMediaItem(index)
-		if (isCasting) fcastPlayer.removeMediaItem(index)
+		if (isCasting) castPlayer.removeMediaItem(index)
 	}
 
 	override fun removeMediaItems(fromIndex: Int, toIndex: Int) {
 		localPlayer.removeMediaItems(fromIndex, toIndex)
-		if (isCasting) fcastPlayer.removeMediaItems(fromIndex, toIndex)
+		if (isCasting) castPlayer.removeMediaItems(fromIndex, toIndex)
 	}
 
 	override fun clearMediaItems() {
 		localPlayer.clearMediaItems()
-		if (isCasting) fcastPlayer.clearMediaItems()
+		if (isCasting) castPlayer.clearMediaItems()
 	}
 
 	override fun seekTo(positionMs: Long) {

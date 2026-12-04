@@ -63,6 +63,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import paige.navic.R
+import paige.navic.domain.fcast.FCastManager
+import paige.navic.domain.fcast.FCastPlayer
 import paige.navic.domain.manager.playback.EqualizerManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
@@ -71,6 +73,7 @@ import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.repository.PlayerStateRepository
 import paige.navic.domain.repository.QueueRepository
+import paige.navic.playback.MediaUrlResolver
 import paige.navic.playback.PlaybackThread
 import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
@@ -83,9 +86,6 @@ import paige.navic.playback.exoplayer.impl.listeners.ScrobbleExoListener
 import paige.navic.playback.exoplayer.impl.playback.ExoAudioGainProcessor
 import paige.navic.playback.exoplayer.impl.playback.ExoEqualizerManager
 import paige.navic.playback.exoplayer.impl.source.NavicMediaSourceFactory
-import paige.navic.domain.fcast.FCastManager
-import paige.navic.domain.fcast.FCastPlayer
-import paige.navic.playback.MediaUrlResolver
 import paige.navic.preferences.PreferenceManager
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
@@ -121,7 +121,7 @@ class ExoStateHolder(
 
 	// ExoPlaybackService and AudioGainManager depends on these fields below
 	lateinit var player: ExoPlayer
-	lateinit var fcastPlayer: FCastPlayer
+	lateinit var castPlayer: FCastPlayer
 	lateinit var routingPlayer: RoutingPlayer
 	lateinit var mediaSession: MediaLibraryService.MediaLibrarySession
 	private var mediaSessionCallback: MediaSessionCallback? = null
@@ -452,16 +452,16 @@ class ExoStateHolder(
 
 		createPlayerInstance()
 
-		fcastPlayer = FCastPlayer(
+		castPlayer = FCastPlayer(
 			looper = playbackThread.looper,
 			fcastManager = fcastManager,
-			getStreamUrlForMediaItem = mediaUrlResolver::getStreamUrlForMediaItem,
-			getCoverUrlForMediaItem = mediaUrlResolver::getCoverUrlForMediaItem
+			getStreamUrlForMediaItem = mediaUrlResolver::getMediaItemStreamUrl,
+			getCoverUrlForMediaItem = mediaUrlResolver::getMediaItemCoverUrl
 		)
 
 		routingPlayer = RoutingPlayer(
 			localPlayer = player,
-			fcastPlayer = fcastPlayer,
+			castPlayer = castPlayer,
 			fcastManager = fcastManager
 		)
 

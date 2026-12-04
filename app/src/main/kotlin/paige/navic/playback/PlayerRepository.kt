@@ -29,10 +29,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import paige.navic.R
 import paige.navic.core.common.util.Logger
 import paige.navic.database.dao.AlbumDao
-import paige.navic.domain.fcast.FCastManager
 import paige.navic.database.entity.QueueSong
 import paige.navic.database.entity.toDomainSong
 import paige.navic.database.entity.toQueueSong
+import paige.navic.domain.fcast.FCastManager
 import paige.navic.domain.manager.playback.AudioGainManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
@@ -59,6 +59,7 @@ import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.core.SavedQueueSnapshot
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -219,8 +220,8 @@ class PlayerRepository(
 			queueRepository.replace(songs.map { it.id }, songs)
 
 			// let the session apply the new timeline before syncing it back
-			withTimeoutOrNull(2_000) {
-				while (player.mediaItemCount != songs.size) delay(10)
+			withTimeoutOrNull(2.milliseconds) {
+				while (player.mediaItemCount != songs.size) delay(10.milliseconds)
 			}
 		} finally {
 			if (token == queueLoadGeneration) isQueueLoading = false
