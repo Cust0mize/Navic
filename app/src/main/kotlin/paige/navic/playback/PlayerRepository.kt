@@ -343,12 +343,7 @@ class PlayerRepository(
 	}
 
 	fun addToQueueSingle(song: QueueSong, notify: Boolean = true) {
-		controller?.let { player ->
-			if (queueRepository.state.value.ids.size == player.mediaItemCount) {
-				queueRepository.insert(player.mediaItemCount, listOf(song))
-			}
-			player.addMediaItem(song.toMediaItem())
-		}
+		controller?.addMediaItem(song.toMediaItem())
 		markQueueModified(true)
 		if (notify) snackBarManager.notifyAddedToQueue()
 	}
@@ -375,12 +370,7 @@ class PlayerRepository(
 		isUserAction: Boolean = true
 	) {
 		val items = withContext(Dispatchers.Default) { songs.map { it.toMediaItem() } }
-		controller?.let { player ->
-			if (queueRepository.state.value.ids.size == player.mediaItemCount) {
-				queueRepository.insert(player.mediaItemCount, songs)
-			}
-			player.addMediaItems(items)
-		}
+		controller?.addMediaItems(items)
 		if (isUserAction) markQueueModified(true)
 		if (notify) snackBarManager.notifyAddedToQueue()
 	}
@@ -388,9 +378,6 @@ class PlayerRepository(
 	fun removeFromQueue(index: Int) = launch {
 		val normalIndex = queueRepository.state.value.normalIndex(index)
 		val player = controller
-		if (player != null && queueRepository.state.value.ids.size == player.mediaItemCount) {
-			queueRepository.removeAt(normalIndex)
-		}
 		player?.removeMediaItem(normalIndex)
 		markQueueModified(true)
 	}
@@ -554,9 +541,6 @@ class PlayerRepository(
 		val insertAt = player.nextInsertIndex()
 
 		queueRepository.rememberSongs(songs)
-		if (queueRepository.state.value.ids.size == player.mediaItemCount) {
-			queueRepository.insert(insertAt, songs, anchor = uiState.value.currentIndex)
-		}
 		player.addMediaItems(insertAt, items)
 		controllerHandler?.pushOrder(queueRepository.state.value.shuffleOrder)
 		markQueueModified(true)
