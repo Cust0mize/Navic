@@ -6,20 +6,14 @@
 
 package paige.navic.ui.core
 
-import kotlinx.serialization.Serializable
-import paige.navic.database.entity.QueueSong
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongCollection
 
-@Serializable
 data class PlayerUiState(
-	val queueSize: Int = 0,
 	val currentSong: DomainSong? = null,
 	val currentCollection: DomainSongCollection? = null,
 	val currentIndex: Int = -1,
 	val isPaused: Boolean = false,
-	val isShuffleEnabled: Boolean = false,
-	val shuffleOrder: List<Int> = emptyList(),
 	val repeatMode: Int = 0,
 	val progress: Float = 0f,
 	val isLoading: Boolean = false,
@@ -30,21 +24,4 @@ data class PlayerUiState(
 	val playbackSampleRate: Int? = null,
 	val playbackMimeType: String? = null,
 	val isTranscode: Boolean = false
-) {
-	val isShuffled: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
-		isShuffleEnabled && shuffleOrder.size == queueSize &&
-			shuffleOrder.isNotEmpty() && shuffleOrder.toSet().size == queueSize &&
-			shuffleOrder.all { it in 0 until queueSize }
-	}
-
-	val activeIndex: Int by lazy(LazyThreadSafetyMode.PUBLICATION) {
-		if (!isShuffled) currentIndex
-		else shuffleOrder.indexOf(currentIndex).takeIf { it >= 0 } ?: currentIndex
-	}
-
-	fun activeQueue(songs: List<QueueSong>): List<QueueSong> =
-		if (isShuffled) shuffleOrder.mapNotNull(songs::getOrNull) else songs
-
-	fun normalIndex(index: Int): Int =
-		if (isShuffled) shuffleOrder.getOrElse(index) { index } else index
-}
+)

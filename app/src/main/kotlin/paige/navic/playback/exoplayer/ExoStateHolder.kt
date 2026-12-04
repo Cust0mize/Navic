@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -64,7 +64,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import paige.navic.R
 import paige.navic.domain.manager.playback.EqualizerManager
-import paige.navic.preferences.PreferenceManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
@@ -83,6 +82,7 @@ import paige.navic.playback.exoplayer.impl.listeners.ScrobbleExoListener
 import paige.navic.playback.exoplayer.impl.playback.ExoAudioGainProcessor
 import paige.navic.playback.exoplayer.impl.playback.ExoEqualizerManager
 import paige.navic.playback.exoplayer.impl.source.NavicMediaSourceFactory
+import paige.navic.preferences.PreferenceManager
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 
@@ -444,7 +444,8 @@ class ExoStateHolder(
 
 		// the service can start without the UI, so restore the last mode here too
 		val savedState = stateRepository.getSavedState()
-		player.shuffleModeEnabled = savedState.isShuffleEnabled
+		val queue = queueRepository.load()
+		player.shuffleModeEnabled = queue.shuffleEnabled
 		player.repeatMode = savedState.repeatMode
 		// seed our order so later playlist changes clone it instead of the default one
 		player.shuffleOrder = BetterShuffleOrder(

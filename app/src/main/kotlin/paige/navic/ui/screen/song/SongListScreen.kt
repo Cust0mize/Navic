@@ -9,10 +9,10 @@ package paige.navic.ui.screen.song
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -33,6 +33,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -40,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -61,7 +64,6 @@ import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.ContentUnavailable
 import paige.navic.ui.component.layout.ArtGridPlaceholder
 import paige.navic.ui.component.layout.NestedTopBar
-import paige.navic.ui.component.layout.PullToRefreshBox
 import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.component.layout.RootTopBar
 import paige.navic.ui.core.UiState
@@ -73,7 +75,6 @@ import paige.navic.ui.screen.library.dialog.LibraryDialogViewModel
 import paige.navic.ui.screen.song.component.SongListScreenItem
 import paige.navic.ui.screen.song.component.SongListScreenSortButton
 import paige.navic.ui.screen.song.viewmodel.SongListViewModel
-import paige.navic.ui.util.withoutTop
 import paige.navic.ui.viewmodel.RootViewModel
 
 @Composable
@@ -119,7 +120,7 @@ fun SongListScreen(
 	}
 
 	val playSongs: (String?, Boolean?) -> Unit = { startId, shuffle ->
-		scope.launch {
+		scope.launch(Dispatchers.Default) {
 			val songs = viewModel.getQueueSongsForPlayback()
 			if (songs.isEmpty()) {
 				snackBarManager.notify(info_no_songs)
@@ -168,105 +169,112 @@ fun SongListScreen(
 
 	Scaffold(
 		topBar = {
-			if (!nested) {
-				RootTopBar(
-					title = { Text(stringResource(R.string.title_songs)) },
-					scrollBehavior = scrollBehavior,
-					actions = actions
-				)
-			} else {
-				NestedTopBar(
-					title = { Text(stringResource(R.string.title_songs)) },
-					actions = actions
-				)
+			Column(
+				modifier = Modifier.background(
+					brush = Brush.verticalGradient(
+						colorStops = arrayOf(
+							0.7f to MaterialTheme.colorScheme.background,
+							0.95f to MaterialTheme.colorScheme.background.copy(alpha = 0.95f),
+							1f to Color.Transparent
+						)
+					)
+				),
+			) {
+				if (!nested) {
+					RootTopBar(
+						title = { Text(stringResource(R.string.title_songs)) },
+						scrollBehavior = scrollBehavior,
+						actions = actions
+					)
+				} else {
+					NestedTopBar(
+						title = { Text(stringResource(R.string.title_songs)) },
+						actions = actions
+					)
+				}
+				Row(
+					modifier = Modifier
+						.fillMaxWidth()
+						.padding(
+							PaddingValues(
+								start = 16.dp,
+								end = 16.dp,
+								top = 4.dp,
+								bottom = 16.dp
+							)
+						),
+					horizontalArrangement = Arrangement.spacedBy(8.dp)
+				) {
+					Button(
+						modifier = Modifier
+							.weight(1f)
+							.height(42.dp),
+						onClick = { playAll(false) }
+					) {
+						Icon(Icons.Filled.Play, null, Modifier.size(20.dp))
+						Spacer(Modifier.width(8.dp))
+						Text(stringResource(R.string.action_play))
+					}
+					OutlinedButton(
+						modifier = Modifier
+							.weight(1f)
+							.height(42.dp),
+						onClick = { playAll(true) }
+					) {
+						Icon(Icons.Outlined.Shuffle, null, Modifier.size(20.dp))
+						Spacer(Modifier.width(8.dp))
+						Text(stringResource(R.string.action_shuffle))
+					}
+				}
 			}
 		},
 		bottomBar = { RootBottomBarSpace() }
 	) { innerPadding ->
-		val isLoading = state is UiState.Loading || lazyPagingItems?.loadState?.refresh is LoadState.Loading
+		val isLoading =
+			state is UiState.Loading || lazyPagingItems?.loadState?.refresh is LoadState.Loading
 		val itemCount = lazyPagingItems?.itemCount ?: 0
 
-		PullToRefreshBox(
-			modifier = Modifier
-				.padding(top = innerPadding.calculateTopPadding())
-				.background(MaterialTheme.colorScheme.surface),
-			finished = !isLoading,
-			onRefresh = { viewModel.refreshSongs(true) },
-			key = state
+		LazyColumn(
+			modifier = (if (!nested)
+				Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+			else Modifier)
+				.fillMaxWidth(),
+			contentPadding = innerPadding,
+			verticalArrangement = if (itemCount == 0 && !isLoading)
+				Arrangement.Center
+			else Arrangement.spacedBy(12.dp),
+			state = listState
 		) {
-			Column(Modifier.fillMaxSize()) {
-				if (itemCount > 0 && lazyPagingItems != null) {
-					Row(
-						modifier = Modifier
-							.fillMaxWidth()
-							.padding(horizontal = 16.dp, vertical = 8.dp),
-						horizontalArrangement = Arrangement.spacedBy(8.dp)
-					) {
-						Button(
-							modifier = Modifier
-								.weight(1f)
-								.height(42.dp),
-							onClick = { playAll(false) }
-						) {
-							Icon(Icons.Filled.Play, null, Modifier.size(20.dp))
-							Spacer(Modifier.width(8.dp))
-							Text(stringResource(R.string.action_play))
-						}
-						OutlinedButton(
-							modifier = Modifier
-								.weight(1f)
-								.height(42.dp),
-							onClick = { playAll(true) }
-						) {
-							Icon(Icons.Outlined.Shuffle, null, Modifier.size(20.dp))
-							Spacer(Modifier.width(8.dp))
-							Text(stringResource(R.string.action_shuffle))
-						}
-					}
-				}
-				LazyColumn(
-					modifier = (if (!nested)
-						Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
-					else Modifier)
-						.weight(1f)
-						.fillMaxWidth(),
-					contentPadding = innerPadding.withoutTop(),
-					verticalArrangement = if (itemCount == 0 && !isLoading)
-						Arrangement.Center
-					else Arrangement.spacedBy(12.dp),
-					state = listState
-				) {
-					if (itemCount > 0 && lazyPagingItems != null) {
-						items(itemCount) { index ->
-							val song = lazyPagingItems[index] ?: return@items
+			if (itemCount > 0 && lazyPagingItems != null) {
+				items(itemCount) { index ->
+					val song = lazyPagingItems[index] ?: return@items
 
-							val download = downloadsMap[song.id]
-							SongListScreenItem(
-								modifier = Modifier.animateItem(),
-								song = song,
-								onClick = { playSongs(song.id, null) },
-								onLongClick = {
-									dialogViewModel.show(LibraryDialog.SongSheet(song))
-								},
-								onPlayNext = { queueSong(song, true) },
-								onAddToQueue = { queueSong(song, false) },
-								download = download
-							)
-						}
-					} else if (isLoading) {
-						items(10) {
-							ArtGridPlaceholder(viewMode = ListViewMode.List)
-						}
-					} else {
-						item {
-							ContentUnavailable(
-								label = stringResource(info_no_songs)
-							)
-						}
-					}
+					val download = downloadsMap[song.id]
+					SongListScreenItem(
+						modifier = Modifier.animateItem(),
+						song = song,
+						onClick = { playSongs(song.id, null) },
+						onLongClick = {
+							dialogViewModel.show(LibraryDialog.SongSheet(song))
+						},
+						onPlayNext = { queueSong(song, true) },
+						onAddToQueue = { queueSong(song, false) },
+						download = download
+					)
+				}
+			} else if (isLoading) {
+				items(10) {
+					ArtGridPlaceholder(viewMode = ListViewMode.List)
+				}
+			} else {
+				item {
+					ContentUnavailable(
+						label = stringResource(info_no_songs)
+					)
 				}
 			}
 		}
+
 	}
 
 	LibraryDialogHost(

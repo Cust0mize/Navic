@@ -89,7 +89,6 @@ import paige.navic.di.LocalSheetState
 import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.model.settings.QueueInfoType
 import paige.navic.domain.model.snackbars.SnackBarEvent
-import paige.navic.domain.repository.PlayerStateRepository
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.PlaylistAdd
 import paige.navic.playback.PlayerRepository
@@ -98,7 +97,6 @@ import paige.navic.ui.component.common.ContentUnavailable
 import paige.navic.ui.component.sheet.ModalBottomSheet
 import paige.navic.ui.component.snackbar.NavicSnackBar
 import paige.navic.ui.component.snackbar.SwipeableSnackBarHost
-import paige.navic.ui.core.PlayerUiState
 import paige.navic.ui.navigation.Screen
 import paige.navic.ui.screen.playlist.dialog.PlaylistCreateDialog
 import paige.navic.ui.screen.queue.component.QueueScreenItem
@@ -110,33 +108,12 @@ import kotlin.time.Duration.Companion.milliseconds
 fun QueueSheet(onDismissRequest: () -> Unit) {
 	val viewModel = koinViewModel<QueueViewModel>()
 	val player = koinInject<PlayerRepository>()
-	val lastState = koinInject<PlayerStateRepository>()
 
-	var initialState by remember(player) {
-		mutableStateOf<PlayerUiState?>(null)
-	}
+	val playerState by player.uiState.collectAsStateWithLifecycle()
+	val queueState by player.queueState.collectAsStateWithLifecycle()
 
-	LaunchedEffect(player, lastState) {
-		initialState = lastState.getState()
-	}
-
-	val playerState by remember(player) {
-		player.uiState
-	}.collectAsStateWithLifecycle(
-		initialValue = initialState ?: PlayerUiState()
-	)
-	val songs by remember(player) {
-		player.queue
-	}.collectAsStateWithLifecycle()
-
-	val queue = remember(
-		songs,
-		playerState.queueSize,
-		playerState.isShuffleEnabled,
-		playerState.shuffleOrder
-	) {
-		playerState.activeQueue(songs)
-	}
+	val queue = queueState.displaySongs()
+	val activeIndex = queueState.displayIndex(playerState.currentIndex)
 
 	val sheetState = rememberBottomSheetState(
 		initialValue = SheetValue.Hidden,
@@ -220,7 +197,7 @@ fun QueueSheet(onDismissRequest: () -> Unit) {
 								QueueInfoText(
 									player = player,
 									queue = queue,
-									currentIndex = playerState.activeIndex
+									currentIndex = activeIndex
 								)
 							}
 							Row(
@@ -263,16 +240,16 @@ fun QueueSheet(onDismissRequest: () -> Unit) {
 							.fillMaxSize()
 							.navigationBarsPadding(),
 						pagingData = viewModel.queue,
-						queueSize = playerState.queueSize,
+						queueSize = queueState.size,
 						sheetState = sheetState,
-						currentIndex = playerState.activeIndex,
+						currentIndex = activeIndex,
 						currentSongId = playerState.currentSong?.id,
 						isPaused = playerState.isPaused,
 						downloadedSongs = downloadedSongs,
 						onPlay = { index ->
-							if (playerState.activeIndex != index) {
+							if (activeIndex != index) {
 								player.playAt(
-									index = playerState.normalIndex(index),
+									index = queueState.normalIndex(index),
 									restart = true
 								)
 							}

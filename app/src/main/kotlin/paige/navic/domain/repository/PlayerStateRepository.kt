@@ -42,13 +42,6 @@ class PlayerStateRepository(
 		}
 	}
 
-	suspend fun getState(): PlayerUiState = try {
-		getSavedState().toUiState()
-	} catch (ex: Exception) {
-		Logger.e("PlayerStateRepository", "failed to read state", ex)
-		PlayerUiState()
-	}
-
 	suspend fun setState(value: PlayerUiState) {
 		try {
 			preferences.edit { it[key] = json.encodeToString(value.toSavedState()) }
@@ -60,27 +53,9 @@ class PlayerStateRepository(
 	}
 }
 
-private fun SavedPlayerState.toUiState() = PlayerUiState(
-	currentIndex = currentIndex,
-	isPaused = isPaused,
-	isShuffleEnabled = isShuffleEnabled,
-	shuffleOrder = shuffleOrder,
-	repeatMode = repeatMode,
-	progress = progress,
-	preservePitch = preservePitch,
-	playbackSpeed = playbackSpeed,
-	playbackBitrate = playbackBitrate,
-	playbackBitDepth = playbackBitDepth,
-	playbackSampleRate = playbackSampleRate,
-	playbackMimeType = playbackMimeType,
-	isTranscode = isTranscode
-)
-
 private fun PlayerUiState.toSavedState() = SavedPlayerState(
 	currentIndex = currentIndex,
 	isPaused = isPaused,
-	isShuffleEnabled = isShuffleEnabled,
-	shuffleOrder = shuffleOrder,
 	repeatMode = repeatMode,
 	progress = progress,
 	preservePitch = preservePitch,
@@ -96,8 +71,6 @@ private fun PlayerUiState.toSavedState() = SavedPlayerState(
 internal data class SavedPlayerState(
 	val currentIndex: Int = -1,
 	val isPaused: Boolean = false,
-	val isShuffleEnabled: Boolean = false,
-	val shuffleOrder: List<Int> = emptyList(),
 	val repeatMode: Int = 0,
 	val progress: Float = 0f,
 	val preservePitch: Boolean = true,

@@ -1,3 +1,9 @@
+/*
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 package paige.navic.playback.exoplayer.impl.library
 
 import android.os.Bundle
@@ -19,13 +25,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.guava.future
+import kotlinx.coroutines.withContext
 import paige.navic.domain.repository.PlayerStateRepository
 import paige.navic.domain.repository.QueueRepository
 import paige.navic.playback.exoplayer.ExoStateHolder.Companion.COMMAND_REPEAT
 import paige.navic.playback.exoplayer.ExoStateHolder.Companion.COMMAND_SHUFFLE
 import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
-import kotlinx.coroutines.guava.future
-import kotlinx.coroutines.withContext
 import paige.navic.playback.exoplayer.toMediaItem
 
 @OptIn(UnstableApi::class)
@@ -91,11 +97,8 @@ internal class MediaSessionCallback(
 			)
 		} else {
 			val saved = stateRepository.getSavedState()
-			val restored = queueRepository.loadRemapped(
-				currentIndex = saved.currentIndex,
-				shuffleOrder = saved.shuffleOrder
-			)
-			val queue = queueRepository.songs.value
+			val restored = queueRepository.loadRemapped(currentIndex = saved.currentIndex)
+			val queue = queueRepository.state.value.songs
 			val items = withContext(Dispatchers.Default) {
 				queue.map { it.toMediaItem() }
 			}
@@ -258,11 +261,8 @@ internal class MediaSessionCallback(
 					)
 				} else {
 					val saved = stateRepository.getSavedState()
-					val restored = queueRepository.loadRemapped(
-						currentIndex = saved.currentIndex,
-						shuffleOrder = saved.shuffleOrder
-					)
-					val queue = queueRepository.songs.value
+					val restored = queueRepository.loadRemapped(currentIndex = saved.currentIndex)
+					val queue = queueRepository.state.value.songs
 					if (queue.isNotEmpty()) {
 						val savedItems = withContext(Dispatchers.Default) {
 							queue.map { it.toMediaItem() }

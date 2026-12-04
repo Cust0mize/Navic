@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -67,9 +67,10 @@ class SleepTimerManager(
 
 	fun startEndOfQueueTimer() {
 		stopTimer()
-		val state = player.uiState.value
-		remainingSongs = if (state.activeIndex != -1) {
-			state.queueSize - state.activeIndex
+		val queue = player.queueState.value
+		val activeIndex = queue.displayIndex(player.uiState.value.currentIndex)
+		remainingSongs = if (activeIndex != -1) {
+			queue.size - activeIndex
 		} else {
 			0
 		}

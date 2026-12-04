@@ -6,15 +6,13 @@
 
 package paige.navic.ui.core
 
-import androidx.compose.runtime.Immutable
 import paige.navic.database.entity.QueueSong
+import paige.navic.domain.model.queue.QueueState
 
-@Immutable
 data class SavedQueueSnapshot(
-	val songs: List<QueueSong>,
-	val activeIndex: Int,
+	val queue: QueueState,
+	val currentIndex: Int,
 	val progress: Float,
 	val isPaused: Boolean,
-	val isShuffleEnabled: Boolean,
 	val currentSong: QueueSong?
 )

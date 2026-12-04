@@ -47,27 +47,21 @@ fun NowPlayingArtworkPager(
 	val preferenceManager = koinInject<PreferenceManager>()
 	val player = koinInject<PlayerRepository>()
 	val playerState by player.uiState.collectAsStateWithLifecycle()
-	val songs by player.queue.collectAsStateWithLifecycle()
-	val activeQueue = remember(
-		songs,
-		playerState.queueSize,
-		playerState.isShuffleEnabled,
-		playerState.shuffleOrder
-	) {
-		playerState.activeQueue(songs)
-	}
+	val queueState by player.queueState.collectAsStateWithLifecycle()
+	val songs = queueState.displaySongs()
+	val activeIndex = queueState.displayIndex(playerState.currentIndex)
 	val semaphore = remember { Semaphore(permits = 2) }
 
 	val pagerState = rememberPagerState(
-		initialPage = playerState.activeIndex.coerceAtLeast(0),
-		pageCount = { playerState.queueSize }
+		initialPage = activeIndex.coerceAtLeast(0),
+		pageCount = { queueState.size }
 	)
 
 	// shuffle/reorder only changes the display index, not the song: jumping without the
 	// swipe animation avoids a long animateScrollToPage+snap on big queues
 	var lastSongId by remember { mutableStateOf(playerState.currentSong?.id) }
 
-	LaunchedEffect(playerState.activeIndex, playerState.queueSize) {
+	LaunchedEffect(activeIndex, queueState.size) {
 		val songId = playerState.currentSong?.id
 		val sameSong = songId != null && songId == lastSongId
 		lastSongId = songId
@@ -75,9 +69,9 @@ fun NowPlayingArtworkPager(
 		if (pagerState.isScrollInProgress) return@LaunchedEffect
 
 		semaphore.withPermit {
-			val target = playerState.activeIndex
+			val target = activeIndex
 			if (target == -1 || target == pagerState.currentPage) return@withPermit
-			if (playerState.activeQueue(songs).getOrNull(target)?.id != songId) return@withPermit
+			if (songs.getOrNull(target)?.id != songId) return@withPermit
 
 			if (sameSong) {
 				pagerState.scrollToPage(target)
@@ -94,9 +88,9 @@ fun NowPlayingArtworkPager(
 			.collect {
 				val page = pagerState.settledPage
 
-				if (page != playerState.activeIndex && page in 0 until playerState.queueSize) {
+				if (page != activeIndex && page in 0 until queueState.size) {
 					val wasPaused = playerState.isPaused
-					player.playAt(playerState.normalIndex(page))
+					player.playAt(queueState.normalIndex(page))
 					if (wasPaused) {
 						player.pause()
 					}
@@ -111,7 +105,7 @@ fun NowPlayingArtworkPager(
 		userScrollEnabled = preferenceManager.swipeToSkip,
 		overscrollEffect = null
 	) { page ->
-		val song = activeQueue.getOrNull(page) ?: return@HorizontalPager
+		val song = songs.getOrNull(page) ?: return@HorizontalPager
 		val tapAction = preferenceManager.nowPlayingCoverArtAction
 		val enabled = pagerState.settledPage == page
 			&& tapAction != CoverArtTapAction.Disabled

@@ -48,7 +48,6 @@ import paige.navic.domain.model.settings.ExplicitContentPlayback
 import paige.navic.domain.model.settings.ReplayGainMode
 import paige.navic.domain.repository.QueueRepository
 import paige.navic.domain.repository.SongRepository
-import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource.Companion.HQ_ARTWORK_SIZE
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource.Companion.buildCoverUri
@@ -77,20 +76,22 @@ class ExoControllerHandler(
 	private val audioGainManager: AudioGainManager,
 	private val streamCacheManager: StreamCacheManager,
 	private val connectivityManager: ConnectivityManager,
-	private val queueSongForId: (String) -> QueueSong?,
-	private val rememberSong: (QueueSong) -> Unit,
-	private val rememberQueueSongs: (List<QueueSong>) -> Unit,
-	private val retainQueueSongs: (Collection<String>) -> Unit,
 	private val albumDao: AlbumDao,
 	private val songRepository: SongRepository,
 	private val queueRepository: QueueRepository,
-	private val requestAutoFill: () -> Unit
+	private val requestAutoFill: () -> Unit,
+	private val isRestoring: () -> Boolean
 ) : Player.Listener {
+	private companion object {
+		private const val TAG = "ControllerHandler"
+	}
+
 	private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 	private var progressJob: Job? = null
 	private var loadingCollectionId: String? = null
 	private val resolvingSongIds = mutableSetOf<String>()
 	private var lastTimelineIds: List<String> = emptyList()
+	private var pendingShuffleOrder: List<Int>? = null
 
 	private fun startProgressLoop() {
 		progressJob?.cancel()
@@ -169,22 +170,22 @@ class ExoControllerHandler(
 	 * just try to play the song anyway
 	 */
 	private fun skipUnavailableSong() {
-		val state = state.value
-		val queue = state.activeQueue(queueRepository.songs.value)
+		val queue = queueRepository.state.value
+		val songs = queue.displaySongs()
 
-		val currentIdx = state.activeIndex
-		if (currentIdx !in queue.indices) return
+		val currentIdx = queue.displayIndex(state.value.currentIndex)
+		if (currentIdx !in songs.indices) return
 
-		val currentSong = queue[currentIdx]
+		val currentSong = songs[currentIdx]
 		if (!currentSong.isExplicit()) return
 
 		Logger.i("MediaPlayer", "trying to skip unavailable song")
 
 		// look for the next available song, wrapping around, but stop before
 		// we loop back past our own starting point
-		val nextAvailableIdx = (1..queue.size)
-			.map { offset -> (currentIdx + offset) % queue.size }
-			.firstOrNull { index -> !queue[index].isExplicit() }
+		val nextAvailableIdx = (1..songs.size)
+			.map { offset -> (currentIdx + offset) % songs.size }
+			.firstOrNull { index -> !songs[index].isExplicit() }
 
 		if (nextAvailableIdx == null) {
 			Logger.i(
@@ -195,8 +196,7 @@ class ExoControllerHandler(
 			return
 		}
 
-		val nextNormalIdx =
-			if (state.isShuffled) state.shuffleOrder[nextAvailableIdx] else nextAvailableIdx
+		val nextNormalIdx = queue.normalIndex(nextAvailableIdx)
 
 		if (nextAvailableIdx <= currentIdx) {
 			Logger.i(
@@ -212,7 +212,7 @@ class ExoControllerHandler(
 	}
 
 	private fun timelineIds(count: Int, index: Int, currentId: String?): List<String> {
-		val known = queueRepository.ids.value
+		val known = queueRepository.state.value.ids
 		if (known.size == count &&
 			(index !in known.indices || currentId == null || known[index] == currentId)
 		) {
@@ -222,7 +222,8 @@ class ExoControllerHandler(
 	}
 
 	fun updateCurrentSong(mediaItem: MediaItem?) {
-		val currentSong = mediaItem?.let { queueSongForId(it.mediaId) }
+		state.update { it.copy(currentIndex = controller.currentMediaItemIndex) }
+		val currentSong = mediaItem?.let { queueRepository.songForId(it.mediaId) }
 
 		val derivedCollection = currentSong?.let { song ->
 			val stateCollection = state.value.currentCollection
@@ -249,7 +250,7 @@ class ExoControllerHandler(
 		}
 	}
 
-	fun updatePlaybackState() {
+	fun updatePlaybackState(shouldSyncQueue: Boolean = false) {
 		state.update { current ->
 			current.copy(
 				isLoading = controller.playbackState == Player.STATE_BUFFERING,
@@ -257,66 +258,100 @@ class ExoControllerHandler(
 				isPaused = (!controller.playWhenReady ||
 					controller.playbackState == Player.STATE_ENDED ||
 					controller.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE),
-				isShuffleEnabled = controller.shuffleModeEnabled,
-				shuffleOrder = playerShuffleOrder(),
 				repeatMode = controller.repeatMode,
 				currentIndex = controller.currentMediaItemIndex
+			)
+		}
+		if (shouldSyncQueue) {
+			syncQueue(
+				ids = timelineIds(
+					controller.mediaItemCount,
+					controller.currentMediaItemIndex,
+					currentId = controller.currentMediaItem?.mediaId
+				),
+				shuffleOrder = playerShuffleOrder(),
+				controller.shuffleModeEnabled
 			)
 		}
 		updateProgress()
 	}
 
-	private fun resolveQueueSongs(mediaIds: List<String>) {
+	private fun syncQueue(ids: List<String>, shuffleOrder: List<Int>, shuffleModeEnabled: Boolean) {
+		if (ids.size == controller.mediaItemCount) {
+			Logger.d(
+				TAG,
+				"ids are the same size as the current mediaItemCount, might be just a progressive restore of the queue"
+			)
+			return
+		}
+
+		scope.launch(Dispatchers.IO) {
+			Logger.d(TAG, "syncQueue! expensive call")
+			queueRepository.sync(
+				ids = ids,
+				songs = ids.mapNotNull(queueRepository::songForId),
+				shuffleEnabled = shuffleModeEnabled,
+				shuffleOrder = shuffleOrder
+			)
+			if (ids != lastTimelineIds) {
+				lastTimelineIds = ids
+				resolveQueueSongs(ids)
+			}
+		}
+	}
+
+	private suspend fun resolveQueueSongs(mediaIds: List<String>) {
 		val unknown = mediaIds.withIndex()
-			.filter {
-				(_, id) -> queueSongForId(id) == null && resolvingSongIds.add(id)
+			.filter { (_, id) ->
+				queueRepository.songForId(id) == null && resolvingSongIds.add(id)
 			}
 		if (unknown.isEmpty()) return
 
-		scope.launch {
-			// resolve in chunks so the queue fills in while playback already started
-			unknown.chunked(RESOLVE_CHUNK_SIZE).forEach { chunk ->
-				val ids = chunk.map { it.value }
-				val songs = runCatching { songRepository.getQueueSongsByIds(ids) }
-					.onFailure { Logger.e("MediaPlayer", "failed to resolve songs", it) }
-					.getOrDefault(emptyList())
+		// resolve in chunks so the queue fills in while playback already started
+		unknown.chunked(RESOLVE_CHUNK_SIZE).forEach { chunk ->
+			val ids = chunk.map { it.value }
+			val songs = runCatching { songRepository.getQueueSongsByIds(ids) }
+				.onFailure { Logger.e("MediaPlayer", "failed to resolve songs", it) }
+				.getOrDefault(emptyList())
 
-				resolvingSongIds.removeAll(ids.toSet())
+			resolvingSongIds.removeAll(ids.toSet())
 
-				if (songs.isEmpty()) return@forEach
+			if (songs.isEmpty()) return@forEach
+			queueRepository.rememberSongs(songs)
 
-				rememberQueueSongs(songs)
-
-				val songsById = songs.associateBy { it.id }
-				val count = controller.mediaItemCount
-				// skip items that already carry metadata
-				val pending = chunk.filter { (index, id) ->
-					index in 0 until count &&
-						controller.getMediaItemAt(index).let {
-							it.mediaId == id && it.mediaMetadata.title == null
-						}
-				}
-				val replacements = withContext(Dispatchers.Default) {
-					pending.mapNotNull { (index, id) ->
-						songsById[id]?.let { index to it.toMediaItem() }
+			val songsById = songs.associateBy { it.id }
+			val count = controller.mediaItemCount
+			// skip items that already carry metadata
+			val pending = chunk.filter { (index, id) ->
+				index in 0 until count &&
+					controller.getMediaItemAt(index).let {
+						it.mediaId == id && it.mediaMetadata.title == null
 					}
+			}
+			val replacements = pending.mapNotNull { (index, id) ->
+				songsById[id]?.let { index to it.toMediaItem() }
+			}
+
+			var i = 0
+			while (i < replacements.size) {
+				val from = replacements[i].first
+				var end = i + 1
+				while (end < replacements.size &&
+					replacements[end].first == replacements[end - 1].first + 1
+				) {
+					end++
 				}
-				var i = 0
-				while (i < replacements.size) {
-					val from = replacements[i].first
-					var end = i + 1
-					while (end < replacements.size &&
-						replacements[end].first == replacements[end - 1].first + 1
-					) {
-						end++
-					}
-					val run = replacements.subList(i, end).map { it.second }
+				val run = replacements.subList(i, end).map { it.second }
+				withContext(Dispatchers.Main) {
 					controller.replaceMediaItems(from, from + run.size, run)
-					i = end
 				}
+				i = end
+			}
 
-				songs.firstOrNull { it.id == controller.currentMediaItem?.mediaId }
-					?.let(rememberSong)
+			songs.firstOrNull { it.id == controller.currentMediaItem?.mediaId }
+				?.let(queueRepository::rememberSong)
+
+			withContext(Dispatchers.Main) {
 				updatePlaybackState()
 			}
 		}
@@ -334,27 +369,9 @@ class ExoControllerHandler(
 			resolvingSongIds.remove(mediaId)
 
 			if (song != null && controller.currentMediaItem?.mediaId == mediaId) {
-				rememberSong(song)
+				queueRepository.rememberSong(song)
 			}
 		}
-	}
-
-	private fun shuffledOrder(size: Int, startIndex: Int): List<Int> {
-		if (size <= 0) return emptyList()
-
-		return BetterShuffleOrder
-			.createShuffledList(size, startIndex.coerceIn(0, size - 1))
-			.toList()
-	}
-
-	private fun isValidOrder(order: List<Int>, size: Int): Boolean {
-		if (size <= 0 || order.size != size) return false
-		val seen = BooleanArray(size)
-		for (index in order) {
-			if (index !in 0 until size || seen[index]) return false
-			seen[index] = true
-		}
-		return true
 	}
 
 	private fun playerShuffleOrder(): List<Int> {
@@ -369,53 +386,14 @@ class ExoControllerHandler(
 		return order
 	}
 
-	private fun baseOrder(current: PlayerUiState): List<Int> =
-		current.shuffleOrder
-			.takeIf { isValidOrder(it, current.queueSize) }
-			?: shuffledOrder(
-				current.queueSize,
-				current.currentIndex.coerceAtLeast(0)
-			)
-
-	fun insertOrder(insertAt: Int, count: Int): List<Int>? {
-		val current = state.value
-		if (!current.isShuffleEnabled || count <= 0) return null
-
-		if (current.queueSize == 0) {
-			val order = shuffledOrder(count, 0)
-			state.update { it.copy(shuffleOrder = order) }
-			queueRepository.setShuffle(true, order)
-			return order
-		}
-		val base = baseOrder(current)
-		val shifted = base.map { if (it >= insertAt) it + count else it }
-		val currentDisplay = base.indexOf(current.currentIndex)
-		val displayInsert =
-			(if (currentDisplay >= 0) currentDisplay + 1 else shifted.size)
-				.coerceIn(0, shifted.size)
-		val order = shifted.toMutableList().apply {
-			addAll(displayInsert, (insertAt until insertAt + count).toList())
-		}
-		state.update { it.copy(shuffleOrder = order) }
-		queueRepository.setShuffle(true, order)
-		return order
-	}
-
-	fun moveOrder(fromIndex: Int, toIndex: Int) {
-		val current = state.value
-		if (!current.isShuffled) return
-		val order = current.shuffleOrder.toMutableList().apply {
-			add(toIndex, removeAt(fromIndex))
-		}
-		state.update { it.copy(shuffleOrder = order) }
-		queueRepository.setShuffle(true, order)
-		pushOrder(order)
-	}
-
 	/** sends an order computed before a playlist mutation, once the player has caught up */
 	fun pushOrder(order: List<Int>) {
-		if (order.isEmpty() || order.size != controller.mediaItemCount) return
-		sendShuffleCommand(order)
+		if (order.isEmpty() || !controller.shuffleModeEnabled) return
+		pendingShuffleOrder = order
+		val pending = pendingShuffleOrder ?: return
+		if (pending.size != controller.mediaItemCount) return
+		pendingShuffleOrder = null
+		sendShuffleCommand(pending)
 	}
 
 	private fun sendShuffleCommand(order: List<Int>) {
@@ -499,8 +477,10 @@ class ExoControllerHandler(
 	}
 
 	override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
-		state.update { it.copy(isShuffleEnabled = shuffleModeEnabled) }
-		queueRepository.setShuffle(shuffleModeEnabled, playerShuffleOrder())
+		queueRepository.syncShuffleStateOnly(
+			shuffleEnabled = shuffleModeEnabled,
+			shuffleOrder = playerShuffleOrder()
+		)
 	}
 
 	override fun onRepeatModeChanged(repeatMode: Int) {
@@ -508,41 +488,36 @@ class ExoControllerHandler(
 	}
 
 	override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-		scope.launch {
-			val currentId = controller.currentMediaItem?.mediaId
-			val mediaIds = timelineIds(
-				controller.mediaItemCount,
-				controller.currentMediaItemIndex, currentId
-			)
+		val currentId = controller.currentMediaItem?.mediaId
+		val mediaIds = timelineIds(
+			controller.mediaItemCount,
+			controller.currentMediaItemIndex, currentId
+		)
+		val pending = pendingShuffleOrder
+			?.takeIf { it.size == mediaIds.size }
+		val shuffleOrder = pending ?: playerShuffleOrder()
 
-			val queue = mediaIds.mapNotNull(queueSongForId)
-			val currentSong = currentId?.let(queueSongForId)?.toDomainSong()
-
-			queueRepository.update(mediaIds, queue)
-
-			if (mediaIds != lastTimelineIds) {
-				lastTimelineIds = mediaIds
-				retainQueueSongs(mediaIds)
-				resolveQueueSongs(mediaIds)
-			}
-			if (currentId != null && currentSong == null) {
-				resolveCurrentSong(currentId)
-			}
-
-			withContext(Dispatchers.Main.immediate) {
-				state.update { current ->
-					current.copy(
-						queueSize = mediaIds.size
-					)
-				}
-			}
+		if (pending != null) {
+			pendingShuffleOrder = null
+			sendShuffleCommand(pending)
 		}
+
+		if (!isRestoring()) {
+			syncQueue(mediaIds, shuffleOrder, controller.shuffleModeEnabled)
+		}
+
+		if (currentId != null && queueRepository.songForId(currentId) == null) {
+			resolveCurrentSong(currentId)
+		}
+
+		state.update { it.copy(currentIndex = controller.currentMediaItemIndex) }
 	}
 
 	// only handles radio metadata
 	override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
 		val currentItem = controller.currentMediaItem ?: return
-		val currentSong = currentItem.mediaId.let(queueSongForId)?.toDomainSong() ?: return
+		val currentSong =
+			currentItem.mediaId.let(queueRepository::songForId)?.toDomainSong() ?: return
 		if (currentSong.id.startsWith("radio_")) {
 			val rawTitle = mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
 			val rawArtist = mediaMetadata.artist?.toString()
@@ -569,7 +544,7 @@ class ExoControllerHandler(
 			)
 
 			if (updatedSong != currentSong) {
-				rememberSong(updatedSong.toQueueSong())
+				queueRepository.rememberSong(updatedSong.toQueueSong())
 				updatePlaybackState()
 			}
 		}
@@ -588,7 +563,7 @@ class ExoControllerHandler(
 				if (preferenceManager.replayGainMode != ReplayGainMode.Dynamic) {
 					applyGainMode(preferenceManager.replayGainMode)
 				} else {
-					if (queueRepository.songs.value.let { queue ->
+					if (queueRepository.state.value.songs.let { queue ->
 							queue.isNotEmpty() && queue.all { it.albumId == song.albumId }
 						}
 					) {

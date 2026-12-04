@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.koinInject
 import paige.navic.R
-import paige.navic.playback.PlayerRepository
 import paige.navic.icons.Icons
 import paige.navic.icons.filled.RepeatOn
 import paige.navic.icons.filled.RepeatOneOn
@@ -59,12 +58,14 @@ import paige.navic.icons.filled.SkipNext
 import paige.navic.icons.filled.SkipPrevious
 import paige.navic.icons.outlined.Repeat
 import paige.navic.icons.outlined.Shuffle
+import paige.navic.playback.PlayerRepository
 import paige.navic.ui.util.playPauseIconPainter
 
 @Composable
 fun NowPlayingButtonsRow() {
 	val player = koinInject<PlayerRepository>()
 	val playerState by player.uiState.collectAsStateWithLifecycle()
+	val queueState by player.queueState.collectAsStateWithLifecycle()
 	val interactionSource = remember { MutableInteractionSource() }
 	val isPressed by interactionSource.collectIsPressedAsState()
 	val scale = remember { Animatable(1f) }
@@ -113,7 +114,7 @@ fun NowPlayingButtonsRow() {
 				.weight(1f)
 				.aspectRatio(1f)
 				.semantics {
-					toggleableState = ToggleableState(playerState.isShuffleEnabled)
+					toggleableState = ToggleableState(queueState.shuffleEnabled)
 				},
 			onClick = {
 				player.toggleShuffle()
@@ -121,7 +122,7 @@ fun NowPlayingButtonsRow() {
 			enabled = enabled,
 		) {
 			AnimatedContent(
-				targetState = playerState.isShuffleEnabled,
+				targetState = queueState.shuffleEnabled,
 				transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) }
 			) { isShuffle ->
 				Icon(
@@ -134,7 +135,9 @@ fun NowPlayingButtonsRow() {
 			}
 		}
 		IconButton(
-			modifier = Modifier.weight(1f).aspectRatio(1f),
+			modifier = Modifier
+				.weight(1f)
+				.aspectRatio(1f),
 			onClick = {
 				player.previous()
 			},
@@ -184,7 +187,9 @@ fun NowPlayingButtonsRow() {
 			}
 		}
 		IconButton(
-			modifier = Modifier.weight(1f).aspectRatio(1f),
+			modifier = Modifier
+				.weight(1f)
+				.aspectRatio(1f),
 			onClick = {
 				player.next()
 			},

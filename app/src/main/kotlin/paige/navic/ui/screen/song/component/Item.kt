@@ -1,6 +1,6 @@
 /*
  * Navic - https://codeberg.org/paige/Navic
- * Copyright (c) 2026 paige
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -122,7 +122,7 @@ fun SongListScreenItem(
 			supportingContent = {
 				Column {
 					MarqueeText(
-						buildSongInfoString(song)
+						buildSongInfoString(song, showAlbum = false, showYear = false)
 					)
 					val userRating = song.userRating
 					if (userRating != null && userRating != 0) {
