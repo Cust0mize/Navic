@@ -348,6 +348,8 @@
 	<string name="action_refresh">Refresh</string>
 	<string name="action_restart">Restart</string>
 	<string name="action_share">Share</string>
+	<string name="action_save_logs_to_file">Save logs</string>
+	<string name="action_save_selected_logs_to_file">Save selected logs</string>
 	<string name="action_upload_cover">Upload cover</string>
 	<string name="action_remove_cover">Remove cover</string>
 	<string name="action_save">Save</string>
@@ -613,7 +615,7 @@
 	<string name="info_on_this_device">on this device</string>
 	<string name="notice_remove_local_account">This will delete the indexed database of your local music library, playlists and starred songs.</string>
 	<string name="title_delete_local_library_database">Delete local database?</string>
-    <string name="info_update_failed">Update failed.</string>
+	<string name="info_update_failed">Update failed.</string>
 	<string name="subtitle_active_account">Active</string>
 	<string name="subtitle_sync_processed">%1$s processed</string>
 

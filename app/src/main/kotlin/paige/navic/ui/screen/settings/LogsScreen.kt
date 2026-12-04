@@ -7,6 +7,8 @@
 package paige.navic.ui.screen.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -46,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.dropUnlessResumed
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.cancellable
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -56,8 +60,11 @@ import paige.navic.icons.Icons
 import paige.navic.icons.outlined.ArrowDown
 import paige.navic.icons.outlined.Copy
 import paige.navic.icons.outlined.Delete
+import paige.navic.icons.outlined.Save
+import paige.navic.ui.component.common.TooltipBox
 import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.TopBarButton
+import java.util.Date
 
 @Composable
 fun SettingsLogsScreen() {
@@ -91,11 +98,47 @@ fun SettingsLogsScreen() {
 		}
 	}
 
+	val context = LocalContext.current
+	val picker = rememberLauncherForActivityResult(
+		ActivityResultContracts.CreateDocument("text/*")
+	) { uri ->
+		val uri = uri ?: return@rememberLauncherForActivityResult
+		val lines = selectedLines.takeIf { it.isNotEmpty() } ?: lines
+		val contentResolver = context.contentResolver
+		scope.launch(Dispatchers.IO) {
+			contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
+				lines.forEach {
+					writer.append(it.rawText)
+					writer.newLine()
+				}
+			}
+		}
+	}
+
 	Scaffold(
 		topBar = {
 			NestedTopBar(
 				title = { Text(stringResource(R.string.title_logs)) },
 				actions = {
+					TooltipBox(
+						text = if (isSelecting) {
+							stringResource(R.string.action_save_selected_logs_to_file)
+						} else {
+							stringResource(R.string.action_save_logs_to_file)
+						}
+					) {
+						TopBarButton(
+							onClick = {
+								picker.launch("${context.packageName}-${Date().toInstant()}.log")
+							},
+							enabled = lines.isNotEmpty()
+						) {
+							Icon(
+								imageVector = Icons.Outlined.Save,
+								contentDescription = stringResource(R.string.action_save)
+							)
+						}
+					}
 					TopBarButton(
 						onClick = {
 							lines.clear()
@@ -103,7 +146,10 @@ fun SettingsLogsScreen() {
 						},
 						enabled = lines.isNotEmpty()
 					) {
-						Icon(Icons.Outlined.Delete, stringResource(R.string.action_delete))
+						Icon(
+							imageVector = Icons.Outlined.Delete,
+							contentDescription = stringResource(R.string.action_delete)
+						)
 					}
 				}
 			)
@@ -157,7 +203,7 @@ fun SettingsLogsScreen() {
 					key = { it.id }
 				) { line ->
 					val selected = line in selectedLines
-						LogLineRow(
+					LogLineRow(
 						line = line,
 						selected = selected,
 						isSelecting = isSelecting,
