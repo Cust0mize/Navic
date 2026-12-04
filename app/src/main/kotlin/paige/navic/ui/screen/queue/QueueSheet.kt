@@ -540,6 +540,7 @@ private class QueuePagingAdapter :
 			refreshBoundItems()
 
 			if (from != RecyclerView.NO_POSITION && to != RecyclerView.NO_POSITION && from != to) {
+				notifyItemMoved(to, from)
 				onMove(from, to)
 			}
 		}
