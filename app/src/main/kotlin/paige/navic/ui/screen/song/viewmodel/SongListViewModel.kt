@@ -8,7 +8,9 @@ package paige.navic.ui.screen.song.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import androidx.paging.cachedIn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
 import paige.navic.database.entity.QueueSong
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SessionState
@@ -45,7 +47,11 @@ class SongListViewModel(
 
 	init {
 		launch {
-			sessionManager.sessionState.collect { if (it is SessionState.Authenticated) refreshSongs(false) }
+			sessionManager.sessionState.collect {
+				if (it is SessionState.Authenticated) refreshSongs(
+					false
+				)
+			}
 		}
 	}
 
@@ -62,12 +68,14 @@ class SongListViewModel(
 		).cachedIn(viewModelScope)
 	}
 
-	suspend fun getQueueSongsForPlayback(): List<QueueSong> = repository.getQueueSongsForList(
-		selectedSorting.value,
-		selectedReversed.value,
-		selectedFilters.value,
-		shuffleSeed
-	)
+	suspend fun getQueueSongsForPlayback(): List<QueueSong> = withContext(Dispatchers.IO) {
+		repository.getQueueSongsForList(
+			selectedSorting.value,
+			selectedReversed.value,
+			selectedFilters.value,
+			shuffleSeed
+		)
+	}
 
 	fun starSong(songId: String, isStarred: Boolean) {
 		launch {

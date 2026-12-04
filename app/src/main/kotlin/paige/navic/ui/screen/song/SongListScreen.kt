@@ -120,7 +120,7 @@ fun SongListScreen(
 	}
 
 	val playSongs: (String?, Boolean?) -> Unit = { startId, shuffle ->
-		scope.launch(Dispatchers.Default) {
+		scope.launch(Dispatchers.Main) {
 			val songs = viewModel.getQueueSongsForPlayback()
 			if (songs.isEmpty()) {
 				snackBarManager.notify(info_no_songs)
