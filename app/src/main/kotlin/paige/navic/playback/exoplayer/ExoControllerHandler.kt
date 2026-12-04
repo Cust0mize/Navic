@@ -45,8 +45,8 @@ import paige.navic.domain.model.DomainExplicitStatus
 import paige.navic.domain.model.DomainSongArtist
 import paige.navic.domain.model.settings.ExplicitContentPlayback
 import paige.navic.domain.model.settings.ReplayGainMode
-import paige.navic.domain.repository.SongRepository
 import paige.navic.domain.repository.QueueRepository
+import paige.navic.domain.repository.SongRepository
 import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource.Companion.HQ_ARTWORK_SIZE
@@ -89,6 +89,7 @@ class ExoControllerHandler(
 	private var progressJob: Job? = null
 	private var loadingCollectionId: String? = null
 	private val resolvingSongIds = mutableSetOf<String>()
+	private var lastTimelineIds: List<String> = emptyList()
 
 	private fun startProgressLoop() {
 		progressJob?.cancel()
@@ -209,18 +210,33 @@ class ExoControllerHandler(
 		}
 	}
 
+	private fun timelineIds(count: Int, index: Int, currentId: String?): List<String> {
+		val known = queueRepository.ids.value
+		if (known.size == count &&
+			(index !in known.indices || currentId == null || known[index] == currentId)
+		) {
+			return known
+		}
+		return (0 until count).map { controller.getMediaItemAt(it).mediaId }
+	}
+
 	fun updatePlaybackState() {
+		val count = controller.mediaItemCount
 		val index = controller.currentMediaItemIndex
-		val mediaIds = (0 until controller.mediaItemCount)
-			.map { controller.getMediaItemAt(it).mediaId }
+		val currentId = controller.currentMediaItem?.mediaId
+		val mediaIds = timelineIds(count, index, currentId)
+
 		val queue = mediaIds.mapNotNull(queueSongForId)
-		if (mediaIds.isNotEmpty()) retainQueueSongs(mediaIds)
-		val currentId = mediaIds.getOrNull(index)
 		val currentSong = currentId?.let(queueSongForId)?.toDomainSong()
 
 		queueRepository.update(mediaIds, queue)
 
-		resolveQueueSongs(mediaIds)
+
+		if (mediaIds != lastTimelineIds) {
+			lastTimelineIds = mediaIds
+			retainQueueSongs(mediaIds)
+			resolveQueueSongs(mediaIds)
+		}
 		if (currentId != null && currentSong == null) {
 			resolveCurrentSong(currentId)
 		}

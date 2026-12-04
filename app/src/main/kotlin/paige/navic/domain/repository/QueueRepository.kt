@@ -129,6 +129,41 @@ class QueueRepository(
 		ready = true
 	}
 
+	fun insert(at: Int, songs: List<QueueSong>) {
+		if (songs.isEmpty()) return
+		val ids = _ids.value
+		val index = at.coerceIn(0, ids.size)
+		val currentSongs = _songs.value
+		update(
+			ids.toMutableList().apply { addAll(index, songs.map { it.id }) },
+			if (currentSongs.size == ids.size)
+				currentSongs.toMutableList().apply { addAll(index, songs) }
+			else currentSongs
+		)
+	}
+
+	fun removeAt(index: Int) {
+		val ids = _ids.value
+		if (index !in ids.indices) return
+		val songs = _songs.value
+		update(
+			ids.toMutableList().apply { removeAt(index) },
+			if (songs.size == ids.size) songs.toMutableList().apply { removeAt(index) }
+			else songs
+		)
+	}
+
+	fun move(from: Int, to: Int) {
+		val ids = _ids.value
+		if (from == to || from !in ids.indices || to !in ids.indices) return
+		val songs = _songs.value
+		update(
+			ids.toMutableList().apply { add(to, removeAt(from)) },
+			if (songs.size == ids.size) songs.toMutableList().apply { add(to, removeAt(from)) }
+			else songs
+		)
+	}
+
 	fun clear() {
 		_ids.value = emptyList()
 		_songs.value = emptyList()
