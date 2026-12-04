@@ -9,10 +9,7 @@ package paige.navic.domain.repository
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,7 +17,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import paige.navic.database.entity.QueueSong
@@ -30,9 +26,7 @@ class QueueRepository(
 	private val store: QueueStore,
 	private val songRepository: SongRepository
 ) {
-	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 	private val mutex = Mutex()
-	private val writeMutex = Mutex()
 	private val writeVersion = AtomicLong(0)
 
 	private val _ids = MutableStateFlow<List<String>>(emptyList())
@@ -159,8 +153,9 @@ class QueueRepository(
 		val songs = _songs.value
 		update(
 			ids.toMutableList().apply { add(to, removeAt(from)) },
-			if (songs.size == ids.size) songs.toMutableList().apply { add(to, removeAt(from)) }
-			else songs
+			if (songs.size == ids.size) {
+				songs.toMutableList().apply { add(to, removeAt(from)) }
+			} else songs
 		)
 	}
 
@@ -170,10 +165,8 @@ class QueueRepository(
 		persistedIds = emptyList()
 		ready = true
 		val version = writeVersion.incrementAndGet()
-		scope.launch {
-			writeMutex.withLock {
-				if (version == writeVersion.get()) store.clear()
-			}
+		if (version == writeVersion.get()) {
+			store.clear()
 		}
 	}
 
@@ -185,12 +178,8 @@ class QueueRepository(
 
 	private fun persist(ids: List<String>) {
 		val version = writeVersion.incrementAndGet()
-		scope.launch {
-			writeMutex.withLock {
-				if (version != writeVersion.get()) return@withLock
-				store.writeIds(ids)
-			}
-		}
+		if (version != writeVersion.get()) return
+		store.writeIds(ids)
 	}
 }
 

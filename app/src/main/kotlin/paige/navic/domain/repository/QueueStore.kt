@@ -7,9 +7,14 @@
 package paige.navic.domain.repository
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -26,6 +31,8 @@ class QueueStore(
 		ignoreUnknownKeys = true
 	}
 	private val mutex = Mutex()
+	private val semaphore = Semaphore(permits = 2)
+	private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
 	private val file: File
 		get() = File(context.filesDir, "queue-${accountStore.activeAccountId ?: "anonymous"}.jsonl")
@@ -44,17 +51,21 @@ class QueueStore(
 		}
 	}
 
-	suspend fun writeIds(ids: List<String>) = mutex.withLock {
-		withContext(Dispatchers.IO) {
-			runCatching { JsonlLineFile(file).rewrite(ids.map(::encode)) }
-				.onFailure { Logger.e(LoggerTag, "failed to write queue", it) }
+	fun writeIds(ids: List<String>) {
+		scope.launch {
+			semaphore.withPermit {
+				runCatching { JsonlLineFile(file).rewrite(ids.map(::encode)) }
+					.onFailure { Logger.e(LoggerTag, "failed to write queue", it) }
+			}
 		}
 	}
 
-	suspend fun clear() = mutex.withLock {
-		withContext(Dispatchers.IO) {
-			runCatching { JsonlLineFile(file).clear() }
-				.onFailure { Logger.e(LoggerTag, "failed to clear queue", it) }
+	fun clear() {
+		scope.launch {
+			semaphore.withPermit {
+				runCatching { JsonlLineFile(file).clear() }
+					.onFailure { Logger.e(LoggerTag, "failed to clear queue", it) }
+			}
 		}
 	}
 

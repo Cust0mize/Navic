@@ -42,6 +42,7 @@ import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.model.DomainExplicitStatus
+import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongArtist
 import paige.navic.domain.model.settings.ExplicitContentPlayback
 import paige.navic.domain.model.settings.ReplayGainMode
@@ -111,7 +112,7 @@ class ExoControllerHandler(
 		scope.cancel()
 	}
 
-	private fun updatePlaybackProperties(tracks: Tracks) {
+	override fun onTracksChanged(tracks: Tracks) {
 		val audioGroups =
 			tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
 		if (audioGroups != null) {
@@ -220,33 +221,8 @@ class ExoControllerHandler(
 		return (0 until count).map { controller.getMediaItemAt(it).mediaId }
 	}
 
-	fun updatePlaybackState() {
-		val count = controller.mediaItemCount
-		val index = controller.currentMediaItemIndex
-		val currentId = controller.currentMediaItem?.mediaId
-		val mediaIds = timelineIds(count, index, currentId)
-
-		val queue = mediaIds.mapNotNull(queueSongForId)
-		val currentSong = currentId?.let(queueSongForId)?.toDomainSong()
-
-		queueRepository.update(mediaIds, queue)
-
-
-		if (mediaIds != lastTimelineIds) {
-			lastTimelineIds = mediaIds
-			retainQueueSongs(mediaIds)
-			resolveQueueSongs(mediaIds)
-		}
-		if (currentId != null && currentSong == null) {
-			resolveCurrentSong(currentId)
-		}
-
-		val shuffleOrder = if (controller.shuffleModeEnabled) {
-			playerShuffleOrder()
-		} else {
-			emptyList()
-		}
-		queueRepository.setShuffle(controller.shuffleModeEnabled, shuffleOrder)
+	fun updateCurrentSong(mediaItem: MediaItem?) {
+		val currentSong = mediaItem?.let { queueSongForId(it.mediaId) }
 
 		val derivedCollection = currentSong?.let { song ->
 			val stateCollection = state.value.currentCollection
@@ -259,31 +235,42 @@ class ExoControllerHandler(
 			}
 		}
 
+		currentSong?.toDomainSong()?.let { song ->
+			applyAudioGain(song)
+			state.update {
+				it.copy(
+					currentSong = song,
+					currentCollection = derivedCollection ?: it.currentCollection,
+					isTranscode = PlaybackTranscodeTracker.isTranscode(
+						song.id
+					)
+				)
+			}
+		}
+	}
+
+	fun updatePlaybackState() {
 		state.update { current ->
 			current.copy(
-				queueSize = mediaIds.size,
-				currentIndex = index,
-				currentSong = currentSong,
-				currentCollection = derivedCollection ?: current.currentCollection,
-				progress = if (index == C.INDEX_UNSET) 0f else current.progress,
+				isLoading = controller.playbackState == Player.STATE_BUFFERING,
+				progress = current.progress,
 				isPaused = (!controller.playWhenReady ||
 					controller.playbackState == Player.STATE_ENDED ||
 					controller.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE),
 				isShuffleEnabled = controller.shuffleModeEnabled,
-				shuffleOrder = shuffleOrder,
+				shuffleOrder = playerShuffleOrder(),
 				repeatMode = controller.repeatMode,
-				isTranscode = PlaybackTranscodeTracker.isTranscode(
-					currentSong?.id ?: currentId
-				)
+				currentIndex = controller.currentMediaItemIndex
 			)
 		}
-		applyAudioGain()
 		updateProgress()
 	}
 
 	private fun resolveQueueSongs(mediaIds: List<String>) {
 		val unknown = mediaIds.withIndex()
-			.filter { (_, id) -> queueSongForId(id) == null && resolvingSongIds.add(id) }
+			.filter {
+				(_, id) -> queueSongForId(id) == null && resolvingSongIds.add(id)
+			}
 		if (unknown.isEmpty()) return
 
 		scope.launch {
@@ -348,7 +335,6 @@ class ExoControllerHandler(
 
 			if (song != null && controller.currentMediaItem?.mediaId == mediaId) {
 				rememberSong(song)
-				updatePlaybackState()
 			}
 		}
 	}
@@ -460,7 +446,7 @@ class ExoControllerHandler(
 		mediaItem: MediaItem?,
 		reason: @Player.MediaItemTransitionReason Int
 	) {
-		updatePlaybackState()
+		updateCurrentSong(mediaItem)
 		skipUnavailableSong()
 		requestAutoFill()
 	}
@@ -501,7 +487,6 @@ class ExoControllerHandler(
 	}
 
 	override fun onPlaybackStateChanged(playbackState: Int) {
-		state.update { it.copy(isLoading = playbackState == Player.STATE_BUFFERING) }
 		updatePlaybackState()
 	}
 
@@ -514,21 +499,47 @@ class ExoControllerHandler(
 	}
 
 	override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
-		updatePlaybackState()
+		state.update { it.copy(isShuffleEnabled = shuffleModeEnabled) }
+		queueRepository.setShuffle(shuffleModeEnabled, playerShuffleOrder())
 	}
 
 	override fun onRepeatModeChanged(repeatMode: Int) {
 		state.update { it.copy(repeatMode = repeatMode) }
 	}
 
-	override fun onTracksChanged(tracks: Tracks) {
-		updatePlaybackProperties(tracks)
-	}
-
 	override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-		updatePlaybackState()
+		scope.launch {
+			val currentId = controller.currentMediaItem?.mediaId
+			val mediaIds = timelineIds(
+				controller.mediaItemCount,
+				controller.currentMediaItemIndex, currentId
+			)
+
+			val queue = mediaIds.mapNotNull(queueSongForId)
+			val currentSong = currentId?.let(queueSongForId)?.toDomainSong()
+
+			queueRepository.update(mediaIds, queue)
+
+			if (mediaIds != lastTimelineIds) {
+				lastTimelineIds = mediaIds
+				retainQueueSongs(mediaIds)
+				resolveQueueSongs(mediaIds)
+			}
+			if (currentId != null && currentSong == null) {
+				resolveCurrentSong(currentId)
+			}
+
+			withContext(Dispatchers.Main.immediate) {
+				state.update { current ->
+					current.copy(
+						queueSize = mediaIds.size
+					)
+				}
+			}
+		}
 	}
 
+	// only handles radio metadata
 	override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
 		val currentItem = controller.currentMediaItem ?: return
 		val currentSong = currentItem.mediaId.let(queueSongForId)?.toDomainSong() ?: return
@@ -564,13 +575,12 @@ class ExoControllerHandler(
 		}
 	}
 
-	private fun applyAudioGain() = audioGainManager.apply {
+	private fun applyAudioGain(song: DomainSong) = audioGainManager.apply {
 		setAmplifierValues(preferenceManager.rgAmpGain, preferenceManager.ampGain)
 		setPreventClipping(preferenceManager.preventClipping)
 
 		if (preferenceManager.replayGainMode != ReplayGainMode.Off) {
-			val currentSong = state.value.currentSong
-			val replayGain = currentSong?.replayGain
+			val replayGain = song.replayGain
 
 			if (replayGain != null) {
 				setReplayGainMetadata(replayGain)
@@ -579,7 +589,7 @@ class ExoControllerHandler(
 					applyGainMode(preferenceManager.replayGainMode)
 				} else {
 					if (queueRepository.songs.value.let { queue ->
-							queue.isNotEmpty() && queue.all { it.albumId == currentSong.albumId }
+							queue.isNotEmpty() && queue.all { it.albumId == song.albumId }
 						}
 					) {
 						applyGainMode(ReplayGainMode.Album)
@@ -624,16 +634,6 @@ class ExoControllerHandler(
 		}
 	}
 
-	private fun String.toFile() = File(this)
-
-	private fun Int.toBitDepth() = when (this) {
-		C.ENCODING_PCM_8BIT -> 8
-		C.ENCODING_PCM_16BIT -> 16
-		C.ENCODING_PCM_24BIT -> 24
-		C.ENCODING_PCM_32BIT, C.ENCODING_PCM_FLOAT -> 32
-		else -> -1
-	}
-
 	fun setPlaybackSpeed(value: Float) {
 		controller.playbackParameters = PlaybackParameters(
 			value,
@@ -676,6 +676,17 @@ class ExoControllerHandler(
 		return this.explicitStatus == DomainExplicitStatus.Explicit
 			&& preferenceManager.explicitContentPlayback != ExplicitContentPlayback.Allowed
 	}
+}
+
+
+private fun String.toFile() = File(this)
+
+private fun Int.toBitDepth() = when (this) {
+	C.ENCODING_PCM_8BIT -> 8
+	C.ENCODING_PCM_16BIT -> 16
+	C.ENCODING_PCM_24BIT -> 24
+	C.ENCODING_PCM_32BIT, C.ENCODING_PCM_FLOAT -> 32
+	else -> -1
 }
 
 fun Player.effectiveDurationMs(): Long {
