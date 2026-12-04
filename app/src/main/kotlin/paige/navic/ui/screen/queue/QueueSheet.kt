@@ -366,6 +366,7 @@ private fun QueueList(
 		factory = { context ->
 			QueueRecyclerView(context, sheetState, setSheetGesturesEnabled).apply {
 				overScrollMode = View.OVER_SCROLL_NEVER
+				itemAnimator = null
 				layoutManager = LinearLayoutManager(context)
 				isNestedScrollingEnabled = true
 				clipToOutline = true
@@ -459,12 +460,19 @@ private class QueuePagingAdapter :
 	private var dragItems: List<QueueSong>? = null
 	private var dragStartPosition = RecyclerView.NO_POSITION
 	private var draggingPosition = RecyclerView.NO_POSITION
+	private var pendingMove: Pair<Int, Int>? = null
 	private var touchHelper: ItemTouchHelper? = null
 	private var recyclerView: RecyclerView? = null
 
 	init {
 		// the current song may only be known after the first page loads
 		addOnPagesUpdatedListener {
+			pendingMove?.let { (from, to) ->
+				pendingMove = null
+				notifyItemMoved(to, from)
+				dragItems = null
+				refreshBoundItems()
+			}
 			if (scrollToCurrentPending) scrollToCurrent()
 		}
 	}
@@ -531,19 +539,26 @@ private class QueuePagingAdapter :
 			(viewHolder as? ViewHolder)?.isItemDragging = false
 
 			val from = dragStartPosition
-			val to = viewHolder.bindingAdapterPosition
+			val to = draggingPosition
 
 			dragStartPosition = RecyclerView.NO_POSITION
 			draggingPosition = RecyclerView.NO_POSITION
-			dragItems = null
-
-			refreshBoundItems()
 
 			if (from != RecyclerView.NO_POSITION && to != RecyclerView.NO_POSITION && from != to) {
-				notifyItemMoved(to, from)
+				pendingMove = from to to
 				onMove(from, to)
+			} else {
+				dragItems = null
+				refreshBoundItems()
 			}
 		}
+
+		override fun getAnimationDuration(
+			recyclerView: RecyclerView,
+			animationType: Int,
+			animateDx: Float,
+			animateDy: Float
+		): Long = 0L
 
 		override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
 	}
