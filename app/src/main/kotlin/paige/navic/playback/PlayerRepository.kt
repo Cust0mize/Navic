@@ -71,11 +71,12 @@ class PlayerRepository(
 	private val sessionManager: SessionManager,
 	private val snackBarManager: SnackBarManager,
 	private val streamCacheManager: StreamCacheManager,
-	private val connectivityManager: ConnectivityManager
+	private val connectivityManager: ConnectivityManager,
+	private val playbackThread: PlaybackThread
 ) {
 	private val _uiState = MutableStateFlow(PlayerUiState())
 	val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
-	private val scope = CoroutineScope(Dispatchers.Main)
+	private val scope = CoroutineScope(playbackThread.dispatcher)
 	val queueState: StateFlow<QueueState> = queueRepository.state
 
 	private val _pendingReplaceAction = MutableStateFlow<PendingQueueReplaceAction?>(null)
@@ -92,7 +93,9 @@ class PlayerRepository(
 		MediaController.Builder(
 			application,
 			ExoStateHolder.newSessionToken(application)
-		).buildAsync()
+		)
+			.setApplicationLooper(playbackThread.looper)
+			.buildAsync()
 	}
 
 	private val controller: MediaController?
@@ -104,7 +107,7 @@ class PlayerRepository(
 
 	// just because I hate writing boilerplate every single line
 	private fun launch(
-		context: CoroutineContext = Dispatchers.Main,
+		context: CoroutineContext = playbackThread.dispatcher,
 		block: suspend CoroutineScope.() -> Unit
 	) {
 		scope.launch(
@@ -187,7 +190,8 @@ class PlayerRepository(
 
 		if (remainingCount <= 1) {
 			launch {
-				val randomSongs = songRepository.getRandomSongsList(1)
+				val randomSongs =
+					withContext(Dispatchers.IO) { songRepository.getRandomSongsList(1) }
 				appendQueueSongs(randomSongs, notify = false, isUserAction = false)
 			}
 		}
@@ -212,15 +216,15 @@ class PlayerRepository(
 		}
 
 		// filter out songs that no longer exist before building the timeline
+		isRestoring = true
 		val restored = withContext(Dispatchers.IO) {
 			queueRepository.loadRemapped(currentIndex = savedState.currentIndex)
 		}
 		if (restored.queueIds.isEmpty()) {
+			isRestoring = false
 			controllerHandler?.updatePlaybackState()
 			return
 		}
-
-		isRestoring = true
 
 		val index = restored.currentIndex.takeIf { it in restored.queueIds.indices } ?: 0
 
@@ -262,6 +266,9 @@ class PlayerRepository(
 			isTranscode = savedState.isTranscode
 		)
 
+		if (restored.shuffleEnabled) {
+			controllerHandler?.pushOrder(restored.shuffleOrder)
+		}
 		controller.apply {
 			// anchor the restored song at the head of the generated shuffle order
 			setMediaItems(mediaItems, index, 0L)
@@ -269,9 +276,6 @@ class PlayerRepository(
 			this.shuffleModeEnabled = restored.shuffleEnabled
 			this.repeatMode = savedState.repeatMode
 			this.playbackParameters = PlaybackParameters(savedState.playbackSpeed)
-		}
-		if (restored.shuffleEnabled) {
-			controllerHandler?.pushOrder(restored.shuffleOrder)
 		}
 
 		controller.seekTo(index, positionMs)
@@ -381,7 +385,7 @@ class PlayerRepository(
 		if (notify) snackBarManager.notifyAddedToQueue()
 	}
 
-	fun removeFromQueue(index: Int) {
+	fun removeFromQueue(index: Int) = launch {
 		val normalIndex = queueRepository.state.value.normalIndex(index)
 		val player = controller
 		if (player != null && queueRepository.state.value.ids.size == player.mediaItemCount) {
@@ -391,34 +395,30 @@ class PlayerRepository(
 		markQueueModified(true)
 	}
 
-	fun moveQueueItem(fromIndex: Int, toIndex: Int) {
+	fun moveQueueItem(fromIndex: Int, toIndex: Int) = launch {
 		val queue = queueRepository.state.value
 		if (fromIndex == toIndex ||
 			fromIndex !in 0 until queue.size ||
 			toIndex !in 0 until queue.size
-		) return
+		) return@launch
 
 		if (queue.isShuffled) {
 			queueRepository.moveDisplay(fromIndex, toIndex)
 			controllerHandler?.pushOrder(queueRepository.state.value.shuffleOrder)
 		} else {
-			val player = controller
-			if (player != null && queue.ids.size == player.mediaItemCount) {
-				queueRepository.move(fromIndex, toIndex)
-			}
-			player?.moveMediaItem(fromIndex, toIndex)
+			controller?.moveMediaItem(fromIndex, toIndex)
 		}
 		markQueueModified(true)
 	}
 
-	fun clearQueue() {
+	fun clearQueue() = launch {
 		val currentState = uiState.value
 		val queue = queueRepository.state.value
-		if (queue.size == 0) return
+		if (queue.size == 0) return@launch
 
 		val activeSong = queue.songAt(currentState.currentIndex)
 			?: queue.songAtDisplay(queue.displayIndex(currentState.currentIndex))
-			?: return
+			?: return@launch
 
 		lastQueueSnapshot = SavedQueueSnapshot(
 			queue = queue,
@@ -503,9 +503,9 @@ class PlayerRepository(
 	 * @param restart whether playback should restart from the beginning,
 	 * if the provided index doesn't differ from the current index
 	 */
-	fun playAt(index: Int, restart: Boolean = false) {
-		val controller = controller ?: return
-		if (controller.currentMediaItemIndex == index && !restart) return
+	fun playAt(index: Int, restart: Boolean = false) = launch {
+		val controller = controller ?: return@launch
+		if (controller.currentMediaItemIndex == index && !restart) return@launch
 
 		if (index in 0 until controller.mediaItemCount) {
 			controller.seekTo(index, 0L)
@@ -519,9 +519,7 @@ class PlayerRepository(
 
 		val insertAt = player.nextInsertIndex()
 
-		if (queueRepository.state.value.ids.size == player.mediaItemCount) {
-			queueRepository.insert(insertAt, listOf(song), anchor = uiState.value.currentIndex)
-		}
+		queueRepository.rememberSong(song)
 		player.addMediaItem(insertAt, item)
 		controllerHandler?.pushOrder(queueRepository.state.value.shuffleOrder)
 		markQueueModified(true)
@@ -529,22 +527,20 @@ class PlayerRepository(
 	}
 
 	fun playNext(collection: DomainSongCollection) = launch {
-		val (items, newCollection) = withContext(Dispatchers.Default) {
-			val songs =
+		val (items, songs) = withContext(Dispatchers.Default) {
+			val collectionSongs =
 				if (collection is DomainAlbum) collection.songs.sortedWith(
 					compareBy(
 						{ it.discNumber },
 						{ it.trackNumber }
 					)) else collection.songs
-			val newCollection = songs.map { it.toQueueSong() }
+			val newCollection = collectionSongs.map { it.toQueueSong() }
 			newCollection.map { it.toMediaItem() } to newCollection
 		}
 		val player = controller ?: return@launch
 		val insertAt = player.nextInsertIndex()
 
-		if (queueRepository.state.value.ids.size == player.mediaItemCount) {
-			queueRepository.insert(insertAt, newCollection, anchor = uiState.value.currentIndex)
-		}
+		queueRepository.rememberSongs(songs)
 		player.addMediaItems(insertAt, items)
 		controllerHandler?.pushOrder(queueRepository.state.value.shuffleOrder)
 		markQueueModified(true)
@@ -583,7 +579,9 @@ class PlayerRepository(
 			_pendingReplaceAction.value = PendingQueueReplaceAction.InstantMix(seed)
 			return@launch
 		}
-		val similar = songRepository.getSimilarSongs(seed.id).getOrElse {
+		val similar = withContext(Dispatchers.IO) {
+			songRepository.getSimilarSongs(seed.id)
+		}.getOrElse {
 			Logger.e("MediaPlayer", "Failed to fetch similar songs: ${it.message}")
 			snackBarManager.notify(R.string.notice_instant_mix_failed)
 			return@launch
@@ -739,7 +737,7 @@ class PlayerRepository(
 		controller?.pause()
 	}
 
-	fun resume() = launch(Dispatchers.Main.immediate) {
+	fun resume() = launch {
 		val controller = controller ?: return@launch
 
 		if (controller.playbackState == Player.STATE_ENDED) {
@@ -748,11 +746,11 @@ class PlayerRepository(
 		controller.play()
 	}
 
-	fun next() = launch(Dispatchers.Main.immediate) {
+	fun next() = launch {
 		if (controller?.hasNextMediaItem() == true) controller?.seekToNextMediaItem()
 	}
 
-	fun previous() = launch(Dispatchers.Main.immediate) {
+	fun previous() = launch {
 		val controller = controller ?: return@launch
 		if (controller.hasPreviousMediaItem() && controller.currentPosition <= 1000) {
 			controller.seekToPreviousMediaItem()
@@ -761,18 +759,25 @@ class PlayerRepository(
 		}
 	}
 
-	fun toggleShuffle() {
-		val controller = controller ?: return
-		controller.shuffleModeEnabled = !controller.shuffleModeEnabled
+	fun toggleShuffle() = launch {
+		val player = controller ?: return@launch
+		player.shuffleModeEnabled = !player.shuffleModeEnabled
 	}
 
-	fun setShuffle(mode: Boolean) {
-		val controller = controller ?: return
-		controller.shuffleModeEnabled = mode
+	fun setShuffle(mode: Boolean) = launch {
+		val player = controller ?: return@launch
+		if (player.shuffleModeEnabled == mode) {
+			if (mode) {
+				player.shuffleModeEnabled = false
+				player.shuffleModeEnabled = true
+			}
+			return@launch
+		}
+		player.shuffleModeEnabled = mode
 	}
 
-	fun toggleRepeat() {
-		val controller = controller ?: return
+	fun toggleRepeat() = launch {
+		val controller = controller ?: return@launch
 
 		controller.repeatMode = when (controller.repeatMode) {
 			Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
@@ -781,11 +786,11 @@ class PlayerRepository(
 		}
 	}
 
-	fun seek(normalized: Float) = launch(Dispatchers.Main.immediate) {
+	fun seek(normalized: Float) = launch {
 		controllerHandler?.seek(normalized)
 	}
 
-	fun seek(positionMs: Long) = launch(Dispatchers.Main.immediate) {
+	fun seek(positionMs: Long) = launch {
 		controllerHandler?.seek(positionMs)
 	}
 

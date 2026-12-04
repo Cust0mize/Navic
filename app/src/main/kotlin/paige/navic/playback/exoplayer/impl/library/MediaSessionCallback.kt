@@ -7,6 +7,7 @@
 package paige.navic.playback.exoplayer.impl.library
 
 import android.os.Bundle
+import android.os.Handler
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -24,6 +25,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.withContext
@@ -42,6 +44,7 @@ internal class MediaSessionCallback(
 	private val library: AndroidAutoLibrary,
 ) : MediaLibraryService.MediaLibrarySession.Callback {
 	private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+	private val playbackDispatcher = Handler(instance.applicationLooper).asCoroutineDispatcher()
 
 	fun release() {
 		scope.cancel()
@@ -75,7 +78,7 @@ internal class MediaSessionCallback(
 		controller: MediaSession.ControllerInfo,
 		isForPlayback: Boolean
 	): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
-		val (currentItems, currentIndex, currentPosition) = withContext(Dispatchers.Main) {
+		val (currentItems, currentIndex, currentPosition) = withContext(playbackDispatcher) {
 			val count = instance.mediaItemCount
 			if (count > 0) {
 				Triple(
@@ -239,7 +242,7 @@ internal class MediaSessionCallback(
 					startPositionMs
 				)
 			} else {
-				val (currentItems, currentIndex, currentPosition) = withContext(Dispatchers.Main) {
+				val (currentItems, currentIndex, currentPosition) = withContext(playbackDispatcher) {
 					val count = instance.mediaItemCount
 					if (count > 0) {
 						Triple(
@@ -280,7 +283,7 @@ internal class MediaSessionCallback(
 							savedPosition
 						)
 					} else {
-						val future = withContext(Dispatchers.Main) {
+						val future = withContext(playbackDispatcher) {
 							super.onSetMediaItems(
 								mediaSession,
 								controller,

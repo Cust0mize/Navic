@@ -71,6 +71,7 @@ import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.repository.PlayerStateRepository
 import paige.navic.domain.repository.QueueRepository
+import paige.navic.playback.PlaybackThread
 import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
 import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
@@ -100,7 +101,8 @@ class ExoStateHolder(
 	private val sessionManager: SessionManager,
 	private val connectivityManager: ConnectivityManager,
 	private val downloadManager: DownloadManager,
-	private val streamCacheManager: StreamCacheManager
+	private val streamCacheManager: StreamCacheManager,
+	private val playbackThread: PlaybackThread
 ) {
 	private val mutex = Mutex()
 	private val listenerScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -109,6 +111,7 @@ class ExoStateHolder(
 	private var scrobbleListener: ScrobbleExoListener? = null
 	private var discordIntegration: ExoDiscordIntegration? = null
 
+	@Volatile
 	private var isInitialized = false
 
 	// ExoPlaybackService and AudioGainManager depends on these fields below
@@ -313,6 +316,7 @@ class ExoStateHolder(
 			/* context = */ context,
 			/* renderersFactory = */ createRenderers(context)
 		).apply {
+			setLooper(playbackThread.looper)
 			setLoadControl(loadControl)
 			setMediaSourceFactory(mediaSourceFactory)
 			setHandleAudioBecomingNoisy(true)
@@ -436,7 +440,7 @@ class ExoStateHolder(
 			return mediaSession
 		}
 
-	fun initState() = runBlocking {
+	fun initState() = runBlocking(playbackThread.dispatcher) {
 		if (isInitialized) return@runBlocking
 
 		createPlayerInstance()
@@ -456,8 +460,8 @@ class ExoStateHolder(
 		isInitialized = !isInitialized
 	}
 
-	fun destroySession() {
-		if (!isInitialized) return
+	fun destroySession() = runBlocking(playbackThread.dispatcher) {
+		if (!isInitialized) return@runBlocking
 
 		equalizerJob?.cancel()
 		equalizerJob = null
@@ -490,16 +494,20 @@ class ExoStateHolder(
 	fun reloadNetworkDataSource() {
 		if (!isInitialized) return
 
-		val player = player
-		val mediaItemIndex = player.currentMediaItemIndex
-		val mediaItem = player.currentMediaItem ?: return
-		if (mediaItemIndex == C.INDEX_UNSET) return
+		Handler(playbackThread.looper).post {
+			if (!isInitialized) return@post
 
-		val position = player.currentPosition.coerceAtLeast(0L)
-		val playWhenReady = player.playWhenReady
-		player.replaceMediaItem(mediaItemIndex, mediaItem)
-		player.seekTo(mediaItemIndex, position)
-		player.playWhenReady = playWhenReady
+			val player = player
+			val mediaItemIndex = player.currentMediaItemIndex
+			val mediaItem = player.currentMediaItem ?: return@post
+			if (mediaItemIndex == C.INDEX_UNSET) return@post
+
+			val position = player.currentPosition.coerceAtLeast(0L)
+			val playWhenReady = player.playWhenReady
+			player.replaceMediaItem(mediaItemIndex, mediaItem)
+			player.seekTo(mediaItemIndex, position)
+			player.playWhenReady = playWhenReady
+		}
 	}
 
 	companion object {

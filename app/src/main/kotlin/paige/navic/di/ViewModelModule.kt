@@ -17,6 +17,7 @@ import paige.navic.domain.model.DomainFilter
 import paige.navic.domain.model.DomainPlaylistListType
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.playback.PlayerRepository
+import paige.navic.playback.PlaybackThread
 import paige.navic.ui.component.dialog.DeletionViewModel
 import paige.navic.ui.screen.album.viewmodel.AlbumListViewModel
 import paige.navic.ui.screen.artist.viewmodel.ArtistDetailViewModel
@@ -64,7 +65,8 @@ val viewModelModule = module {
 			snackBarManager = get(),
 			audioGainManager = get(),
 			streamCacheManager = get(),
-			connectivityManager = get()
+			connectivityManager = get(),
+			playbackThread = get()
 		)
 	}
 	single<NavicAddressHelper> {

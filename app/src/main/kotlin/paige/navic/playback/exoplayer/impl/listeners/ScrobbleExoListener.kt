@@ -6,12 +6,14 @@
 
 package paige.navic.playback.exoplayer.impl.listeners
 
+import android.os.Handler
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -44,6 +46,7 @@ class ScrobbleExoListener(
 	private var progressJob: Job? = null
 	private var accumulatedPlayTime: Long = 0
 	private val scope = CoroutineScope(Dispatchers.IO)
+	private val playbackDispatcher = Handler(player.applicationLooper).asCoroutineDispatcher()
 
 	init {
 		player.addListener(this)
@@ -162,7 +165,7 @@ class ScrobbleExoListener(
 
 	private fun startProgressTracker() {
 		progressJob?.cancel()
-		progressJob = scope.launch(Dispatchers.Main) {
+		progressJob = scope.launch(playbackDispatcher) {
 			var lastTickTime = Clock.System.now().toEpochMilliseconds()
 			var ticksSinceReport = 0
 

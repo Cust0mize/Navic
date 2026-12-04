@@ -24,11 +24,8 @@ import kotlinx.coroutines.sync.withLock
 import paige.navic.database.entity.QueueSong
 import paige.navic.domain.model.queue.QueueState
 import paige.navic.domain.model.queue.createShuffleOrder
-import paige.navic.domain.model.queue.insertAfterInShuffleOrder
-import paige.navic.domain.model.queue.insertIntoShuffleOrder
 import paige.navic.domain.model.queue.isValidOrder
 import paige.navic.domain.model.queue.moveInShuffleOrder
-import paige.navic.domain.model.queue.removeFromShuffleOrder
 
 class QueueRepository(
 	private val store: QueueStore,
@@ -121,28 +118,6 @@ class QueueRepository(
 		remapped
 	}
 
-	fun syncShuffleStateOnly(
-		shuffleEnabled: Boolean,
-		shuffleOrder: List<Int>
-	) {
-		if (!ready) return
-
-		val current = _state.value
-		val order = when {
-			!shuffleEnabled -> emptyList()
-			shuffleOrder.isValidOrder(current.ids.size) -> shuffleOrder
-			current.shuffleOrder.isValidOrder(current.ids.size) -> current.shuffleOrder
-			else -> emptyList()
-		}
-
-		apply(
-			current.copy(
-				shuffleEnabled = shuffleEnabled,
-				shuffleOrder = order
-			)
-		)
-	}
-
 	fun sync(
 		ids: List<String>,
 		songs: List<QueueSong>,
@@ -192,65 +167,6 @@ class QueueRepository(
 		apply(state)
 	}
 
-	fun insert(at: Int, songs: List<QueueSong>, anchor: Int? = null) {
-		if (songs.isEmpty()) return
-		ready = true
-
-		val current = _state.value
-		val index = at.coerceIn(0, current.ids.size)
-		val ids = current.ids.toMutableList().apply { addAll(index, songs.map { it.id }) }
-		val order = if (current.shuffleEnabled) {
-			val base = current.orderOrCreate()
-			if (anchor != null) {
-				insertAfterInShuffleOrder(base, index, songs.size, anchor)
-			} else {
-				insertIntoShuffleOrder(base, index, songs.size)
-			}
-		} else {
-			emptyList()
-		}
-
-		apply(
-			current.copy(
-				ids = ids,
-				songsById = current.songsById + songs.associateBy { it.id },
-				shuffleOrder = order
-			)
-		)
-	}
-
-	fun removeAt(index: Int) {
-		val current = _state.value
-		if (index !in current.ids.indices) return
-		val order = if (current.shuffleEnabled) {
-			removeFromShuffleOrder(current.orderOrCreate(), index)
-		} else {
-			emptyList()
-		}
-		apply(
-			current.copy(
-				ids = current.ids.toMutableList().apply { removeAt(index) },
-				shuffleOrder = order
-			)
-		)
-	}
-
-	fun move(from: Int, to: Int) {
-		val current = _state.value
-		if (current.shuffleEnabled) {
-			moveDisplay(from, to)
-			return
-		}
-		if (from == to || from !in current.ids.indices || to !in current.ids.indices) return
-
-		apply(
-			current.copy(
-				ids = current.ids.toMutableList().apply { add(to, removeAt(from)) },
-				shuffleOrder = emptyList()
-			)
-		)
-	}
-
 	fun moveDisplay(from: Int, to: Int) {
 		val current = _state.value
 		if (!current.isShuffled) return
@@ -267,9 +183,6 @@ class QueueRepository(
 		val byId = songRepository.getQueueSongsByIds(ids.distinct()).associateBy { it.id }
 		return ids.mapNotNull(byId::get)
 	}
-
-	private fun QueueState.orderOrCreate(): List<Int> =
-		shuffleOrder.takeIf { it.isValidOrder(size) } ?: createShuffleOrder(size, 0)
 
 	private fun apply(next: QueueState) {
 		val current = _state.value
