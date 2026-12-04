@@ -64,7 +64,8 @@ private fun PlayerUiState.toSavedState() = SavedPlayerState(
 	playbackBitDepth = playbackBitDepth,
 	playbackSampleRate = playbackSampleRate,
 	playbackMimeType = playbackMimeType,
-	isTranscode = isTranscode
+	isTranscode = isTranscode,
+	isQueueModified = isQueueModified
 )
 
 @Serializable
@@ -79,5 +80,6 @@ internal data class SavedPlayerState(
 	val playbackBitDepth: Int? = null,
 	val playbackSampleRate: Int? = null,
 	val playbackMimeType: String? = null,
-	val isTranscode: Boolean = false
+	val isTranscode: Boolean = false,
+	val isQueueModified: Boolean = false
 )

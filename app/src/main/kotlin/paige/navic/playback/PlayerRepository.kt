@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import paige.navic.R
@@ -48,6 +49,7 @@ import paige.navic.playback.exoplayer.ExoStateHolder
 import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
 import paige.navic.playback.exoplayer.toBareMediaItem
 import paige.navic.playback.exoplayer.toMediaItem
+import paige.navic.playback.model.PendingQueueReplaceAction
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.core.PlayerUiState
 import paige.navic.ui.core.SavedQueueSnapshot
@@ -75,6 +77,16 @@ class PlayerRepository(
 	val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 	private val scope = CoroutineScope(Dispatchers.Main)
 	val queueState: StateFlow<QueueState> = queueRepository.state
+
+	private val _pendingReplaceAction = MutableStateFlow<PendingQueueReplaceAction?>(null)
+	val pendingReplaceAction: StateFlow<PendingQueueReplaceAction?> = _pendingReplaceAction.asStateFlow()
+
+	fun shouldConfirmQueueReplace(): Boolean =
+		queueRepository.state.value.size > 0 && uiState.value.isQueueModified
+
+	private fun markQueueModified(modified: Boolean = true) {
+		_uiState.update { it.copy(isQueueModified = modified) }
+	}
 
 	private val controllerFuture by lazy {
 		MediaController.Builder(
@@ -105,11 +117,15 @@ class PlayerRepository(
 		connectService()
 	}
 
-	fun playNow(song: QueueSong) {
-		playNowInternal(listOf(song), 0)
+	fun playNow(song: QueueSong, force: Boolean = false) {
+		playNow(listOf(song), 0, force)
 	}
 
-	fun playNow(collection: DomainSongCollection, startIndex: Int = 0) {
+	fun playNow(collection: DomainSongCollection, startIndex: Int = 0, force: Boolean = false) {
+		if (!force && shouldConfirmQueueReplace()) {
+			_pendingReplaceAction.value = PendingQueueReplaceAction.Collection(collection, startIndex)
+			return
+		}
 		playNowInternal(
 			(if (collection is DomainAlbum) collection.songs.sortedWith(
 				compareBy(
@@ -121,7 +137,11 @@ class PlayerRepository(
 		)
 	}
 
-	fun playNow(songs: List<QueueSong>, startIndex: Int = 0) {
+	fun playNow(songs: List<QueueSong>, startIndex: Int = 0, force: Boolean = false) {
+		if (!force && shouldConfirmQueueReplace()) {
+			_pendingReplaceAction.value = PendingQueueReplaceAction.SongList(songs, startIndex)
+			return
+		}
 		playNowInternal(songs, startIndex)
 	}
 
@@ -131,6 +151,7 @@ class PlayerRepository(
 	private fun playNowInternal(songs: List<QueueSong>, startIndex: Int) =
 		launch {
 			lastQueueSnapshot = null
+			markQueueModified(false)
 			val index = startIndex.coerceIn(0, (songs.size - 1).coerceAtLeast(0))
 			val items = withContext(Dispatchers.Default) { songs.map { it.toMediaItem() } }
 			queueRepository.replace(songs.map { it.id }, songs)
@@ -167,7 +188,7 @@ class PlayerRepository(
 		if (remainingCount <= 1) {
 			launch {
 				val randomSongs = songRepository.getRandomSongsList(1)
-				appendQueueSongs(randomSongs, notify = false)
+				appendQueueSongs(randomSongs, notify = false, isUserAction = false)
 			}
 		}
 	}
@@ -272,7 +293,8 @@ class PlayerRepository(
 			.distinctUntilChanged { old, new ->
 				old.currentIndex == new.currentIndex &&
 					old.isPaused == new.isPaused &&
-					old.repeatMode == new.repeatMode
+					old.repeatMode == new.repeatMode &&
+					old.isQueueModified == new.isQueueModified
 			}
 			.collect { state ->
 				// don't persist a queue that is still being restored
@@ -323,6 +345,7 @@ class PlayerRepository(
 			}
 			player.addMediaItem(song.toMediaItem())
 		}
+		markQueueModified(true)
 		if (notify) snackBarManager.notifyAddedToQueue()
 	}
 
@@ -342,7 +365,11 @@ class PlayerRepository(
 		appendQueueSongs(songs, notify)
 	}
 
-	private suspend fun appendQueueSongs(songs: List<QueueSong>, notify: Boolean) {
+	private suspend fun appendQueueSongs(
+		songs: List<QueueSong>,
+		notify: Boolean,
+		isUserAction: Boolean = true
+	) {
 		val items = withContext(Dispatchers.Default) { songs.map { it.toMediaItem() } }
 		controller?.let { player ->
 			if (queueRepository.state.value.ids.size == player.mediaItemCount) {
@@ -350,6 +377,7 @@ class PlayerRepository(
 			}
 			player.addMediaItems(items)
 		}
+		if (isUserAction) markQueueModified(true)
 		if (notify) snackBarManager.notifyAddedToQueue()
 	}
 
@@ -360,6 +388,7 @@ class PlayerRepository(
 			queueRepository.removeAt(normalIndex)
 		}
 		player?.removeMediaItem(normalIndex)
+		markQueueModified(true)
 	}
 
 	fun moveQueueItem(fromIndex: Int, toIndex: Int) {
@@ -379,6 +408,7 @@ class PlayerRepository(
 			}
 			player?.moveMediaItem(fromIndex, toIndex)
 		}
+		markQueueModified(true)
 	}
 
 	fun clearQueue() {
@@ -395,7 +425,8 @@ class PlayerRepository(
 			currentIndex = currentState.currentIndex,
 			progress = currentState.progress,
 			isPaused = currentState.isPaused,
-			currentSong = currentState.currentSong?.toQueueSong()
+			currentSong = currentState.currentSong?.toQueueSong(),
+			isQueueModified = currentState.isQueueModified
 		)
 
 		if (queue.size > 1) {
@@ -417,6 +448,7 @@ class PlayerRepository(
 			controller?.clearMediaItems()
 			queueRepository.clear()
 		}
+		markQueueModified(false)
 
 		snackBarManager.notifyWithAction(
 			resource = R.string.notice_cleared_queue,
@@ -429,10 +461,11 @@ class PlayerRepository(
 		val snapshot = lastQueueSnapshot ?: return@launch
 		lastQueueSnapshot = null
 
-		val player = controller ?: return@launch
 		snapshot.currentSong?.let(queueRepository::rememberSong)
 		queueRepository.restore(snapshot.queue)
+		markQueueModified(snapshot.isQueueModified)
 
+		val player = controller ?: return@launch
 		val items = withContext(Dispatchers.Default) {
 			snapshot.queue.songs.map { it.toMediaItem() }
 		}
@@ -491,6 +524,7 @@ class PlayerRepository(
 		}
 		player.addMediaItem(insertAt, item)
 		controllerHandler?.pushOrder(queueRepository.state.value.shuffleOrder)
+		markQueueModified(true)
 		snackBarManager.notifyPlayNext()
 	}
 
@@ -513,6 +547,23 @@ class PlayerRepository(
 		}
 		player.addMediaItems(insertAt, items)
 		controllerHandler?.pushOrder(queueRepository.state.value.shuffleOrder)
+		markQueueModified(true)
+		snackBarManager.notifyPlayNext()
+	}
+
+	fun playNext(songs: List<QueueSong>) = launch {
+		if (songs.isEmpty()) return@launch
+		val player = controller ?: return@launch
+		val items = withContext(Dispatchers.Default) { songs.map { it.toMediaItem() } }
+		val insertAt = player.nextInsertIndex()
+
+		queueRepository.rememberSongs(songs)
+		if (queueRepository.state.value.ids.size == player.mediaItemCount) {
+			queueRepository.insert(insertAt, songs, anchor = uiState.value.currentIndex)
+		}
+		player.addMediaItems(insertAt, items)
+		controllerHandler?.pushOrder(queueRepository.state.value.shuffleOrder)
+		markQueueModified(true)
 		snackBarManager.notifyPlayNext()
 	}
 
@@ -527,7 +578,11 @@ class PlayerRepository(
 		return if (next == C.INDEX_UNSET) mediaItemCount else next
 	}
 
-	fun playInstantMix(seed: QueueSong) = this@PlayerRepository.launch {
+	fun playInstantMix(seed: QueueSong, force: Boolean = false) = this@PlayerRepository.launch {
+		if (!force && shouldConfirmQueueReplace()) {
+			_pendingReplaceAction.value = PendingQueueReplaceAction.InstantMix(seed)
+			return@launch
+		}
 		val similar = songRepository.getSimilarSongs(seed.id).getOrElse {
 			Logger.e("MediaPlayer", "Failed to fetch similar songs: ${it.message}")
 			snackBarManager.notify(R.string.notice_instant_mix_failed)
@@ -541,7 +596,11 @@ class PlayerRepository(
 		playNowInternal(listOf(seed) + mix, 0)
 	}
 
-	fun playRadio(radio: DomainRadio) = launch {
+	fun playRadio(radio: DomainRadio, force: Boolean = false) = launch {
+		if (!force && shouldConfirmQueueReplace()) {
+			_pendingReplaceAction.value = PendingQueueReplaceAction.Radio(radio)
+			return@launch
+		}
 		val radioId = "radio_${radio.name.hashCode()}"
 
 		val dummyRadioSong = DomainSong(
@@ -591,6 +650,7 @@ class PlayerRepository(
 			.build()
 
 		queueRepository.replace(listOf(dummyRadioSong.id), listOf(dummyRadioSong))
+		markQueueModified(false)
 
 		controller?.let { player ->
 			player.stop()
@@ -599,6 +659,80 @@ class PlayerRepository(
 			player.prepare()
 			player.play()
 		}
+	}
+
+	fun onConfirmReplaceQueue() {
+		val pending = _pendingReplaceAction.value ?: return
+		_pendingReplaceAction.value = null
+		when (pending) {
+			is PendingQueueReplaceAction.SongList -> playNow(pending.songs, pending.startIndex, force = true)
+			is PendingQueueReplaceAction.Collection -> playNow(pending.collection, pending.startIndex, force = true)
+			is PendingQueueReplaceAction.InstantMix -> playInstantMix(pending.seed, force = true)
+			is PendingQueueReplaceAction.Radio -> playRadio(pending.radio, force = true)
+		}
+	}
+
+	fun onPlayNextForReplaceAction() {
+		val pending = _pendingReplaceAction.value ?: return
+		_pendingReplaceAction.value = null
+		when (pending) {
+			is PendingQueueReplaceAction.SongList -> {
+				val songs = reorderSongsFromIndex(pending.songs, pending.startIndex)
+				playNext(songs)
+			}
+			is PendingQueueReplaceAction.Collection -> {
+				val sorted = (if (pending.collection is DomainAlbum) pending.collection.songs.sortedWith(
+					compareBy({ it.discNumber }, { it.trackNumber })
+				) else pending.collection.songs).map { it.toQueueSong() }
+				val songs = reorderSongsFromIndex(sorted, pending.startIndex)
+				playNext(songs)
+			}
+			is PendingQueueReplaceAction.InstantMix -> launch {
+				val similar = songRepository.getSimilarSongs(pending.seed.id).getOrNull().orEmpty()
+				val mix = similar.filter { it.id != pending.seed.id }.map { it.toQueueSong() }
+				playNext(listOf(pending.seed) + mix)
+			}
+			is PendingQueueReplaceAction.Radio -> {
+				playRadio(pending.radio, force = true)
+			}
+		}
+	}
+
+	fun onAddToQueueForReplaceAction() {
+		val pending = _pendingReplaceAction.value ?: return
+		_pendingReplaceAction.value = null
+		when (pending) {
+			is PendingQueueReplaceAction.SongList -> {
+				val songs = reorderSongsFromIndex(pending.songs, pending.startIndex)
+				appendQueue(songs)
+			}
+			is PendingQueueReplaceAction.Collection -> {
+				val sorted = (if (pending.collection is DomainAlbum) pending.collection.songs.sortedWith(
+					compareBy({ it.discNumber }, { it.trackNumber })
+				) else pending.collection.songs).map { it.toQueueSong() }
+				val songs = reorderSongsFromIndex(sorted, pending.startIndex)
+				appendQueue(songs)
+			}
+			is PendingQueueReplaceAction.InstantMix -> launch {
+				val similar = songRepository.getSimilarSongs(pending.seed.id).getOrNull().orEmpty()
+				val mix = similar.filter { it.id != pending.seed.id }.map { it.toQueueSong() }
+				appendQueue(listOf(pending.seed) + mix)
+			}
+			is PendingQueueReplaceAction.Radio -> {
+				playRadio(pending.radio, force = true)
+			}
+		}
+	}
+
+	fun dismissReplaceQueueDialog() {
+		_pendingReplaceAction.value = null
+	}
+
+	private fun reorderSongsFromIndex(songs: List<QueueSong>, startIndex: Int): List<QueueSong> {
+		if (songs.isEmpty()) return songs
+		val index = startIndex.coerceIn(0, songs.size - 1)
+		if (index == 0) return songs
+		return songs.subList(index, songs.size) + songs.subList(0, index)
 	}
 
 	fun pause() = launch(Dispatchers.Main.immediate) {

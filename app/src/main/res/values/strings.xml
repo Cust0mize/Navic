@@ -58,6 +58,7 @@
 	<string name="title_bulk_download">Download all albums</string>
 	<string name="title_library_download">Download entire library</string>
 	<string name="title_confirm">Confirm</string>
+	<string name="title_replace_queue">Replace queue?</string>
 	<string name="title_update">Update available</string>
 	<string name="title_updates">Updates</string>
 	<string name="title_update_installed">Update installed</string>
@@ -708,6 +709,8 @@
 
 	<string name="action_import_m3u_playlist">Import M3U playlist</string>
 	<string name="notice_imported_m3u_playlist">Playlist imported</string>
+	<string name="action_replace_queue">Replace queue</string>
+	<string name="notice_replace_queue">Playing this will replace your current modified queue.</string>
 	<string name="option_sync_m3u_playlists">Sync M3U playlists</string>
 	<string name="info_sync_m3u_playlists">Keep playlists from music folders updated during library scans</string>
 	<string name="title_local_scan_settings">Scan settings</string>

@@ -23,5 +23,6 @@ data class PlayerUiState(
 	val playbackBitDepth: Int? = null,
 	val playbackSampleRate: Int? = null,
 	val playbackMimeType: String? = null,
-	val isTranscode: Boolean = false
+	val isTranscode: Boolean = false,
+	val isQueueModified: Boolean = false
 )

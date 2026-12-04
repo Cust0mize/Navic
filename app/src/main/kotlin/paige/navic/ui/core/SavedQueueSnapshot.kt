@@ -14,5 +14,6 @@ data class SavedQueueSnapshot(
 	val currentIndex: Int,
 	val progress: Float,
 	val isPaused: Boolean,
-	val currentSong: QueueSong?
+	val currentSong: QueueSong?,
+	val isQueueModified: Boolean = false
 )

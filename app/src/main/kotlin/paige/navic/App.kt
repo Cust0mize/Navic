@@ -108,6 +108,7 @@ import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.ErrorCodeBlock
 import paige.navic.ui.component.common.SyncProgressBar
 import paige.navic.ui.component.dialog.AlertDialog
+import paige.navic.ui.component.dialog.QueueReplaceConfirmationDialog
 import paige.navic.ui.component.layout.RootBottomBar
 import paige.navic.ui.component.layout.SideBar
 import paige.navic.ui.component.snackbar.NavicSnackBar
@@ -349,6 +350,16 @@ fun App(
 			LocalSizeClass provides sizeClass
 		) {
 			NavicTheme {
+				val pendingReplaceAction by player.pendingReplaceAction.collectAsStateWithLifecycle()
+
+				QueueReplaceConfirmationDialog(
+					action = pendingReplaceAction,
+					onDismissRequest = player::dismissReplaceQueueDialog,
+					onReplaceQueue = player::onConfirmReplaceQueue,
+					onPlayNext = player::onPlayNextForReplaceAction,
+					onAddToQueue = player::onAddToQueueForReplaceAction
+				)
+
 				errorToShow?.let { error ->
 					AlertDialog(
 						onDismissRequest = { errorToShow = null },

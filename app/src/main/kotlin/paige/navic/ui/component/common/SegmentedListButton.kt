@@ -140,7 +140,7 @@ object SegmentedListButtonDefaults {
 					bottomEnd = overrideShape.bottomEnd
 				)
 
-				else -> overrideShape
+				else -> baseShape
 			}
 
 			SegmentedListButtonShapes(shape = shape)
