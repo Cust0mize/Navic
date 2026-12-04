@@ -77,7 +77,7 @@ fun SettingsAppearanceScreen() {
 	val context = LocalContext.current
 	val languageTags = context.getSupportedLocales()
 		.map { it.toLanguageTag() }
-		.sortedByDescending { it.getLocalePrettyName() }
+		.sortedBy { it.getLocalePrettyName() }
 
 	Scaffold(
 		topBar = {

@@ -41,13 +41,10 @@ fun Context.rebirth() {
 @SuppressLint("DiscouragedApi")
 fun Context.getSupportedLocales(): List<Locale> {
 	if (Build.VERSION.SDK_INT >= 33) {
-		val supportedLocales = this.getSystemService(LocaleConfig::class.java).supportedLocales
-
+		val supportedLocales = LocaleConfig(this).supportedLocales
 		if (supportedLocales != null) {
-			return buildList {
-				for (i in 0..supportedLocales.size()) {
-					add(supportedLocales.get(i))
-				}
+			return List(supportedLocales.size()) { index ->
+				supportedLocales[index]
 			}
 		}
 
