@@ -14,7 +14,9 @@ fun DomainSongListType.toSqlQuery(
 	reversed: Boolean = false,
 	filters: Set<DomainFilter> = emptySet(),
 	idsOnly: Boolean = false,
-	queueSongs: Boolean = false
+	queueSongs: Boolean = false,
+	limit: Int? = null,
+	randomOrder: Boolean = false
 ): RoomRawQuery {
 	val whereClauses = mutableListOf<String>()
 	val args = mutableListOf<Any>()
@@ -50,8 +52,11 @@ fun DomainSongListType.toSqlQuery(
 		""
 	}
 
+	val limitSql = limit?.let { " LIMIT $it" } ?: ""
+
 	if (idsOnly) {
-		val sql = "SELECT songId FROM SongEntity$whereSql ORDER BY songId"
+		val orderBy = if (randomOrder) "RANDOM()" else "songId"
+		val sql = "SELECT songId FROM SongEntity$whereSql ORDER BY $orderBy$limitSql"
 		return createRoomRawQuery(sql, args)
 	}
 
@@ -69,12 +74,16 @@ fun DomainSongListType.toSqlQuery(
 		orderBy = orderBy.reverseOrder()
 	}
 
+	if (randomOrder) {
+		orderBy = "RANDOM()"
+	}
+
 	val select = if (queueSongs) {
 		"SELECT songId AS id, title, artistName, artistId, albumTitle, belongsToAlbumId AS albumId, artists, albumArtists, duration, coverArtId, filePath, fileExtension, bitRate, bitDepth, sampleRate, year, playCount, isExternal, explicitStatus, replayGain FROM SongEntity"
 	} else {
 		"SELECT * FROM SongEntity"
 	}
-	val sql = "$select$whereSql ORDER BY $orderBy"
+	val sql = "$select$whereSql ORDER BY $orderBy$limitSql"
 
 	return createRoomRawQuery(sql, args)
 }

@@ -82,6 +82,21 @@ class SongRepository(
 		return getQueueSongsByIds(ids).sortedBy { order[it.id] ?: Int.MAX_VALUE }
 	}
 
+	suspend fun getPlaybackSeed(
+		listType: DomainSongListType,
+		reversed: Boolean,
+		filters: Set<DomainFilter>,
+		shuffle: Boolean
+	): QueueSong? = songDao.getQueueSongsByQuery(
+		listType.toSqlQuery(
+			reversed = reversed,
+			filters = filters,
+			queueSongs = true,
+			limit = 1,
+			randomOrder = shuffle
+		)
+	).firstOrNull()
+
 	suspend fun getRandomSongsList(count: Int): List<QueueSong> {
 		return songDao.getRandomSongsList(count)
 	}

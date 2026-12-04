@@ -16,6 +16,7 @@ import androidx.media3.session.MediaController
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import paige.navic.R
 import paige.navic.core.common.util.Logger
 import paige.navic.database.dao.AlbumDao
@@ -131,14 +133,15 @@ class PlayerRepository(
 				PendingQueueReplaceAction.Collection(collection, startIndex)
 			return
 		}
-		playNowInternal(
+		playNow(
 			(if (collection is DomainAlbum) collection.songs.sortedWith(
 				compareBy(
 					{ it.discNumber },
 					{ it.trackNumber }
 				)
 			) else collection.songs).map { it.toQueueSong() },
-			startIndex
+			startIndex,
+			force = true
 		)
 	}
 
@@ -147,14 +150,89 @@ class PlayerRepository(
 			_pendingReplaceAction.value = PendingQueueReplaceAction.SongList(songs, startIndex)
 			return
 		}
-		playNowInternal(songs, startIndex)
+		if (songs.isEmpty()) {
+			playNowInternal(emptyList(), 0)
+			return
+		}
+
+		val index = startIndex.coerceIn(0, songs.size - 1)
+		val seed = songs[index]
+		val token = startImmediate(seed)
+		if (songs.size > 1) {
+			completeLazyQueue(token, songs, seed.id)
+		}
 	}
 
 	private var lastQueueSnapshot: SavedQueueSnapshot? = null
 	private var isRestoring = false
+	private var queueLoadGeneration = 0L
+
+	@Volatile
+	private var isQueueLoading = false
+
+	private fun startImmediate(song: QueueSong): Long {
+		val token = ++queueLoadGeneration
+		isQueueLoading = false
+		launch {
+			if (token != queueLoadGeneration) return@launch
+			lastQueueSnapshot = null
+			markQueueModified(false)
+			queueRepository.replace(listOf(song.id), listOf(song))
+
+			controller?.let { player ->
+				player.setMediaItem(song.toMediaItem())
+				player.prepare()
+				player.play()
+			}
+		}
+		return token
+	}
+
+	fun playNowImmediate(song: QueueSong, force: Boolean = false): Long {
+		if (!force && shouldConfirmQueueReplace()) return -1L
+		return startImmediate(song)
+	}
+
+	fun completeLazyQueue(token: Long, songs: List<QueueSong>, seedId: String) = launch {
+		if (token != queueLoadGeneration) return@launch
+
+		val seedIndex = songs.indexOfFirst { it.id == seedId }
+		if (seedIndex < 0) return@launch
+
+		val player = controller ?: return@launch
+		if (player.currentMediaItem?.mediaId != seedId) return@launch
+
+		val head = songs.subList(0, seedIndex)
+		val tail = songs.subList(seedIndex + 1, songs.size)
+		val (headItems, tailItems) = withContext(Dispatchers.Default) {
+			head.map { it.toMediaItem() } to tail.map { it.toMediaItem() }
+		}
+		if (token != queueLoadGeneration) return@launch
+
+		isQueueLoading = true
+		try {
+			if (headItems.isNotEmpty()) player.addMediaItems(0, headItems)
+			if (tailItems.isNotEmpty()) player.addMediaItems(seedIndex + 1, tailItems)
+
+			queueRepository.replace(songs.map { it.id }, songs)
+
+			// let the session apply the new timeline before syncing it back
+			withTimeoutOrNull(2_000) {
+				while (player.mediaItemCount != songs.size) delay(10)
+			}
+		} finally {
+			if (token == queueLoadGeneration) isQueueLoading = false
+		}
+
+		if (token != queueLoadGeneration) return@launch
+		controllerHandler?.refreshQueue()
+		checkAndAutoFillQueue()
+	}
 
 	private fun playNowInternal(songs: List<QueueSong>, startIndex: Int) =
 		launch {
+			queueLoadGeneration++
+			isQueueLoading = false
 			lastQueueSnapshot = null
 			markQueueModified(false)
 			val index = startIndex.coerceIn(0, (songs.size - 1).coerceAtLeast(0))
@@ -333,7 +411,8 @@ class PlayerRepository(
 					songRepository = songRepository,
 					queueRepository = queueRepository,
 					requestAutoFill = ::checkAndAutoFillQueue,
-					isRestoring = { isRestoring }
+					isRestoring = { isRestoring },
+					isQueueLoading = { isQueueLoading }
 				).also { handler ->
 					controllerHandler = handler
 					restoreState(controller)
@@ -401,6 +480,8 @@ class PlayerRepository(
 	}
 
 	fun clearQueue() = launch {
+		queueLoadGeneration++
+		isQueueLoading = false
 		val currentState = uiState.value
 		val queue = queueRepository.state.value
 		if (queue.size == 0) return@launch
@@ -577,7 +658,7 @@ class PlayerRepository(
 			snackBarManager.notify(R.string.notice_instant_mix_empty)
 			return@launch
 		}
-		playNowInternal(listOf(seed) + mix, 0)
+		playNow(listOf(seed) + mix, 0, force = true)
 	}
 
 	fun playRadio(radio: DomainRadio, force: Boolean = false) = launch {
@@ -585,6 +666,8 @@ class PlayerRepository(
 			_pendingReplaceAction.value = PendingQueueReplaceAction.Radio(radio)
 			return@launch
 		}
+		queueLoadGeneration++
+		isQueueLoading = false
 		val radioId = "radio_${radio.name.hashCode()}"
 
 		val dummyRadioSong = DomainSong(
@@ -737,7 +820,7 @@ class PlayerRepository(
 		return songs.subList(index, songs.size) + songs.subList(0, index)
 	}
 
-	fun pause() = launch(Dispatchers.Main.immediate) {
+	fun pause() = launch {
 		controller?.pause()
 	}
 

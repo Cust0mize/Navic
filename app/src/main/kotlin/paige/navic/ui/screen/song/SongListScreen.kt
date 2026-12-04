@@ -139,7 +139,47 @@ fun SongListScreen(
 		}
 	}
 
-	val playAll: (Boolean) -> Unit = { shuffle -> playSongs(null, shuffle) }
+	val playAll: (Boolean) -> Unit = { shuffle ->
+		if (player.shouldConfirmQueueReplace()) {
+			playSongs(null, shuffle)
+		} else {
+			scope.launch(Dispatchers.Main) {
+				val seed = viewModel.getPlaybackSeed(shuffle)
+				if (seed == null) {
+					playSongs(null, shuffle)
+				} else {
+					player.setShuffle(shuffle)
+					val token = player.playNowImmediate(seed)
+					if (token < 0) {
+						playSongs(null, shuffle)
+					} else {
+						val songs = viewModel.getQueueSongsForPlayback()
+						if (songs.isNotEmpty()) {
+							player.completeLazyQueue(token, songs, seed.id)
+						}
+					}
+				}
+			}
+		}
+	}
+
+	val playSong: (DomainSong) -> Unit = { song ->
+		if (player.shouldConfirmQueueReplace()) {
+			playSongs(song.id, null)
+		} else {
+			val token = player.playNowImmediate(song.toQueueSong())
+			if (token < 0) {
+				playSongs(song.id, null)
+			} else {
+				scope.launch(Dispatchers.Main) {
+					val songs = viewModel.getQueueSongsForPlayback()
+					if (songs.isNotEmpty()) {
+						player.completeLazyQueue(token, songs, song.id)
+					}
+				}
+			}
+		}
+	}
 
 	val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -253,7 +293,7 @@ fun SongListScreen(
 					SongListScreenItem(
 						modifier = Modifier.animateItem(),
 						song = song,
-						onClick = { playSongs(song.id, null) },
+						onClick = { playSong(song) },
 						onLongClick = {
 							dialogViewModel.show(LibraryDialog.SongSheet(song))
 						},

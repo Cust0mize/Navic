@@ -77,6 +77,15 @@ class SongListViewModel(
 		)
 	}
 
+	suspend fun getPlaybackSeed(shuffle: Boolean): QueueSong? = withContext(Dispatchers.IO) {
+		repository.getPlaybackSeed(
+			selectedSorting.value,
+			selectedReversed.value,
+			selectedFilters.value,
+			shuffle
+		)
+	}
+
 	fun starSong(songId: String, isStarred: Boolean) {
 		launch {
 			if (isStarred) {
