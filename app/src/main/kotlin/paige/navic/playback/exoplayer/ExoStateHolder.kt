@@ -85,7 +85,7 @@ import paige.navic.playback.exoplayer.impl.source.NavicMediaSourceFactory
 import android.os.Looper
 import paige.navic.domain.fcast.FCastManager
 import paige.navic.domain.fcast.FCastPlayer
-import paige.navic.domain.fcast.LocalMediaServer
+import paige.navic.playback.MediaUrlResolver
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 
@@ -104,7 +104,7 @@ class ExoStateHolder(
 	private val downloadManager: DownloadManager,
 	private val streamCacheManager: StreamCacheManager,
 	private val fcastManager: FCastManager,
-	private val localMediaServer: LocalMediaServer
+	private val mediaUrlResolver: MediaUrlResolver
 ) {
 	private val mutex = Mutex()
 	private val listenerScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -441,49 +441,6 @@ class ExoStateHolder(
 			return mediaSession
 		}
 
-	private suspend fun getStreamUrlForMediaItem(mediaItem: MediaItem): String? {
-		val songId = mediaItem.mediaId
-		return runCatching {
-			if (songId.startsWith("radio_")) {
-				mediaItem.localConfiguration?.uri?.toString()
-			} else {
-				val maxBitrate = if (preferenceManager.isAdvancedTranscodingActive) {
-					preferenceManager.customMaxBitrate.takeIf { it > 0 }
-				} else {
-					preferenceManager.streamingQualityWifi.bitrate.takeIf { it > 0 }
-				}
-				val format = if (preferenceManager.isAdvancedTranscodingActive) {
-					preferenceManager.customFormat.takeIf { it.isNotBlank() }
-				} else {
-					preferenceManager.streamingQualityWifi.container
-				}
-				val stream = sessionManager.provider.getPlaybackStream(songId, maxBitrate ?: 0, format)
-				val streamUrl = stream.url
-				if (streamUrl.startsWith("http://") || streamUrl.startsWith("https://")) {
-					streamUrl
-				} else {
-					localMediaServer.getStreamUrl(songId) ?: streamUrl
-				}
-			}
-		}.getOrNull()
-	}
-
-	private suspend fun getCoverUrlForMediaItem(mediaItem: MediaItem): String? {
-		val artworkUri = mediaItem.mediaMetadata.artworkUri ?: return null
-		val coverArtId = when {
-			artworkUri.scheme == "content" && artworkUri.authority?.contains("cover-art") == true -> artworkUri.lastPathSegment
-			artworkUri.scheme == "navic" && artworkUri.host == "cover" -> artworkUri.lastPathSegment
-			!artworkUri.lastPathSegment.isNullOrEmpty() -> artworkUri.lastPathSegment
-			else -> null
-		} ?: return null
-		val url = runCatching { sessionManager.getCoverArtUrl(coverArtId) }.getOrNull()
-		return if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
-			url
-		} else {
-			localMediaServer.getCoverUrl(coverArtId)
-		}
-	}
-
 	fun initState() = runBlocking {
 		if (isInitialized) return@runBlocking
 
@@ -492,8 +449,8 @@ class ExoStateHolder(
 		fcastPlayer = FCastPlayer(
 			looper = Looper.getMainLooper(),
 			fcastManager = fcastManager,
-			getStreamUrlForMediaItem = ::getStreamUrlForMediaItem,
-			getCoverUrlForMediaItem = ::getCoverUrlForMediaItem
+			getStreamUrlForMediaItem = mediaUrlResolver::getStreamUrlForMediaItem,
+			getCoverUrlForMediaItem = mediaUrlResolver::getCoverUrlForMediaItem
 		)
 
 		routingPlayer = RoutingPlayer(
