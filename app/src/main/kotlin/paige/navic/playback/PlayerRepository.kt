@@ -32,6 +32,7 @@ import paige.navic.database.dao.AlbumDao
 import paige.navic.database.entity.QueueSong
 import paige.navic.database.entity.toDomainSong
 import paige.navic.database.entity.toQueueSong
+import paige.navic.domain.fcast.FCastConnectionState
 import paige.navic.domain.fcast.FCastManager
 import paige.navic.domain.manager.playback.AudioGainManager
 import paige.navic.domain.manager.session.DownloadManager
@@ -87,6 +88,9 @@ class PlayerRepository(
 	private val _pendingReplaceAction = MutableStateFlow<PendingQueueReplaceAction?>(null)
 	val pendingReplaceAction: StateFlow<PendingQueueReplaceAction?> =
 		_pendingReplaceAction.asStateFlow()
+
+	val isCasting: Boolean
+		get() = fcastManager.connectionState.value is FCastConnectionState.Connected
 
 	fun shouldConfirmQueueReplace(): Boolean =
 		queueRepository.state.value.size > 0 && uiState.value.isQueueModified
@@ -160,6 +164,12 @@ class PlayerRepository(
 
 		val index = startIndex.coerceIn(0, songs.size - 1)
 		val seed = songs[index]
+		// the lazy seed-then-prepend flow makes the media session see an
+		// inconsistent timeline while a cast player is attached, so batch it
+		if (fcastManager.connectionState.value is FCastConnectionState.Connected) {
+			playNowInternal(songs, index)
+			return
+		}
 		val token = startImmediate(seed)
 		if (songs.size > 1) {
 			completeLazyQueue(token, songs, seed.id)

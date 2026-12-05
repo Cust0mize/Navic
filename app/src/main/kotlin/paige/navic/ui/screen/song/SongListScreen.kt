@@ -140,7 +140,7 @@ fun SongListScreen(
 	}
 
 	val playAll: (Boolean) -> Unit = { shuffle ->
-		if (player.shouldConfirmQueueReplace()) {
+		if (player.shouldConfirmQueueReplace() || player.isCasting) {
 			playSongs(null, shuffle)
 		} else {
 			scope.launch(Dispatchers.Main) {
@@ -164,7 +164,7 @@ fun SongListScreen(
 	}
 
 	val playSong: (DomainSong) -> Unit = { song ->
-		if (player.shouldConfirmQueueReplace()) {
+		if (player.shouldConfirmQueueReplace() || player.isCasting) {
 			playSongs(song.id, null)
 		} else {
 			val token = player.playNowImmediate(song.toQueueSong())

@@ -28,6 +28,7 @@ import paige.navic.core.common.util.withQueryParameter
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.connectivity.ConnectivityManager
+import paige.navic.domain.manager.session.isJellyfin
 import paige.navic.playback.exoplayer.PlaybackTranscodeTracker
 import paige.navic.preferences.PreferenceManager
 import java.io.File
@@ -79,6 +80,7 @@ class NavicDataSource(
 		const val PARAM_TRANSCODE = "transcode"
 		const val PARAM_TIME_OFFSET = "timeOffset"
 		const val PARAM_OFFSET = "offset"
+		const val PARAM_JELLYFIN_START_TIME = "startTimeTicks"
 		private const val TAG = "NavicDataSource"
 
 		fun String.buildSongUri(): Uri {
@@ -281,13 +283,19 @@ class NavicDataSource(
 
 	private fun Uri.withSeekOffset(seconds: Int?): Uri {
 		if (seconds == null || seconds <= 0) return this
-		// the transcoding extension seeks with `offset`, the transcodeOffset one with `timeOffset`
-		val param = if (path?.contains("getTranscodeStream") == true) {
-			PARAM_OFFSET
-		} else {
-			PARAM_TIME_OFFSET
+		// the transcoding extension seeks with `offset`, jellyfin with `startTimeTicks`
+		// (1 tick = 100ns), and the transcodeOffset extension with `timeOffset`
+		val param = when {
+			path?.contains("getTranscodeStream") == true -> PARAM_OFFSET
+			sessionManager.isJellyfin() -> PARAM_JELLYFIN_START_TIME
+			else -> PARAM_TIME_OFFSET
 		}
-		return toString().withQueryParameter(param, seconds.toString()).toUri()
+		val value = if (param == PARAM_JELLYFIN_START_TIME) {
+			(seconds * 10_000_000L).toString()
+		} else {
+			seconds.toString()
+		}
+		return toString().withQueryParameter(param, value).toUri()
 	}
 
 	private fun finishTranscode() {

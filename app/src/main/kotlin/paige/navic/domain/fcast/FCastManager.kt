@@ -20,6 +20,7 @@ import org.fcast.sender_sdk.DeviceConnectionState
 import org.fcast.sender_sdk.DeviceDiscovererEventHandler
 import org.fcast.sender_sdk.DeviceEventHandler
 import org.fcast.sender_sdk.DeviceInfo
+import org.fcast.sender_sdk.IpAddr
 import org.fcast.sender_sdk.KeyEvent
 import org.fcast.sender_sdk.LoadRequest
 import org.fcast.sender_sdk.LogLevelFilter
@@ -67,6 +68,12 @@ class FCastManager(
 	private var activeCastingDevice: CastingDevice? = null
 	private var deviceDiscoverer: NsdDeviceDiscoverer? = null
 	private var multicastLock: WifiManager.MulticastLock? = null
+
+	@Volatile
+	private var connectionLocalAddress: String? = null
+
+	val preferredLocalAddress: String?
+		get() = connectionLocalAddress
 
 	init {
 		initLogger(LogLevelFilter.DEBUG)
@@ -151,11 +158,14 @@ class FCastManager(
 						when (state) {
 							is DeviceConnectionState.Connected -> {
 								activeCastingDevice = newDevice
+								connectionLocalAddress =
+									(state.localAddr as? IpAddr.V4)?.toIpv4Address()
 								connectionState.value = FCastConnectionState.Connected(deviceInfo)
 								playbackState.value = playbackState.value.copy(isCasting = true)
 							}
 							is DeviceConnectionState.Disconnected -> {
 								activeCastingDevice = null
+								connectionLocalAddress = null
 								connectionState.value = FCastConnectionState.Disconnected
 								currentDevice = null
 								playbackState.value = FCastPlaybackState()
@@ -202,6 +212,7 @@ class FCastManager(
 	fun disconnect() {
 		val device = activeCastingDevice
 		activeCastingDevice = null
+		connectionLocalAddress = null
 		connectionState.value = FCastConnectionState.Disconnected
 		currentDevice = null
 		playbackState.value = FCastPlaybackState()
@@ -286,5 +297,8 @@ class FCastManager(
 
 	companion object {
 		private const val TAG = "FCastManager"
+
+		private fun IpAddr.V4.toIpv4Address(): String =
+			"${o1.toInt()}.${o2.toInt()}.${o3.toInt()}.${o4.toInt()}"
 	}
 }

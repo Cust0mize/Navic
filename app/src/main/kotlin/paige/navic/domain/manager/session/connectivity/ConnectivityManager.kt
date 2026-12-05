@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import java.net.Inet4Address
 import android.net.ConnectivityManager as AndroidConnectivityManager
 
 
@@ -90,4 +91,29 @@ class ConnectivityManager(
 			started = SharingStarted.Eagerly,
 			initialValue = connectivityManager.getNetworkCapabilities(null)?.isMetered() == true
 		)
+
+	/**
+	 * first ipv4 address on a non-vpn wifi/ethernet network, for the local
+	 * media server. the default network may be a vpn, so all networks are
+	 * considered
+	 */
+	fun localIpv4Address(): String? = runCatching {
+		for (network in connectivityManager.allNetworks) {
+			val caps = connectivityManager.getNetworkCapabilities(network) ?: continue
+			if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
+			val isLan = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+					caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+			if (!isLan) continue
+
+			val address = connectivityManager.getLinkProperties(network)
+				?.linkAddresses
+				?.asSequence()
+				?.map { it.address }
+				?.filterIsInstance<Inet4Address>()
+				?.firstOrNull { !it.isLoopbackAddress && !it.isLinkLocalAddress }
+				?.hostAddress
+			if (address != null) return@runCatching address
+		}
+		null
+	}.getOrNull()
 }

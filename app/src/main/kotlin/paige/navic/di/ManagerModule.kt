@@ -25,7 +25,6 @@ import paige.navic.discord.CoverArtUploadManager
 import paige.navic.domain.download.DownloadProcessor
 import paige.navic.domain.fcast.FCastManager
 import paige.navic.domain.fcast.LocalMediaServer
-import paige.navic.playback.MediaUrlResolver
 import paige.navic.domain.manager.playback.AudioGainManager
 import paige.navic.domain.manager.playback.EqualizerManager
 import paige.navic.domain.manager.playback.SleepTimerManager
@@ -154,7 +153,6 @@ val managerModule = module {
 	singleOf(::EqualizerManager)
 	singleOf(::FCastManager)
 	singleOf(::LocalMediaServer)
-	singleOf(::MediaUrlResolver)
 	singleOf(::LinkManager)
 	singleOf(::LogManager)
 	singleOf(::LoginManager)

@@ -65,6 +65,7 @@ import kotlinx.coroutines.sync.withLock
 import paige.navic.R
 import paige.navic.domain.fcast.FCastManager
 import paige.navic.domain.fcast.FCastPlayer
+import paige.navic.domain.fcast.LocalMediaServer
 import paige.navic.domain.manager.playback.EqualizerManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
@@ -73,7 +74,6 @@ import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.repository.PlayerStateRepository
 import paige.navic.domain.repository.QueueRepository
-import paige.navic.playback.MediaUrlResolver
 import paige.navic.playback.PlaybackThread
 import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
@@ -107,7 +107,7 @@ class ExoStateHolder(
 	private val streamCacheManager: StreamCacheManager,
 	private val playbackThread: PlaybackThread,
 	private val fcastManager: FCastManager,
-	private val mediaUrlResolver: MediaUrlResolver
+	private val localMediaServer: LocalMediaServer
 ) {
 	private val mutex = Mutex()
 	private val listenerScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -455,8 +455,7 @@ class ExoStateHolder(
 		castPlayer = FCastPlayer(
 			looper = playbackThread.looper,
 			fcastManager = fcastManager,
-			getStreamUrlForMediaItem = mediaUrlResolver::getMediaItemStreamUrl,
-			getCoverUrlForMediaItem = mediaUrlResolver::getMediaItemCoverUrl
+			localMediaServer = localMediaServer
 		)
 
 		routingPlayer = RoutingPlayer(
