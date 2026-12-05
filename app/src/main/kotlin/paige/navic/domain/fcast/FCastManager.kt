@@ -21,14 +21,17 @@ import org.fcast.sender_sdk.DeviceDiscovererEventHandler
 import org.fcast.sender_sdk.DeviceEventHandler
 import org.fcast.sender_sdk.DeviceInfo
 import org.fcast.sender_sdk.IpAddr
-import org.fcast.sender_sdk.KeyEvent
 import org.fcast.sender_sdk.LoadRequest
 import org.fcast.sender_sdk.LogLevelFilter
-import org.fcast.sender_sdk.MediaEvent
+import org.fcast.sender_sdk.MediaTrack
+import org.fcast.sender_sdk.MediaTrackType
 import org.fcast.sender_sdk.Metadata
 import org.fcast.sender_sdk.NsdDeviceDiscoverer
 import org.fcast.sender_sdk.PlaybackState
+import org.fcast.sender_sdk.QueueState
+import org.fcast.sender_sdk.ReceiverError
 import org.fcast.sender_sdk.Source
+import org.fcast.sender_sdk.TrackList
 import org.fcast.sender_sdk.initLogger
 
 sealed interface FCastConnectionState {
@@ -192,10 +195,20 @@ class FCastManager(
 
 					override fun speedChanged(speed: Double) {}
 					override fun sourceChanged(source: Source) {}
-					override fun keyEvent(event: KeyEvent) {}
-					override fun mediaEvent(event: MediaEvent) {}
+					override fun playbackStopped() {
+						playbackState.value = playbackState.value.copy(state = PlaybackState.IDLE)
+					}
+
 					override fun playbackError(message: String) {
 						Log.e(TAG, "Playback error: $message")
+					}
+
+					override fun tracksAvailable(tracks: List<MediaTrack>) {}
+					override fun trackSelected(id: UInt?, typ: MediaTrackType) {}
+					override fun tracksChanged(tracks: TrackList) {}
+					override fun queueChanged(queue: QueueState) {}
+					override fun commandError(error: ReceiverError) {
+						Log.e(TAG, "Command error: $error")
 					}
 				}
 
@@ -246,7 +259,8 @@ class FCastManager(
 						volume = null,
 						metadata = Metadata(title = title, thumbnailUrl = coverUrl),
 						requestHeaders = null
-					)
+					),
+					2000uL
 				)
 			}.onFailure { e ->
 				Log.e(TAG, "Failed to load media URL on FCast device", e)
