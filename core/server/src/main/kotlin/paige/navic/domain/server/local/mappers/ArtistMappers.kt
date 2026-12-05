@@ -22,16 +22,16 @@ fun LocalScanArtistMapEntity.toEntity(
 	artistId = entityId(),
 	name = displayName ?: "",
 	albumCount = albumCount,
-	coverArtId = null,
-	artistImageUrl = null,
+	coverArtId = existing?.coverArtId,
+	artistImageUrl = existing?.artistImageUrl,
 	starredAt = existing?.starredAt,
 	userRating = existing?.userRating,
 	sortName = sortName,
-	musicBrainzId = null,
-	lastFmUrl = null,
+	musicBrainzId = existing?.musicBrainzId,
+	lastFmUrl = existing?.lastFmUrl,
 	roles = emptyList(),
-	biography = null,
-	similarArtistIds = emptyList()
+	biography = existing?.biography,
+	similarArtistIds = existing?.similarArtistIds ?: emptyList()
 )
 
 fun LocalScanArtistRoleMapEntity.toEntity(
@@ -41,14 +41,14 @@ fun LocalScanArtistRoleMapEntity.toEntity(
 	artistId = entityId(),
 	name = displayName ?: "",
 	albumCount = albumCount,
-	coverArtId = null,
-	artistImageUrl = null,
+	coverArtId = existing?.coverArtId,
+	artistImageUrl = existing?.artistImageUrl,
 	starredAt = existing?.starredAt,
 	userRating = existing?.userRating,
 	sortName = sortName,
-	musicBrainzId = null,
-	lastFmUrl = null,
+	musicBrainzId = existing?.musicBrainzId,
+	lastFmUrl = existing?.lastFmUrl,
 	roles = emptyList(),
-	biography = null,
-	similarArtistIds = emptyList()
+	biography = existing?.biography,
+	similarArtistIds = existing?.similarArtistIds ?: emptyList()
 )

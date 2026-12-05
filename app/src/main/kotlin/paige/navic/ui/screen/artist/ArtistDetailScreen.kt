@@ -96,6 +96,7 @@ import paige.navic.ui.component.layout.RootBottomBarSpace
 import paige.navic.ui.screen.album.component.AlbumListScreenGridItem
 import paige.navic.ui.screen.album.component.AlbumListScreenListItem
 import paige.navic.ui.screen.artist.component.ArtistActionButtons
+import paige.navic.ui.screen.artist.component.ArtistBioSheet
 import paige.navic.ui.screen.artist.component.ArtistDetailScreenHeading
 import paige.navic.ui.screen.artist.component.ArtistDetailScreenTopBar
 import paige.navic.ui.screen.artist.viewmodel.ArtistDetailViewModel
@@ -145,6 +146,7 @@ fun ArtistDetailScreen(
 	}
 
 	var showDownloadDialog by remember { mutableStateOf(false) }
+	var showBioSheet by remember { mutableStateOf(false) }
 	val downloadDeletionHandler = rememberDownloadDeletionHandler()
 
 	val colorScheme = if (preferenceManager.dynamicTheming) {
@@ -223,6 +225,14 @@ fun ArtistDetailScreen(
 							showDialog = showDownloadDialog,
 							onDismissRequest = { showDownloadDialog = false }
 						)
+						ArtistBioSheet(
+							artistName = state.artist.name,
+							coverArtId = state.artist.coverArtId,
+							biography = state.artist.biography,
+							lastFmUrl = state.artist.lastFmUrl,
+							presented = showBioSheet,
+							onDismissRequest = { showBioSheet = false }
+						)
 						Column(
 							modifier = Modifier
 								.fillMaxSize()
@@ -235,9 +245,9 @@ fun ArtistDetailScreen(
 								starred = starred,
 								coverArtId = state.artist.coverArtId,
 								subtitle = state.artist.biography,
-								lastfm = state.artist.lastFmUrl,
 								innerPadding = contentPadding,
-								scrolled = scrolled
+								scrolled = scrolled,
+								onReadMoreClick = { showBioSheet = true }
 							)
 							ArtistActionButtons(
 								onPlay = { viewModel.playArtistAlbums(player) },

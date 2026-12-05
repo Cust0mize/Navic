@@ -103,16 +103,19 @@ class CoilSingleton(
 				?: request.diskCacheKey?.substringBefore("#size=")
 
 			val requestedSize = (chain.size.width as? Dimension.Pixels)?.px
-			val cached = coverId?.let { coverArtCache.file(it, requestedSize) }
-				?: return chain.proceed()
-			val file = coverArtCache.ensure(coverId, requestedSize) ?: cached
+			val file = coverId?.let { coverArtCache.file(it, requestedSize) }
+				?: coverId?.let { coverArtCache.ensure(it, requestedSize) }
 
-			return chain.withRequest(
-				request.newBuilder()
-					.data(file)
-					.diskCachePolicy(CachePolicy.DISABLED)
-					.build()
-			).proceed()
+			if (file != null) {
+				return chain.withRequest(
+					request.newBuilder()
+						.data(file)
+						.diskCachePolicy(CachePolicy.DISABLED)
+						.build()
+				).proceed()
+			}
+
+			return chain.proceed()
 		}
 	}
 

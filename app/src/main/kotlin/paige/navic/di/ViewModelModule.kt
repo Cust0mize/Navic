@@ -17,7 +17,6 @@ import paige.navic.domain.model.DomainFilter
 import paige.navic.domain.model.DomainPlaylistListType
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.playback.PlayerRepository
-import paige.navic.playback.PlaybackThread
 import paige.navic.ui.component.dialog.DeletionViewModel
 import paige.navic.ui.screen.album.viewmodel.AlbumListViewModel
 import paige.navic.ui.screen.artist.viewmodel.ArtistDetailViewModel
@@ -37,6 +36,7 @@ import paige.navic.ui.screen.radio.viewmodel.RadioCreateDialogViewModel
 import paige.navic.ui.screen.radio.viewmodel.RadioListViewModel
 import paige.navic.ui.screen.radio.viewmodel.RadioUpdateDialogViewModel
 import paige.navic.ui.screen.search.viewmodel.SearchViewModel
+import paige.navic.ui.screen.settings.viewmodel.ArtistMetadataProvidersViewModel
 import paige.navic.ui.screen.settings.viewmodel.CoverArtProvidersViewModel
 import paige.navic.ui.screen.settings.viewmodel.LyricsPriorityViewModel
 import paige.navic.ui.screen.settings.viewmodel.NavtabsViewModel
@@ -197,6 +197,7 @@ val viewModelModule = module {
 	}
 	viewModelOf(::NavtabsViewModel)
 	viewModelOf(::CoverArtProvidersViewModel)
+	viewModelOf(::ArtistMetadataProvidersViewModel)
 	viewModelOf(::LyricsPriorityViewModel)
 	viewModelOf(::RootViewModel)
 	viewModelOf(::StatisticsViewModel)

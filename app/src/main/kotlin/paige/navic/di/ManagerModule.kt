@@ -13,6 +13,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.extractor.metadata.icy.IcyHeaders
 import com.russhwolf.settings.SharedPreferencesSettings
+import io.ktor.client.HttpClient
 import okhttp3.ConnectionPool
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -25,6 +26,7 @@ import paige.navic.discord.CoverArtUploadManager
 import paige.navic.domain.download.DownloadProcessor
 import paige.navic.domain.fcast.FCastManager
 import paige.navic.domain.fcast.LocalMediaServer
+import paige.navic.domain.metadata.artist.ArtistMetadataService
 import paige.navic.playback.MediaUrlResolver
 import paige.navic.domain.manager.playback.AudioGainManager
 import paige.navic.domain.manager.playback.EqualizerManager
@@ -66,6 +68,7 @@ import paige.navic.preferences.PreferenceManager
 import paige.navic.util.network.CronetSupport
 import paige.navic.util.network.CronetSupportImpl
 import paige.navic.util.network.NavicAddressHelper
+import paige.navic.util.network.buildKtorClient
 import paige.navic.util.network.createSSLSocketFactory
 import paige.navic.util.network.extractProxyConfigFromUrl
 import paige.navic.util.network.getProxyUrlOrNull
@@ -142,9 +145,11 @@ val managerModule = module {
 			}
 		}.build()
 	}
+	single<HttpClient> { buildKtorClient(get()) }
 
 	single { AccountSettings(get(), get<AccountStore>().keyPrefix) }
 	singleOf(::AppIconManager)
+	singleOf(::ArtistMetadataService)
 	singleOf(::AudioGainManager)
 	singleOf(::ConnectivityManager)
 	singleOf(::CoverArtCache)

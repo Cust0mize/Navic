@@ -37,6 +37,7 @@
 	<string name="title_albums">Albums</string>
 	<string name="title_songs">Songs</string>
 	<string name="title_artists">Artists</string>
+	<string name="title_artist">Artist</string>
 	<string name="title_radios">Radios</string>
 	<string name="title_all">All</string>
 	<string name="title_similar_artists">Similar artists</string>
@@ -90,6 +91,11 @@
 	<string name="title_chat">Chat</string>
 	<string name="title_change_download_location">Move downloads?</string>
 	<string name="title_cover_art_providers">Cover art hosting providers</string>
+	<string name="title_artist_metadata_providers">Artist metadata providers</string>
+	<string name="option_provider_server" translatable="false">Server</string>
+	<string name="option_provider_lastfm" translatable="false">Last.fm</string>
+	<string name="option_provider_deezer" translatable="false">Deezer</string>
+	<string name="option_provider_applemusic" translatable="false">Apple Music</string>
 	<string name="title_sleep_timer_time">Time</string>
 	<string name="title_sleep_timer_songs">Songs</string>
 	<string name="title_build_info">Build Info</string>
@@ -150,6 +156,7 @@
 	<string name="subtitle_prevent_clipping">Lower the gain when it would push the peak above full volume</string>
 	<string name="subtitle_connection_options">Server URLs, proxy, &amp; custom headers</string>
 	<string name="subtitle_cover_art_providers">Upload cover arts so Discord can display them</string>
+	<string name="subtitle_artist_metadata_providers">Fetch artist images and bios from external providers</string>
 	<string name="subtitle_cover_art_key_required">API key required</string>
 	<string name="subtitle_alternative_addresses">Fallback addresses to reach the music server</string>
 	<string name="subtitle_float_output">Experimental. Requires a restart. Playback speed will no longer work if this option is enabled</string>

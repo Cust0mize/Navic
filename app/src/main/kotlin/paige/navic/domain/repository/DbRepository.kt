@@ -36,15 +36,18 @@ import paige.navic.database.entity.SongEntity
 import paige.navic.database.mapper.toDomainModel
 import paige.navic.database.mapper.toEntity
 import paige.navic.domain.manager.session.SessionManager
+import paige.navic.domain.manager.session.isLocal
 import paige.navic.domain.model.DomainAlbum
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtist
 import paige.navic.domain.server.EntitySyncProgress
 import paige.navic.domain.server.EntitySyncStatus
 import paige.navic.domain.server.MusicServer
+import paige.navic.domain.metadata.artist.ArtistMetadataService
 import paige.navic.domain.server.ServerException
 import paige.navic.domain.server.SyncProgressMessage
 import paige.navic.domain.server.SyncProgressStatus
+import paige.navic.preferences.PreferenceManager
 import kotlin.coroutines.cancellation.CancellationException
 
 class DbRepository(
@@ -56,7 +59,9 @@ class DbRepository(
 	private val radioDao: RadioDao,
 	private val lyricDao: LyricDao,
 	private val syncDao: SyncActionDao,
-	private val sessionManager: SessionManager
+	private val sessionManager: SessionManager,
+	private val artistMetadataService: ArtistMetadataService,
+	private val preferenceManager: PreferenceManager
 ) {
 	private val syncWorkerCount = 8
 	private val dbChunkSize = 500
@@ -405,8 +410,8 @@ class DbRepository(
 
 		val workers = List(minOf(syncWorkerCount, playlists.size)) {
 			launch {
-				for (playlist in input) {
-					val data = fetchPlaylistData(playlist.playlistId)
+				for ((playlistId) in input) {
+					val data = fetchPlaylistData(playlistId)
 					val done = fetchedCount.incrementAndGet()
 					reportProgress(SyncProgressMessage.Indexing, done)
 					if (data != null) output.send(data)
@@ -583,15 +588,31 @@ class DbRepository(
 				SyncProgressMessage.Indexing
 			)
 		)
-		val artists = server.getArtists().map { it.toEntity() }
-		artists.chunked(dbChunkSize).forEach { artistDao.insertArtists(it) }
-		artistDao.deleteObsoleteArtists(artists.map { it.artistId }.toSet())
-		Logger.i("DbRepository", "- Artists Synced: ${artists.size} artists found")
+		val remoteArtists = server.getArtists().map { it.toEntity() }
+		val existingMap = artistDao.getArtistsByIds(remoteArtists.map { it.artistId }).associateBy { it.artistId }
+		val artistsToInsert = remoteArtists.map { remote ->
+			val existing = existingMap[remote.artistId]
+			if (existing != null) {
+				remote.copy(
+					artistImageUrl = remote.artistImageUrl ?: existing.artistImageUrl,
+					biography = remote.biography ?: existing.biography,
+					lastFmUrl = remote.lastFmUrl ?: existing.lastFmUrl,
+					similarArtistIds = remote.similarArtistIds.ifEmpty { existing.similarArtistIds },
+					starredAt = remote.starredAt ?: existing.starredAt
+				)
+			} else {
+				remote
+			}
+		}
+
+		artistsToInsert.chunked(dbChunkSize).forEach { artistDao.insertArtists(it) }
+		artistDao.deleteObsoleteArtists(remoteArtists.map { it.artistId }.toSet())
+		Logger.i("DbRepository", "- Artists Synced: ${remoteArtists.size} artists found")
 		onProgress(
 			SyncProgressStatus.Running(
 				EntitySyncStatus.ARTIST,
 				SyncProgressMessage.Finished,
-				EntitySyncProgress(artists.size, artists.size)
+				EntitySyncProgress(remoteArtists.size, remoteArtists.size)
 			)
 		)
 	}
@@ -623,13 +644,39 @@ class DbRepository(
 	suspend fun fetchArtistMetadata(artistId: String): Result<DomainArtist> = runDbOp {
 		val currentEntity = artistDao.getArtistById(artistId)
 			?: throw Exception("Artist not found in local DB")
-		if (sessionManager.server == null) return@runDbOp currentEntity.toDomainModel()
+		var bio = currentEntity.biography
+		var similarIds = currentEntity.similarArtistIds
+		var lastFmUrl = currentEntity.lastFmUrl
+		var coverArtId = currentEntity.coverArtId ?: currentEntity.artistImageUrl
 
-		val artistInfo = server.getArtistInfo(artistId)
+		if (sessionManager.server != null && !sessionManager.isLocal()) {
+			runCatching {
+				val artistInfo = server.getArtistInfo(artistId)
+				if (bio.isNullOrBlank()) bio = artistInfo.biography
+				if (similarIds.isEmpty()) similarIds = artistInfo.similarArtists.map { it.id }
+				if (lastFmUrl.isNullOrBlank()) lastFmUrl = artistInfo.lastFmUrl
+			}
+		}
+
+		if (preferenceManager.artistMetadataEnabled && (coverArtId.isNullOrBlank() || bio.isNullOrBlank() || lastFmUrl.isNullOrBlank())) {
+			runCatching {
+				val externalMetadata = artistMetadataService.fetchMetadata(
+					artistId = artistId,
+					artistName = currentEntity.name,
+					musicBrainzId = currentEntity.musicBrainzId
+				)
+				if (coverArtId.isNullOrBlank()) coverArtId = externalMetadata.imageUrl
+				if (bio.isNullOrBlank()) bio = externalMetadata.bio
+				if (lastFmUrl.isNullOrBlank()) lastFmUrl = externalMetadata.lastFmUrl
+			}
+		}
+
 		val updatedEntity = currentEntity.copy(
-			biography = artistInfo.biography,
-			similarArtistIds = artistInfo.similarArtists.map { it.id },
-			lastFmUrl = artistInfo.lastFmUrl
+			biography = bio,
+			similarArtistIds = similarIds,
+			lastFmUrl = lastFmUrl,
+			coverArtId = coverArtId,
+			artistImageUrl = coverArtId
 		)
 
 		artistDao.insertArtist(updatedEntity)
