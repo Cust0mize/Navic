@@ -44,7 +44,6 @@ import paige.navic.domain.work.WorkKeys
 import paige.navic.domain.work.WorkNames
 import paige.navic.preferences.AccountSettings
 import java.util.concurrent.TimeUnit
-import kotlin.time.Clock
 import kotlin.time.Instant
 
 data class SyncState(
@@ -324,6 +323,8 @@ class SyncManager(
 			}
 		}
 	}
+
+	override fun schedule() = scheduleActionWorker()
 
 	private fun scheduleActionWorker() {
 		val request = OneTimeWorkRequestBuilder<SyncActionWorker>()

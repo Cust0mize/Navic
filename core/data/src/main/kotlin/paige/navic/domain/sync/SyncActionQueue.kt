@@ -6,9 +6,9 @@
 
 package paige.navic.domain.sync
 
+import paige.navic.database.entity.SyncActionType
 import kotlin.time.Clock
 import kotlin.time.Instant
-import paige.navic.database.entity.SyncActionType
 
 interface SyncActionQueue {
 	fun enqueueAction(
@@ -17,4 +17,5 @@ interface SyncActionQueue {
 		time: Instant = Clock.System.now(),
 		content: String? = null
 	)
+	fun schedule()
 }

@@ -45,6 +45,8 @@ import paige.navic.domain.model.settings.ToolbarPosition
 import paige.navic.preferences.base.BasePreferenceManager
 import com.russhwolf.settings.Settings as KmpSettings
 
+const val DEFAULT_LISTENBRAINZ_URL = "https://api.listenbrainz.org"
+
 class PreferenceManager(
 	settings: KmpSettings
 ) : BasePreferenceManager(settings) {
@@ -73,8 +75,18 @@ class PreferenceManager(
 	var lyricsBlur by preference(false)
 	var lyricsBrightInactive by preference(false)
 	var enableScrobbling by preference(true)
+	var scrobbleToServer by preference(true)
 	var scrobblePercentage by preference(.5f)
 	var minDurationToScrobble by preference(30f)
+	var loveOnStar by preference(false)
+	var listenBrainzToken by preference("")
+	var listenBrainzUrl by preference(DEFAULT_LISTENBRAINZ_URL)
+	var listenBrainzUsername by preference("")
+	var lastFmApiKey by preference("")
+	var lastFmApiSecret by preference("")
+	var lastFmSessionKey by preference("")
+	var lastFmUsername by preference("")
+	var lastFmAuthToken by preference("")
 	var replayGainMode by preference(ReplayGainMode.Off)
 	var rgAmpGain by preference(0f)
 	var ampGain by preference(0f)

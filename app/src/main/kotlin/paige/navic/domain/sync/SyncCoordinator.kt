@@ -15,6 +15,7 @@ import paige.navic.core.common.util.Logger
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SessionState
 import paige.navic.domain.repository.DbRepository
+import paige.navic.domain.scrobble.ScrobbleService
 import paige.navic.domain.server.EntitySyncProgress
 import paige.navic.domain.server.EntitySyncStatus
 import paige.navic.domain.server.SyncProgressStatus
@@ -27,7 +28,8 @@ class SyncCoordinator(
 	private val repository: DbRepository,
 	private val actionProcessor: SyncActionProcessor,
 	private val accountSettings: AccountSettings,
-	private val sessionManager: SessionManager
+	private val sessionManager: SessionManager,
+	private val scrobbleService: ScrobbleService
 ) {
 	private val mutex = Mutex()
 	private val fullSyncThreshold = 1.hours
@@ -45,6 +47,8 @@ class SyncCoordinator(
 
 	fun run(force: Boolean = false): Flow<SyncProgressStatus> = flow {
 		mutex.withLock {
+			scrobbleService.flushPending()
+
 			if (!isLoggedIn) {
 				emit(SyncProgressStatus.Completed)
 				return@withLock

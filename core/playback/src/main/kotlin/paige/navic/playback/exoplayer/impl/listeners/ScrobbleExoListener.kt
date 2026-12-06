@@ -19,15 +19,15 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import paige.navic.database.entity.SyncActionType
 import paige.navic.domain.manager.session.SessionManager
-import paige.navic.domain.sync.SyncActionQueue
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
-import paige.navic.domain.manager.session.isJellyfin
 import paige.navic.domain.manager.session.isLocal
 import paige.navic.domain.manager.session.supportsFeature
 import paige.navic.domain.model.DomainPlaybackState
+import paige.navic.domain.scrobble.ScrobbleService
 import paige.navic.domain.server.PlayHistoryRecorder
 import paige.navic.domain.server.ScrobbleProvider
 import paige.navic.domain.server.ServerFeature
+import paige.navic.domain.sync.SyncActionQueue
 import paige.navic.preferences.PreferenceManager
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -37,7 +37,8 @@ class ScrobbleExoListener(
 	val reachability: ReachabilityFlow,
 	val syncManager: SyncActionQueue,
 	val sessionManager: SessionManager,
-	val preferenceManager: PreferenceManager
+	val preferenceManager: PreferenceManager,
+	val scrobbleService: ScrobbleService
 ) : Player.Listener {
 	private var currentMediaId: String? = null
 	private var hasScrobbledCurrent = false
@@ -94,8 +95,13 @@ class ScrobbleExoListener(
 
 	private fun submitNowPlayingScrobble(songId: String?) {
 		if (!preferenceManager.enableScrobbling || songId == null) return
-		if (!reachability.isReachable.value) return
 
+		scope.launch {
+			runCatching { scrobbleService.nowPlaying(songId) }
+		}
+
+		if (!preferenceManager.scrobbleToServer) return
+		if (!reachability.isReachable.value) return
 		val scrobble = sessionManager.provider as? ScrobbleProvider ?: return
 		scope.launch {
 			runCatching {
@@ -119,6 +125,11 @@ class ScrobbleExoListener(
 	private fun scrobbleSubmission(songId: String?) {
 		if (songId == null) return
 		if (!preferenceManager.enableScrobbling) return
+		scope.launch {
+			runCatching { scrobbleService.scrobble(songId) }
+		}
+
+		if (!preferenceManager.scrobbleToServer) return
 		val scrobble = sessionManager.provider as? ScrobbleProvider ?: return
 
 		scope.launch {

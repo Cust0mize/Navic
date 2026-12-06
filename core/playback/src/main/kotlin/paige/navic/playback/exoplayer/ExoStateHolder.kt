@@ -66,19 +66,20 @@ import paige.navic.domain.cast.LocalMediaServer
 import paige.navic.domain.manager.playback.EqualizerManager
 import paige.navic.domain.manager.session.DownloadState
 import paige.navic.domain.manager.session.SessionManager
-import paige.navic.domain.sync.SyncActionQueue
 import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
 import paige.navic.domain.repository.PlayerStateRepository
 import paige.navic.domain.repository.QueueRepository
+import paige.navic.domain.scrobble.ScrobbleService
+import paige.navic.domain.sync.SyncActionQueue
 import paige.navic.playback.PlaybackThread
 import paige.navic.playback.exoplayer.impl.BetterShuffleOrder
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource
 import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
 import paige.navic.playback.exoplayer.impl.library.MediaLibraryBrowser
 import paige.navic.playback.exoplayer.impl.library.MediaSessionCallback
-import paige.navic.playback.exoplayer.impl.listeners.ExoDiscordIntegration
 import paige.navic.playback.exoplayer.impl.listeners.DiscordIntegrationFactory
+import paige.navic.playback.exoplayer.impl.listeners.ExoDiscordIntegration
 import paige.navic.playback.exoplayer.impl.listeners.ScrobbleExoListener
 import paige.navic.playback.exoplayer.impl.playback.ExoAudioGainProcessor
 import paige.navic.playback.exoplayer.impl.playback.ExoEqualizerManager
@@ -99,6 +100,7 @@ class ExoStateHolder(
 	private val reachability: ReachabilityFlow,
 	private val syncActions: SyncActionQueue,
 	private val sessionManager: SessionManager,
+	private val scrobbleService: ScrobbleService,
 	private val connectivityManager: ConnectivityManager,
 	private val downloadManager: DownloadState,
 	private val streamCacheManager: StreamCacheManager,
@@ -395,7 +397,8 @@ class ExoStateHolder(
 			reachability,
 			syncActions,
 			sessionManager,
-			preferenceManager
+			preferenceManager,
+			scrobbleService
 		)
 
 		exoEqualizerManager = ExoEqualizerManager(equalizerManager, context).apply {

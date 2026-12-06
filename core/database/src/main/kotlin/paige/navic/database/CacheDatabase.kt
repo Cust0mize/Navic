@@ -19,6 +19,7 @@ import paige.navic.database.dao.DownloadDao
 import paige.navic.database.dao.GenreDao
 import paige.navic.database.dao.LocalScanDao
 import paige.navic.database.dao.LyricDao
+import paige.navic.database.dao.PendingScrobbleDao
 import paige.navic.database.dao.PlaylistDao
 import paige.navic.database.dao.RadioDao
 import paige.navic.database.dao.SongDao
@@ -37,15 +38,16 @@ import paige.navic.database.entity.LocalScanGenreEntity
 import paige.navic.database.entity.LocalScanGenreMapEntity
 import paige.navic.database.entity.LocalScanSongEntity
 import paige.navic.database.entity.LyricEntity
+import paige.navic.database.entity.PendingPlaylistEntryEntity
+import paige.navic.database.entity.PendingScrobbleEntity
 import paige.navic.database.entity.PlaylistEntity
 import paige.navic.database.entity.PlaylistSongCrossRef
-import paige.navic.database.entity.PendingPlaylistEntryEntity
 import paige.navic.database.entity.RadioEntity
 import paige.navic.database.entity.SongEntity
 import paige.navic.database.entity.SyncActionEntity
 
 @Database(
-	version = 36,
+	version = 37,
 	entities = [
 		AlbumEntity::class,
 		ArtistEntity::class,
@@ -64,6 +66,7 @@ import paige.navic.database.entity.SyncActionEntity
 		PlaylistEntity::class,
 		PlaylistSongCrossRef::class,
 		PendingPlaylistEntryEntity::class,
+		PendingScrobbleEntity::class,
 		RadioEntity::class,
 		SongEntity::class,
 		SyncActionEntity::class
@@ -80,7 +83,8 @@ import paige.navic.database.entity.SyncActionEntity
 		AutoMigration(from = 32, to = 33),
 		AutoMigration(from = 33, to = 34),
 		AutoMigration(from = 34, to = 35),
-		AutoMigration(from = 35, to = 36)
+		AutoMigration(from = 35, to = 36),
+		AutoMigration(from = 36, to = 37)
 	]
 )
 @ColumnTypeConverters(Converters::class)
@@ -93,6 +97,7 @@ abstract class CacheDatabase : RoomDatabase() {
 	abstract fun genreDao(): GenreDao
 	abstract fun localScanDao(): LocalScanDao
 	abstract fun lyricDao(): LyricDao
+	abstract fun pendingScrobbleDao(): PendingScrobbleDao
 	abstract fun playlistDao(): PlaylistDao
 	abstract fun radioDao(): RadioDao
 	abstract fun songDao(): SongDao

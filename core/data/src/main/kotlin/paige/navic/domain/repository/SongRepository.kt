@@ -15,10 +15,11 @@ import paige.navic.database.mapper.toDomainModel
 import paige.navic.database.paging.createPagedFlow
 import paige.navic.database.query.toSqlQuery
 import paige.navic.domain.manager.session.SessionManager
-import paige.navic.domain.sync.SyncActionQueue
 import paige.navic.domain.model.DomainFilter
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongListType
+import paige.navic.domain.scrobble.ScrobbleService
+import paige.navic.domain.sync.SyncActionQueue
 import kotlin.random.Random
 import kotlin.time.Clock
 
@@ -26,7 +27,8 @@ class SongRepository(
 	private val songDao: SongDao,
 	private val dbRepository: DbRepository,
 	private val syncManager: SyncActionQueue,
-	private val sessionManager: SessionManager
+	private val sessionManager: SessionManager,
+	private val scrobbleService: ScrobbleService
 ) {
 	fun getAllStarredSongs(): Flow<List<QueueSong>> {
 		return songDao.getAllStarredSongsFlow()
@@ -159,11 +161,13 @@ class SongRepository(
 	suspend fun starSong(songId: String) {
 		songDao.updateSongStarredAt(songId, Clock.System.now())
 		syncManager.enqueueAction(SyncActionType.STAR, songId)
+		scrobbleService.setLoved(songId, loved = true)
 	}
 
 	suspend fun unstarSong(songId: String) {
 		songDao.updateSongStarredAt(songId, null)
 		syncManager.enqueueAction(SyncActionType.UNSTAR, songId)
+		scrobbleService.setLoved(songId, loved = false)
 	}
 
 	suspend fun rateSong(songId: String, rating: Int) {
