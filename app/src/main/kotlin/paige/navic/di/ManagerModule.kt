@@ -20,6 +20,7 @@ import okhttp3.OkHttpClient.Builder
 import org.koin.android.ext.koin.androidApplication
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
+import paige.navic.R
 import paige.navic.core.common.util.network.NoopTrustManager
 import paige.navic.discord.CoverArtUploadManager
 import paige.navic.domain.cast.CastController
@@ -35,9 +36,11 @@ import paige.navic.domain.manager.runtime.PermissionManager
 import paige.navic.domain.manager.runtime.ShortcutManager
 import paige.navic.domain.manager.runtime.StorageManager
 import paige.navic.domain.manager.session.DownloadManager
+import paige.navic.domain.manager.session.DownloadState
 import paige.navic.domain.manager.session.LoginManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.SyncManager
+import paige.navic.domain.sync.SyncActionQueue
 import paige.navic.domain.manager.session.account.AccountStore
 import paige.navic.domain.manager.session.connectivity.ConnectivityManager
 import paige.navic.domain.manager.session.connectivity.ReachabilityFlow
@@ -58,10 +61,15 @@ import paige.navic.domain.server.subsonic.SubsonicMusicServerFactory
 import paige.navic.domain.sync.SyncActionProcessor
 import paige.navic.domain.sync.SyncCoordinator
 import paige.navic.playback.PlaybackThread
+import paige.navic.playback.PlaybackNotifier
 import paige.navic.playback.exoplayer.ExoStateHolder
+import paige.navic.playback.exoplayer.PlayerCustomLayoutLabels
 import paige.navic.playback.exoplayer.impl.cache.NavicDataSource.NavicDataSourceFactory
 import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
 import paige.navic.playback.exoplayer.impl.library.AndroidAutoLibrary
+import paige.navic.playback.exoplayer.impl.library.MediaLibraryBrowser
+import paige.navic.playback.exoplayer.impl.listeners.DiscordIntegrationFactory
+import paige.navic.playback.exoplayer.impl.listeners.ExoDiscordIntegrationImpl
 import paige.navic.preferences.AccountSettings
 import paige.navic.preferences.PreferenceManager
 import paige.navic.util.network.CronetSupport
@@ -151,6 +159,7 @@ val managerModule = module {
 	singleOf(::CoverArtCache)
 	singleOf(::CoverArtUploadManager)
 	singleOf(::DownloadManager)
+	single<DownloadState> { get<DownloadManager>() }
 	singleOf(::DownloadProcessor)
 	singleOf(::EqualizerManager)
 	singleOf(::FCastManager)
@@ -197,6 +206,7 @@ val managerModule = module {
 			accountSettings = get()
 		)
 	}
+	single<SyncActionQueue> { get<SyncManager>() }
 	single<() -> DataSource.Factory> {
 		@OptIn(UnstableApi::class)
 		val provider: () -> DataSource.Factory = {
@@ -224,6 +234,30 @@ val managerModule = module {
 		)
 	}
 	singleOf(::AndroidAutoLibrary)
+	single<MediaLibraryBrowser> { get<AndroidAutoLibrary>() }
+	single<DiscordIntegrationFactory> {
+		DiscordIntegrationFactory { player -> ExoDiscordIntegrationImpl(player) }
+	}
+	single<PlaybackNotifier> {
+		val snackBarManager = get<SnackBarManager>()
+		object : PlaybackNotifier {
+			override fun addedToQueue() = snackBarManager.notifyAddedToQueue()
+			override fun playNext() = snackBarManager.notifyPlayNext()
+			override fun queueCleared(onUndo: () -> Unit) = snackBarManager.notifyWithAction(
+				resource = R.string.notice_cleared_queue,
+				actionLabelRes = R.string.action_undo,
+				onAction = { onUndo() }
+			)
+			override fun instantMixFailed() = snackBarManager.notify(R.string.notice_instant_mix_failed)
+			override fun instantMixEmpty() = snackBarManager.notify(R.string.notice_instant_mix_empty)
+		}
+	}
+	single {
+		PlayerCustomLayoutLabels(
+			shuffle = get<Context>().getString(R.string.action_shuffle),
+			repeat = get<Context>().getString(R.string.action_repeat)
+		)
+	}
 	singleOf(::PlaybackThread)
 	singleOf(::ExoStateHolder)
 }

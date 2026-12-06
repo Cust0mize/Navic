@@ -16,7 +16,8 @@ dependencies {
 	implementation(libs.androidx.annotation)
 	implementation(libs.androidx.core.ktx)
 	implementation(libs.cronet.okhttp)
-	implementation(libs.ktor.client.core)
+	api(libs.ktor.client.core)
 	implementation(libs.ktor.client.okhttp)
+	implementation(libs.multiplatformSettings)
 	testImplementation(libs.junit)
 }

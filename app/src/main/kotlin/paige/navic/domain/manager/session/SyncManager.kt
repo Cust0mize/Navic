@@ -37,6 +37,7 @@ import paige.navic.database.entity.SyncActionEntity
 import paige.navic.database.entity.SyncActionType
 import paige.navic.domain.model.state.SyncUiState
 import paige.navic.domain.server.EntitySyncStatus
+import paige.navic.domain.sync.SyncActionQueue
 import paige.navic.domain.work.LibrarySyncWorker
 import paige.navic.domain.work.SyncActionWorker
 import paige.navic.domain.work.WorkKeys
@@ -96,7 +97,7 @@ class SyncManager(
 	private val albumDao: AlbumDao,
 	private val sessionManager: SessionManager,
 	private val accountSettings: AccountSettings,
-) {
+) : SyncActionQueue {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 	private val workManager = WorkManager.getInstance(context)
 
@@ -295,11 +296,11 @@ class SyncManager(
 		workManager.cancelUniqueWork(WorkNames.SYNC_ACTIONS).await()
 	}
 
-	fun enqueueAction(
+	override fun enqueueAction(
 		actionType: SyncActionType,
 		itemId: String,
-		time: Instant = Clock.System.now(),
-		content: String? = null
+		time: Instant,
+		content: String?
 	) {
 		if (sessionManager.server == null) return
 

@@ -161,7 +161,7 @@ private fun AccountRow(
 					horizontalAlignment = Alignment.CenterHorizontally
 				) {
 					ServerTypeIcon(
-						serverType = account.serverType,
+						serverType = serverType,
 						modifier = Modifier.size(avatarSize - 8.dp)
 					)
 				}

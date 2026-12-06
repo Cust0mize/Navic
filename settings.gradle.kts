@@ -65,14 +65,18 @@ include(
 	":vendor:musikr",
 
 	// Core
+	":core:cast",
 	":core:common",
+	":core:data",
 	":core:database",
 	":core:designsystem",
 	":core:icons",
 	":core:model",
 	":core:navigation",
+	":core:playback",
 	":core:preferences",
 	":core:server",
+	":core:stream-cache",
 	":core:ui",
 	":core:widgets",
 
