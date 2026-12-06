@@ -17,6 +17,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * talks avtransport/renderingcontrol to a single upnp renderer. every call is
@@ -164,7 +165,7 @@ internal class DlnaRenderer(
 			val state = getTransportState() ?: return true
 			if (state in allowed) return true
 			if (SystemClock.elapsedRealtime() >= deadline) return false
-			delay(STATE_POLL_MS)
+			delay(STATE_POLL_MS.milliseconds)
 		}
 	}
 
@@ -175,7 +176,7 @@ internal class DlnaRenderer(
 			val state = getTransportState() ?: return null
 			if (state != TRANSITIONING) return state
 			if (SystemClock.elapsedRealtime() >= deadline) return state
-			delay(STATE_POLL_MS)
+			delay(STATE_POLL_MS.milliseconds)
 		}
 	}
 

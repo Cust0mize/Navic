@@ -49,7 +49,6 @@ import paige.navic.domain.repository.PlayerStateRepository
 import paige.navic.domain.repository.QueueRepository
 import paige.navic.domain.repository.SongRepository
 import paige.navic.playback.exoplayer.ExoControllerHandler
-import paige.navic.playback.exoplayer.ExoStateHolder
 import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
 import paige.navic.playback.exoplayer.toBareMediaItem
 import paige.navic.playback.exoplayer.toMediaItem
@@ -58,6 +57,7 @@ import paige.navic.preferences.PreferenceManager
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -228,7 +228,7 @@ class PlayerRepository(
 			queueRepository.replace(songs.map { it.id }, songs)
 
 			// let the session apply the new timeline before syncing it back
-			withTimeoutOrNull(2.milliseconds) {
+			withTimeoutOrNull(2.seconds) {
 				while (player.mediaItemCount != songs.size) delay(10.milliseconds)
 			}
 		} finally {

@@ -11,6 +11,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
@@ -21,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import paige.navic.database.dao.SongDao
 import paige.navic.domain.manager.session.DownloadState
@@ -45,6 +47,7 @@ import java.net.Socket
 import java.net.SocketException
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 
 // dlna thumbnail profile is 160x160 max, so ask for a little supersampling
@@ -144,18 +147,25 @@ class LocalMediaServer(
 		if (songId == prefetchedSongId && prefetchJob?.isActive == true) return
 		prefetchJob?.cancel()
 		if (songId.startsWith("radio_")) return
+
 		prefetchedSongId = songId
 		prefetchJob = scope.launch {
-			runCatching {
-				val source = navicDataSourceFactory.createDataSource()
-				try {
-					source.open(songId.buildSongUri().dataSpec(null))
-					val buffer = ByteArray(64 * 1024)
-					while (source.read(buffer, 0, buffer.size) != -1) Unit
-				} finally {
-					runCatching { source.close() }
+			val source = navicDataSourceFactory.createDataSource()
+
+			try {
+				source.open(songId.buildSongUri().dataSpec(null))
+
+				val buffer = ByteArray(64 * 1024)
+				while (source.read(buffer, 0, buffer.size) != -1) {
+					ensureActive()
 				}
-			}.onFailure { Log.d("LocalMediaServer", "Prefetch of $songId stopped: ${it.message}") }
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				Log.d("LocalMediaServer", "Prefetch of $songId failed: ${e.message}")
+			} finally {
+				source.close()
+			}
 		}
 	}
 
@@ -569,11 +579,9 @@ class LocalMediaServer(
 		) ?: return null
 		val scale = DLNA_ARTWORK_MAX.toFloat() / maxOf(bitmap.width, bitmap.height)
 		val scaled = if (scale < 1f) {
-			Bitmap.createScaledBitmap(
-				bitmap,
+			bitmap.scale(
 				(bitmap.width * scale).roundToInt().coerceAtLeast(1),
-				(bitmap.height * scale).roundToInt().coerceAtLeast(1),
-				true
+				(bitmap.height * scale).roundToInt().coerceAtLeast(1)
 			)
 		} else {
 			bitmap

@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.ResponseBody
@@ -41,6 +42,7 @@ import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.seconds
 
 class DlnaManager(
 	private val context: Context
@@ -102,21 +104,30 @@ class DlnaManager(
 	}
 
 	private suspend fun discover() {
-		DatagramSocket().use { socket ->
-			socket.soTimeout = RECEIVE_TIMEOUT_MS
-			val target = InetAddress.getByName(SSDP_ADDRESS)
-			while (currentCoroutineContext().isActive) {
-				socket.send(DatagramPacket(SEARCH_MESSAGE, SEARCH_MESSAGE.size, target, SSDP_PORT))
-				try {
-					while (true) {
-						val packet = DatagramPacket(ByteArray(2048), 2048)
-						socket.receive(packet)
-						handleResponse(String(packet.data, 0, packet.length, Charsets.UTF_8))
+		withContext(Dispatchers.IO) {
+			DatagramSocket().use { socket ->
+				socket.soTimeout = RECEIVE_TIMEOUT_MS
+				val target = InetAddress.getByName(SSDP_ADDRESS)
+				while (currentCoroutineContext().isActive) {
+					socket.send(
+						DatagramPacket(
+							SEARCH_MESSAGE,
+							SEARCH_MESSAGE.size,
+							target,
+							SSDP_PORT
+						)
+					)
+					try {
+						while (true) {
+							val packet = DatagramPacket(ByteArray(2048), 2048)
+							socket.receive(packet)
+							handleResponse(String(packet.data, 0, packet.length, Charsets.UTF_8))
+						}
+					} catch (_: SocketTimeoutException) {
+						// no more replies this round
 					}
-				} catch (_: SocketTimeoutException) {
-					// no more replies this round
+					delay(SEARCH_INTERVAL_SECONDS.seconds)
 				}
-				delay(SEARCH_INTERVAL_MS)
 			}
 		}
 	}
@@ -247,7 +258,7 @@ class DlnaManager(
 					completionCount = current.completionCount + if (completed) 1 else 0,
 					trackUri = position?.trackUri ?: current.trackUri
 				)
-				delay(POLL_INTERVAL_MS)
+				delay(POLL_INTERVAL_SECONDS.seconds)
 			}
 		}
 	}
@@ -417,9 +428,9 @@ class DlnaManager(
 		private const val SSDP_ADDRESS = "239.255.255.250"
 		private const val SSDP_PORT = 1900
 		private const val SEARCH_TARGET = "urn:schemas-upnp-org:device:MediaRenderer:1"
-		private const val SEARCH_INTERVAL_MS = 5_000L
+		private const val SEARCH_INTERVAL_SECONDS = 5
 		private const val RECEIVE_TIMEOUT_MS = 1_000
-		private const val POLL_INTERVAL_MS = 1_000L
+		private const val POLL_INTERVAL_SECONDS = 1
 		private const val VOLUME_POLL_EVERY = 5
 		private const val MAX_DESCRIPTION_BYTES = 256L * 1024L
 

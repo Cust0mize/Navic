@@ -96,7 +96,7 @@ internal object DlnaProtocol {
 			?.takeIf { it.isNotEmpty() && it != "NOT_IMPLEMENTED" }
 			?: return null
 		val parts = text.split(":")
-		if (parts.size < 2 || parts.size > 3) return null
+		if (parts.size !in 2..3) return null
 		val numbers = parts.map { it.toDoubleOrNull() ?: return null }
 		return when (numbers.size) {
 			2 -> numbers[0] * 60 + numbers[1]
