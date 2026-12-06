@@ -4,8 +4,10 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
-package paige.navic.domain.fcast
+package paige.navic.domain.cast
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import androidx.annotation.OptIn
@@ -17,6 +19,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.FileDataSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import paige.navic.database.dao.SongDao
@@ -31,6 +34,7 @@ import paige.navic.playback.exoplayer.impl.cache.StreamCacheManager
 import paige.navic.preferences.PreferenceManager
 import paige.navic.util.imageContentType
 import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStreamReader
 import java.io.OutputStream
@@ -40,6 +44,13 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
 import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
+
+// dlna thumbnail profile is 160x160 max, so ask for a little supersampling
+private const val DLNA_ARTWORK_SIZE = 320
+private const val DLNA_ARTWORK_MAX = 160
+private const val DLNA_ARTWORK_QUALITY = 85
 
 @OptIn(UnstableApi::class)
 class LocalMediaServer(
@@ -58,6 +69,13 @@ class LocalMediaServer(
 
 	@Volatile
 	private var allowedRadioUrl: String? = null
+
+	private var prefetchJob: Job? = null
+	private var prefetchedSongId: String? = null
+
+	// 206 responses need the complete length; it is learned from the first
+	// plain/HEAD request the renderer makes for the song
+	private val knownLengths = ConcurrentHashMap<String, Long>()
 
 	@Synchronized
 	fun start(): Int {
@@ -97,6 +115,48 @@ class LocalMediaServer(
 		if (port <= 0) return null
 		val ip = preferredHost ?: getLocalIpAddress() ?: return null
 		return buildUrl(ip, port, "stream", "id=${Uri.encode(songId)}")
+	}
+
+	suspend fun getStreamContentType(songId: String): String? {
+		val downloaded = runCatching { downloadManager.getDownloadedFilePath(songId) }.getOrNull()
+		val songMime = runCatching { songDao.getSongById(songId) }.getOrNull()
+			?.mimeType
+			?.takeIf { it.isNotBlank() }
+		if (downloaded != null) return songMime
+		val (bitrateKbps, format) =
+			NavicDataSource.getCurrentQuality(preferenceManager, connectivityManager)
+		if (bitrateKbps <= 0 && format == null) return songMime
+		return when (format?.trim()?.lowercase()) {
+			null -> "audio/mpeg"
+			"opus" -> "audio/ogg"
+			"mp3" -> "audio/mpeg"
+			"aac", "m4a" -> "audio/aac"
+			"flac" -> "audio/flac"
+			"wav" -> "audio/wav"
+			else -> "audio/mpeg"
+		}
+	}
+
+	// renderers pull a track in hundreds of tiny range requests, and with a
+	// cold cache every one of them opens the upstream again. pulling the file
+	// in ahead of time takes seconds off the gap between tracks
+	fun prefetch(songId: String) {
+		if (songId == prefetchedSongId && prefetchJob?.isActive == true) return
+		prefetchJob?.cancel()
+		if (songId.startsWith("radio_")) return
+		prefetchedSongId = songId
+		prefetchJob = scope.launch {
+			runCatching {
+				val source = navicDataSourceFactory.createDataSource()
+				try {
+					source.open(songId.buildSongUri().dataSpec(null))
+					val buffer = ByteArray(64 * 1024)
+					while (source.read(buffer, 0, buffer.size) != -1) Unit
+				} finally {
+					runCatching { source.close() }
+				}
+			}.onFailure { Log.d("LocalMediaServer", "Prefetch of $songId stopped: ${it.message}") }
+		}
 	}
 
 	fun getRadioUrl(radioUrl: String, preferredHost: String? = null): String? {
@@ -151,12 +211,17 @@ class LocalMediaServer(
 				s.soTimeout = 10_000
 				val reader = BufferedReader(InputStreamReader(s.getInputStream()))
 				val request = reader.readRequest() ?: return
-				val response = Response(s.getOutputStream())
+				val range = request.range?.let { " range=${it.start}-${it.end ?: ""}" } ?: ""
+				Log.d("LocalMediaServer", "${request.method} ${request.path}$range")
+				val response = Response(
+					output = s.getOutputStream(),
+					headOnly = request.method.equals("HEAD", ignoreCase = true)
+				)
 
 				when (request.path) {
 					"/stream" -> handleStream(request.param("id"), request.range, response)
 					"/radio" -> handleRadio(request.param("url"), request.range, response)
-					"/cover" -> handleCover(request.param("id"), response)
+					"/cover" -> handleCover(request.param("url"), response)
 					else -> response.notFound("Not Found")
 				}
 			}
@@ -170,6 +235,7 @@ class LocalMediaServer(
 		val parts = requestLine.split(" ")
 		if (parts.size < 2) return null
 
+		val method = parts[0]
 		val pathAndQuery = parts[1]
 		var rangeHeader: String? = null
 		while (true) {
@@ -188,6 +254,7 @@ class LocalMediaServer(
 			}
 
 		return HttpRequest(
+			method = method,
 			path = pathAndQuery.substringBefore("?"),
 			query = query,
 			range = parseRange(rangeHeader)
@@ -236,7 +303,9 @@ class LocalMediaServer(
 				fallbackMime = mimeType,
 				response = response,
 				failureMessage = "Failed to serve datasource",
-				failureBody = "Unable to open stream"
+				failureBody = "Unable to open stream",
+				totalLength = knownLengths[songId],
+				onTotalKnown = { knownLengths[songId] = it }
 			)
 		}
 	}
@@ -298,7 +367,8 @@ class LocalMediaServer(
 		response: Response,
 		failureMessage: String,
 		failureBody: String,
-		totalLength: Long? = null
+		totalLength: Long? = null,
+		onTotalKnown: ((Long) -> Unit)? = null
 	) {
 		val start = dataSpec.position
 		response.serve(
@@ -321,9 +391,20 @@ class LocalMediaServer(
 					return@useSource
 				}
 
+				// a 206 with a "*" total is invalid, and renderers read it as
+				// unseekable. a plain request reports the whole resource
+				val fullLength = totalLength
+					?: if (range == null) openedLength else null
+				if (fullLength != null && fullLength != C.LENGTH_UNSET.toLong()) {
+					onTotalKnown?.invoke(fullLength)
+				}
+
 				val contentType = source.contentType(fallbackMime)
 				if (openedLength == C.LENGTH_UNSET.toLong()) {
-					response.begin("200 OK", contentType, null, null)
+					// no length means no accept-ranges, which renderers read as
+					// "unseekable", so surface it when seeking misbehaves
+					Log.d("LocalMediaServer", "Serving $contentType with unknown length")
+					response.begin("200 OK", contentType, null, null, dlna = true)
 					response.stream(source, null)
 				} else {
 					response.begin(
@@ -332,9 +413,12 @@ class LocalMediaServer(
 						contentLength = openedLength,
 						contentRange = range?.let {
 							val end = start + openedLength - 1
-							if (totalLength != null) "bytes $start-$end/$totalLength"
+							val total = totalLength
+								?: if (it.end == null) start + openedLength else null
+							if (total != null) "bytes $start-$end/$total"
 							else "bytes $start-$end/*"
-						}
+						},
+						dlna = true
 					)
 					response.stream(source, openedLength)
 				}
@@ -386,7 +470,8 @@ class LocalMediaServer(
 						status = "206 Partial Content",
 						mimeType = source.contentType(mimeType),
 						contentLength = length,
-						contentRange = "bytes $start-$end/$estimatedLength"
+						contentRange = "bytes $start-$end/$estimatedLength",
+						dlna = true
 					)
 					response.stream(source, length)
 				}
@@ -418,7 +503,7 @@ class LocalMediaServer(
 				val contentType = source.contentType(mimeType)
 
 				if (total == null) {
-					response.begin("200 OK", contentType, null, null)
+					response.begin("200 OK", contentType, null, null, dlna = true)
 					response.stream(source, null)
 				} else {
 					val end = (requestedEnd ?: (total - 1)).coerceAtMost(total - 1)
@@ -427,7 +512,8 @@ class LocalMediaServer(
 						status = if (range != null) "206 Partial Content" else "200 OK",
 						mimeType = contentType,
 						contentLength = length,
-						contentRange = range?.let { "bytes 0-$end/$total" }
+						contentRange = range?.let { "bytes 0-$end/$total" },
+						dlna = true
 					)
 					response.stream(source, length)
 				}
@@ -439,18 +525,63 @@ class LocalMediaServer(
 		if (coverId.isNullOrEmpty()) return response.badRequest("Missing id")
 
 		val bytes = runCatching {
-			sessionManager.provider.getCoverArt(
-				coverId,
-				size = preferenceManager.coverArtQuality.value.toString()
-			)
+			sessionManager.provider.getCoverArt(coverId, size = DLNA_ARTWORK_SIZE.toString())
 		}.getOrNull()
 		if (bytes == null || bytes.isEmpty()) return response.notFound("Cover not found")
 
-		response.send(
-			status = "200 OK",
-			mimeType = bytes.imageContentType()?.toString() ?: "image/jpeg",
-			body = bytes
-		)
+		// the didl advertises JPEG_TN, so hand the renderer bytes that actually
+		// match it instead of a possibly huge png
+		val thumbnail = runCatching { bytes.toDlnaThumbnail() }.getOrNull()
+		if (thumbnail != null) {
+			response.send(
+				status = "200 OK",
+				mimeType = "image/jpeg",
+				body = thumbnail,
+				dlnaArtwork = true
+			)
+		} else {
+			response.send(
+				status = "200 OK",
+				mimeType = bytes.imageContentType()?.toString() ?: "image/jpeg",
+				body = bytes
+			)
+		}
+	}
+
+	private fun ByteArray.toDlnaThumbnail(): ByteArray? {
+		val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+		BitmapFactory.decodeByteArray(this, 0, size, bounds)
+		if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+		var sample = 1
+		while (
+			bounds.outWidth / (sample * 2) >= DLNA_ARTWORK_MAX ||
+			bounds.outHeight / (sample * 2) >= DLNA_ARTWORK_MAX
+		) {
+			sample *= 2
+		}
+
+		val bitmap = BitmapFactory.decodeByteArray(
+			this,
+			0,
+			size,
+			BitmapFactory.Options().apply { inSampleSize = sample }
+		) ?: return null
+		val scale = DLNA_ARTWORK_MAX.toFloat() / maxOf(bitmap.width, bitmap.height)
+		val scaled = if (scale < 1f) {
+			Bitmap.createScaledBitmap(
+				bitmap,
+				(bitmap.width * scale).roundToInt().coerceAtLeast(1),
+				(bitmap.height * scale).roundToInt().coerceAtLeast(1),
+				true
+			)
+		} else {
+			bitmap
+		}
+		return ByteArrayOutputStream().use { out ->
+			scaled.compress(Bitmap.CompressFormat.JPEG, DLNA_ARTWORK_QUALITY, out)
+			out.toByteArray()
+		}
 	}
 
 	private fun DataSource.contentType(fallback: String): String {
@@ -486,16 +617,43 @@ class LocalMediaServer(
 			runCatching { close() }
 		}
 
-	private inner class Response(private val output: OutputStream) {
+	private inner class Response(
+		private val output: OutputStream,
+		private val headOnly: Boolean
+	) {
 		private var started = false
 
-		fun begin(status: String, mimeType: String, contentLength: Long?, contentRange: String?) {
+		fun begin(
+			status: String,
+			mimeType: String,
+			contentLength: Long?,
+			contentRange: String?,
+			dlna: Boolean = false,
+			dlnaArtwork: Boolean = false
+		) {
 			if (started) return
 			val headers = buildString {
 				append("HTTP/1.1 $status\r\n")
 				append("Content-Type: $mimeType\r\n")
 				if (contentLength != null) append("Content-Length: $contentLength\r\n")
 				if (contentRange != null) append("Content-Range: $contentRange\r\n")
+				if (dlna) {
+					// dlna renderers refuse media without these; CI is omitted because an
+					// endpoint may serve either the original or a transcoded stream
+					append("transferMode.dlna.org: Streaming\r\n")
+					append(
+						"contentFeatures.dlna.org: " +
+							"DLNA.ORG_OP=01;DLNA.ORG_FLAGS=01700000000000000000000000000000\r\n"
+					)
+				}
+				if (dlnaArtwork) {
+					append("transferMode.dlna.org: Interactive\r\n")
+					append(
+						"contentFeatures.dlna.org: DLNA.ORG_PN=JPEG_TN;DLNA.ORG_OP=01;" +
+							"DLNA.ORG_CI=1;" +
+							"DLNA.ORG_FLAGS=01700000000000000000000000000000\r\n"
+					)
+				}
 				append("Accept-Ranges: bytes\r\n")
 				append("Connection: close\r\n\r\n")
 			}
@@ -503,9 +661,14 @@ class LocalMediaServer(
 			started = true
 		}
 
-		fun send(status: String, mimeType: String, body: ByteArray) {
-			begin(status, mimeType, body.size.toLong(), null)
-			output.write(body)
+		fun send(
+			status: String,
+			mimeType: String,
+			body: ByteArray,
+			dlnaArtwork: Boolean = false
+		) {
+			begin(status, mimeType, body.size.toLong(), null, dlnaArtwork = dlnaArtwork)
+			if (!headOnly) output.write(body)
 		}
 
 		fun error(status: String, message: String) =
@@ -526,6 +689,7 @@ class LocalMediaServer(
 		}
 
 		fun stream(source: DataSource, limit: Long?) {
+			if (headOnly) return
 			val buffer = ByteArray(16_384)
 			var remaining = limit
 			while (true) {
@@ -553,6 +717,7 @@ class LocalMediaServer(
 }
 
 private class HttpRequest(
+	val method: String,
 	val path: String,
 	val query: Map<String, String>,
 	val range: ByteRange?

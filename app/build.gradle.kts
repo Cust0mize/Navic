@@ -277,4 +277,7 @@ dependencies {
 		exclude(group = "net.java.dev.jna")
 	}
 	implementation(variantOf(libs.jna) { artifactType("aar") })
+
+	testImplementation(libs.junit)
+	testImplementation("net.sf.kxml:kxml2:2.3.0")
 }

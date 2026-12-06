@@ -26,16 +26,16 @@ import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import paige.navic.domain.fcast.FCastConnectionState
-import paige.navic.domain.fcast.FCastManager
-import paige.navic.domain.fcast.FCastPlayer
+import paige.navic.domain.cast.CastConnectionState
+import paige.navic.domain.cast.CastController
+import paige.navic.domain.cast.CastPlayer
 import java.util.concurrent.CopyOnWriteArraySet
 
 @OptIn(UnstableApi::class)
 class RoutingPlayer(
 	val localPlayer: ExoPlayer,
-	val castPlayer: FCastPlayer,
-	val fcastManager: FCastManager
+	val castPlayer: CastPlayer,
+	val castController: CastController
 ) : ForwardingPlayer(localPlayer) {
 
 	private val scope = CoroutineScope(
@@ -44,7 +44,7 @@ class RoutingPlayer(
 	private val listeners = CopyOnWriteArraySet<Player.Listener>()
 
 	val isCasting: Boolean
-		get() = fcastManager.connectionState.value is FCastConnectionState.Connected
+		get() = castController.isCasting
 
 	val activePlayer: Player
 		get() = if (isCasting) castPlayer else localPlayer
@@ -56,10 +56,13 @@ class RoutingPlayer(
 		castPlayer.addListener(forwarderFor(castPlayer))
 
 		scope.launch {
-			fcastManager.connectionState.collectLatest { state ->
+			castController.connectionState.collectLatest { state ->
 				when (state) {
-					is FCastConnectionState.Connected -> {
+					is CastConnectionState.Connected -> {
 						val count = localPlayer.mediaItemCount
+						// the cast player keeps its own mirror of these, so seed them first
+						castPlayer.repeatMode = localPlayer.repeatMode
+						castPlayer.shuffleModeEnabled = localPlayer.shuffleModeEnabled
 						if (count > 0) {
 							val items = (0 until count).map { localPlayer.getMediaItemAt(it) }
 							val currentIndex = localPlayer.currentMediaItemIndex
@@ -73,7 +76,8 @@ class RoutingPlayer(
 						localPlayer.pause()
 						notifyStateChanged()
 					}
-					is FCastConnectionState.Disconnected -> {
+
+					is CastConnectionState.Disconnected -> {
 						castPlayer.stop()
 						localPlayer.pause()
 						notifyStateChanged()
@@ -376,7 +380,7 @@ class RoutingPlayer(
 	override fun setVolume(volume: Float) {
 		activePlayer.volume = volume
 		if (isCasting) {
-			fcastManager.setVolume(volume.toDouble())
+			castController.setVolume(volume.toDouble())
 		}
 	}
 

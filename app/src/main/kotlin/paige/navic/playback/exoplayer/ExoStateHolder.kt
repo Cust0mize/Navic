@@ -63,9 +63,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import paige.navic.R
-import paige.navic.domain.fcast.FCastManager
-import paige.navic.domain.fcast.FCastPlayer
-import paige.navic.domain.fcast.LocalMediaServer
+import paige.navic.domain.cast.CastController
+import paige.navic.domain.cast.CastPlayer
+import paige.navic.domain.cast.LocalMediaServer
 import paige.navic.domain.manager.playback.EqualizerManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
@@ -106,7 +106,7 @@ class ExoStateHolder(
 	private val downloadManager: DownloadManager,
 	private val streamCacheManager: StreamCacheManager,
 	private val playbackThread: PlaybackThread,
-	private val fcastManager: FCastManager,
+	private val castController: CastController,
 	private val localMediaServer: LocalMediaServer
 ) {
 	private val mutex = Mutex()
@@ -121,7 +121,7 @@ class ExoStateHolder(
 
 	// ExoPlaybackService and AudioGainManager depends on these fields below
 	lateinit var player: ExoPlayer
-	lateinit var castPlayer: FCastPlayer
+	lateinit var castPlayer: CastPlayer
 	lateinit var routingPlayer: RoutingPlayer
 	lateinit var mediaSession: MediaLibraryService.MediaLibrarySession
 	private var mediaSessionCallback: MediaSessionCallback? = null
@@ -452,16 +452,16 @@ class ExoStateHolder(
 
 		createPlayerInstance()
 
-		castPlayer = FCastPlayer(
+		castPlayer = CastPlayer(
 			looper = playbackThread.looper,
-			fcastManager = fcastManager,
+			castController = castController,
 			localMediaServer = localMediaServer
 		)
 
 		routingPlayer = RoutingPlayer(
 			localPlayer = player,
 			castPlayer = castPlayer,
-			fcastManager = fcastManager
+			castController = castController
 		)
 
 		createMediaSession()

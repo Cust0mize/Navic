@@ -43,20 +43,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
-import org.fcast.sender_sdk.ProtocolType
 import org.koin.compose.koinInject
 import paige.navic.R
-import paige.navic.domain.fcast.FCastConnectionState
-import paige.navic.domain.fcast.FCastManager
+import paige.navic.core.ui.component.SegmentedListButton
+import paige.navic.core.ui.component.SegmentedListItem
+import paige.navic.core.ui.component.SegmentedListItemDefaults
+import paige.navic.core.ui.component.dialog.FormDialog
+import paige.navic.domain.cast.CastConnectionState
+import paige.navic.domain.cast.CastController
 import paige.navic.domain.manager.runtime.PermissionManager
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Cast
 import paige.navic.icons.outlined.Error
 import paige.navic.icons.outlined.VolumeUp
-import paige.navic.core.ui.component.SegmentedListButton
-import paige.navic.core.ui.component.SegmentedListItem
-import paige.navic.core.ui.component.SegmentedListItemDefaults
-import paige.navic.core.ui.component.dialog.FormDialog
 import paige.navic.ui.component.sheet.ModalBottomSheet
 import paige.navic.ui.screen.nowPlaying.component.controls.VolumeSlider
 
@@ -65,10 +64,10 @@ import paige.navic.ui.screen.nowPlaying.component.controls.VolumeSlider
 fun CastSheet(
 	onDismissRequest: () -> Unit
 ) {
-	val fcastManager = koinInject<FCastManager>()
-	val discoveredDevices by fcastManager.discoveredDevices.collectAsStateWithLifecycle()
-	val connectionState by fcastManager.connectionState.collectAsStateWithLifecycle()
-	val playbackState by fcastManager.playbackState.collectAsStateWithLifecycle()
+	val castController = koinInject<CastController>()
+	val discoveredDevices by castController.devices.collectAsStateWithLifecycle()
+	val connectionState by castController.connectionState.collectAsStateWithLifecycle()
+	val playbackState by castController.playbackState.collectAsStateWithLifecycle()
 
 	val permissionManager = koinInject<PermissionManager>()
 	var localNetworkDenied by rememberSaveable { mutableStateOf(false) }
@@ -78,12 +77,12 @@ fun CastSheet(
 			localNetworkDenied = true
 			return@LaunchedEffect
 		}
-		fcastManager.startDiscovery()
+		castController.startDiscovery()
 	}
 
 	DisposableEffect(Unit) {
 		onDispose {
-			fcastManager.stopDiscovery()
+			castController.stopDiscovery()
 		}
 	}
 
@@ -170,22 +169,22 @@ fun CastSheet(
 			}
 
 			AnimatedVisibility(
-				visible = connectionState is FCastConnectionState.Connected,
+				visible = connectionState is CastConnectionState.Connected,
 				modifier = Modifier.fillMaxWidth()
 			) {
-				(connectionState as? FCastConnectionState.Connected)?.let { (device) ->
+				(connectionState as? CastConnectionState.Connected)?.let { connected ->
 					Column(
 						verticalArrangement = Arrangement.spacedBy(16.dp)
 					) {
 						SegmentedListItem(
-							content = { Text(device.name) },
+							content = { Text(connected.name) },
 							supportingContent = { Text(stringResource(R.string.info_cast_connected)) },
 							leadingContent = { Icon(Icons.Outlined.VolumeUp, null) },
 							colors = SegmentedListItemDefaults.segmentedTonalColors()
 						)
 						VolumeSlider(
 							state = volumeSliderState,
-							onValueChange = { fcastManager.setVolume(it.toDouble()) }
+							onValueChange = { castController.setVolume(it.toDouble()) }
 						)
 					}
 				}
@@ -199,26 +198,22 @@ fun CastSheet(
 			) {
 				itemsIndexed(
 					items = discoveredDevices,
-					key = { _, device -> device.hashCode() }
+					key = { _, device -> device.id }
 				) { index, device ->
-					val protocol = when (device.protocol) {
-						ProtocolType.CHROMECAST -> "Chromecast"
-						ProtocolType.F_CAST -> "FCast"
-					}
 					SegmentedListItem(
 						modifier = Modifier.animateItem(),
 						content = { Text(device.name) },
-						supportingContent = { Text(protocol) },
+						supportingContent = { Text(device.protocol) },
 						trailingContent = {
-							val connectingDevice =
-								(connectionState as? FCastConnectionState.Connecting)?.device
-							if (connectingDevice == device) {
+							val connectingDeviceId =
+								(connectionState as? CastConnectionState.Connecting)?.deviceId
+							if (connectingDeviceId == device.id) {
 								CircularProgressIndicator(
 									modifier = Modifier.size(32.dp)
 								)
 							}
 						},
-						onClick = { fcastManager.connectToDevice(device) },
+						onClick = { castController.connect(device) },
 						colors = SegmentedListItemDefaults.segmentedColors(
 							containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
 						),
@@ -237,9 +232,9 @@ fun CastSheet(
 				horizontalArrangement = Arrangement.SpaceBetween
 			) {
 				OutlinedButton(
-					onClick = fcastManager::disconnect,
-					enabled = connectionState is FCastConnectionState.Connected
-						|| connectionState is FCastConnectionState.Connecting
+					onClick = castController::disconnect,
+					enabled = connectionState is CastConnectionState.Connected
+						|| connectionState is CastConnectionState.Connecting
 				) {
 					Text(stringResource(R.string.action_cast_stop))
 				}

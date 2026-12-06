@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.fcast.sender_sdk.CastContext
 import org.fcast.sender_sdk.CastingDevice
 import org.fcast.sender_sdk.DeviceConnectionState
@@ -28,45 +29,37 @@ import org.fcast.sender_sdk.MediaTrackType
 import org.fcast.sender_sdk.Metadata
 import org.fcast.sender_sdk.NsdDeviceDiscoverer
 import org.fcast.sender_sdk.PlaybackState
+import org.fcast.sender_sdk.ProtocolType
 import org.fcast.sender_sdk.QueueState
 import org.fcast.sender_sdk.ReceiverError
 import org.fcast.sender_sdk.Source
 import org.fcast.sender_sdk.TrackList
 import org.fcast.sender_sdk.initLogger
-
-sealed interface FCastConnectionState {
-	data object Disconnected : FCastConnectionState
-	data class Connecting(val device: DeviceInfo) : FCastConnectionState
-	data class Connected(val device: DeviceInfo) : FCastConnectionState
-	data class Error(val message: String) : FCastConnectionState
-}
-
-data class FCastPlaybackState(
-	val isCasting: Boolean = false,
-	val state: PlaybackState = PlaybackState.IDLE,
-	val positionSeconds: Double = 0.0,
-	val durationSeconds: Double = 0.0,
-	val volume: Double = 1.0
-)
+import paige.navic.domain.cast.CastConnectionState
+import paige.navic.domain.cast.CastDevice
+import paige.navic.domain.cast.CastManager
+import paige.navic.domain.cast.CastPlaybackState
+import paige.navic.domain.cast.CastStatus
 
 class FCastManager(
 	private val context: Context
-) {
+) : CastManager {
 	private val scope = CoroutineScope(Dispatchers.Main)
 
-	val discoveredDevices: StateFlow<List<DeviceInfo>>
-		field = MutableStateFlow<List<DeviceInfo>>(emptyList())
+	override val devices: StateFlow<List<CastDevice>>
+		field = MutableStateFlow<List<CastDevice>>(emptyList())
 
-	val connectionState: StateFlow<FCastConnectionState>
-		field = MutableStateFlow<FCastConnectionState>(FCastConnectionState.Disconnected)
+	override val connectionState: StateFlow<CastConnectionState>
+		field = MutableStateFlow<CastConnectionState>(CastConnectionState.Disconnected)
 
 	val isDiscovering: StateFlow<Boolean>
 		field = MutableStateFlow(false)
 
-	val playbackState: StateFlow<FCastPlaybackState>
-		field = MutableStateFlow(FCastPlaybackState())
+	override val playbackState: StateFlow<CastPlaybackState>
+		field = MutableStateFlow(CastPlaybackState())
 
 	private val castContext by lazy { CastContext() }
+	private val deviceInfos = mutableMapOf<String, DeviceInfo>()
 	private var currentDevice: DeviceInfo? = null
 	private var activeCastingDevice: CastingDevice? = null
 	private var deviceDiscoverer: NsdDeviceDiscoverer? = null
@@ -75,20 +68,21 @@ class FCastManager(
 	@Volatile
 	private var connectionLocalAddress: String? = null
 
-	val preferredLocalAddress: String?
+	override val preferredLocalAddress: String?
 		get() = connectionLocalAddress
 
 	init {
 		initLogger(LogLevelFilter.DEBUG)
 	}
 
-	fun startDiscovery() {
+	override fun startDiscovery() {
 		if (isDiscovering.value) return
 		isDiscovering.value = true
 		Log.d(TAG, "Starting device discovery")
 
 		runCatching {
-			val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+			val wifiManager =
+				context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
 			multicastLock = wifiManager?.createMulticastLock("FCastMulticastLock")?.apply {
 				setReferenceCounted(true)
 				acquire()
@@ -107,7 +101,8 @@ class FCastManager(
 
 				override fun deviceRemoved(deviceName: String) {
 					Log.d(TAG, "Device removed: $deviceName")
-					discoveredDevices.value = discoveredDevices.value.filter { it.name != deviceName }
+					deviceInfos.remove(deviceName)
+					devices.value = devices.value.filter { it.id != deviceName }
 				}
 			}
 
@@ -119,17 +114,19 @@ class FCastManager(
 	}
 
 	private fun updateDevice(deviceInfo: DeviceInfo) {
-		val list = discoveredDevices.value.toMutableList()
-		val index = list.indexOfFirst { it.name == deviceInfo.name }
+		deviceInfos[deviceInfo.name] = deviceInfo
+		val device = deviceInfo.toCastDevice()
+		val list = devices.value.toMutableList()
+		val index = list.indexOfFirst { it.id == device.id }
 		if (index >= 0) {
-			list[index] = deviceInfo
+			list[index] = device
 		} else {
-			list.add(deviceInfo)
+			list.add(device)
 		}
-		discoveredDevices.value = list
+		devices.value = list
 	}
 
-	fun stopDiscovery() {
+	override fun stopDiscovery() {
 		if (!isDiscovering.value) return
 		isDiscovering.value = false
 		runCatching {
@@ -144,12 +141,17 @@ class FCastManager(
 		}
 	}
 
-	fun connectToDevice(deviceInfo: DeviceInfo) {
+	override fun connect(device: CastDevice) {
+		val deviceInfo = deviceInfos[device.id] ?: return
+		connectToDevice(deviceInfo)
+	}
+
+	private fun connectToDevice(deviceInfo: DeviceInfo) {
 		if (activeCastingDevice != null) {
 			disconnect()
 		}
 
-		connectionState.value = FCastConnectionState.Connecting(deviceInfo)
+		connectionState.value = CastConnectionState.Connecting(deviceInfo.name, deviceInfo.name)
 		currentDevice = deviceInfo
 
 		scope.launch(Dispatchers.IO) {
@@ -163,15 +165,15 @@ class FCastManager(
 								activeCastingDevice = newDevice
 								connectionLocalAddress =
 									(state.localAddr as? IpAddr.V4)?.toIpv4Address()
-								connectionState.value = FCastConnectionState.Connected(deviceInfo)
-								playbackState.value = playbackState.value.copy(isCasting = true)
+								connectionState.value =
+									CastConnectionState.Connected(deviceInfo.name, deviceInfo.name)
 							}
 							is DeviceConnectionState.Disconnected -> {
 								activeCastingDevice = null
 								connectionLocalAddress = null
-								connectionState.value = FCastConnectionState.Disconnected
+								connectionState.value = CastConnectionState.Disconnected
 								currentDevice = null
-								playbackState.value = FCastPlaybackState()
+								playbackState.value = CastPlaybackState()
 							}
 							else -> {}
 						}
@@ -186,7 +188,15 @@ class FCastManager(
 					}
 
 					override fun playbackStateChanged(state: PlaybackState) {
-						playbackState.value = playbackState.value.copy(state = state)
+						val current = playbackState.value
+						playbackState.value = if (state == PlaybackState.ENDED) {
+							current.copy(
+								status = CastStatus.Idle,
+								completionCount = current.completionCount + 1
+							)
+						} else {
+							current.copy(status = state.toCastStatus())
+						}
 					}
 
 					override fun durationChanged(duration: Double) {
@@ -196,7 +206,7 @@ class FCastManager(
 					override fun speedChanged(speed: Double) {}
 					override fun sourceChanged(source: Source) {}
 					override fun playbackStopped() {
-						playbackState.value = playbackState.value.copy(state = PlaybackState.IDLE)
+						playbackState.value = playbackState.value.copy(status = CastStatus.Idle)
 					}
 
 					override fun playbackError(message: String) {
@@ -215,20 +225,21 @@ class FCastManager(
 				newDevice.connect(null, handler, 2000u)
 			}.onFailure { e ->
 				Log.e(TAG, "Connection failed", e)
-				connectionState.value = FCastConnectionState.Error(e.message ?: "Connection failed")
+				connectionState.value =
+					CastConnectionState.Error(e.message ?: "Connection failed")
 				currentDevice = null
 				activeCastingDevice = null
 			}
 		}
 	}
 
-	fun disconnect() {
+	override fun disconnect() {
 		val device = activeCastingDevice
 		activeCastingDevice = null
 		connectionLocalAddress = null
-		connectionState.value = FCastConnectionState.Disconnected
+		connectionState.value = CastConnectionState.Disconnected
 		currentDevice = null
-		playbackState.value = FCastPlaybackState()
+		playbackState.value = CastPlaybackState()
 
 		if (device != null) {
 			scope.launch(Dispatchers.IO) {
@@ -240,15 +251,17 @@ class FCastManager(
 		}
 	}
 
-	fun playUrl(
+	override suspend fun playUrl(
 		url: String,
-		contentType: String = "audio/mpeg",
-		title: String? = null,
-		coverUrl: String? = null,
-		resumePositionSeconds: Double = 0.0
+		contentType: String,
+		title: String?,
+		artist: String?,
+		album: String?,
+		coverUrl: String?,
+		resumePositionSeconds: Double
 	) {
 		val device = activeCastingDevice ?: return
-		scope.launch(Dispatchers.IO) {
+		withContext(Dispatchers.IO) {
 			runCatching {
 				device.load(
 					LoadRequest.Url(
@@ -268,31 +281,31 @@ class FCastManager(
 		}
 	}
 
-	fun play() {
+	override fun play() {
 		val device = activeCastingDevice ?: return
-		playbackState.value = playbackState.value.copy(state = PlaybackState.PLAYING)
+		playbackState.value = playbackState.value.copy(status = CastStatus.Playing)
 		scope.launch(Dispatchers.IO) {
 			runCatching { device.resumePlayback() }
 		}
 	}
 
-	fun pause() {
+	override fun pause() {
 		val device = activeCastingDevice ?: return
-		playbackState.value = playbackState.value.copy(state = PlaybackState.PAUSED)
+		playbackState.value = playbackState.value.copy(status = CastStatus.Paused)
 		scope.launch(Dispatchers.IO) {
 			runCatching { device.pausePlayback() }
 		}
 	}
 
-	fun stop() {
+	override fun stop() {
 		val device = activeCastingDevice ?: return
-		playbackState.value = playbackState.value.copy(state = PlaybackState.IDLE)
+		playbackState.value = playbackState.value.copy(status = CastStatus.Idle)
 		scope.launch(Dispatchers.IO) {
 			runCatching { device.pausePlayback() }
 		}
 	}
 
-	fun seekTo(positionSeconds: Double) {
+	override fun seekTo(positionSeconds: Double) {
 		val device = activeCastingDevice ?: return
 		playbackState.value = playbackState.value.copy(positionSeconds = positionSeconds)
 		scope.launch(Dispatchers.IO) {
@@ -300,7 +313,7 @@ class FCastManager(
 		}
 	}
 
-	fun setVolume(volume: Double) {
+	override fun setVolume(volume: Double) {
 		val device = activeCastingDevice ?: return
 		val coerced = volume.coerceIn(0.0, 1.0)
 		playbackState.value = playbackState.value.copy(volume = coerced)
@@ -314,5 +327,21 @@ class FCastManager(
 
 		private fun IpAddr.V4.toIpv4Address(): String =
 			"${o1.toInt()}.${o2.toInt()}.${o3.toInt()}.${o4.toInt()}"
+
+		private fun PlaybackState.toCastStatus(): CastStatus = when (this) {
+			PlaybackState.PLAYING -> CastStatus.Playing
+			PlaybackState.PAUSED -> CastStatus.Paused
+			PlaybackState.BUFFERING -> CastStatus.Buffering
+			else -> CastStatus.Idle
+		}
+
+		private fun DeviceInfo.toCastDevice(): CastDevice = CastDevice(
+			id = name,
+			name = name,
+			protocol = when (protocol) {
+				ProtocolType.CHROMECAST -> "Chromecast"
+				ProtocolType.F_CAST -> "FCast"
+			}
+		)
 	}
 }

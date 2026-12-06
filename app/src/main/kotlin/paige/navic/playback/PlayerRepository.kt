@@ -32,8 +32,7 @@ import paige.navic.database.dao.AlbumDao
 import paige.navic.database.entity.QueueSong
 import paige.navic.database.entity.toDomainSong
 import paige.navic.database.entity.toQueueSong
-import paige.navic.domain.fcast.FCastConnectionState
-import paige.navic.domain.fcast.FCastManager
+import paige.navic.domain.cast.CastController
 import paige.navic.domain.manager.playback.AudioGainManager
 import paige.navic.domain.manager.session.DownloadManager
 import paige.navic.domain.manager.session.SessionManager
@@ -78,7 +77,7 @@ class PlayerRepository(
 	private val streamCacheManager: StreamCacheManager,
 	private val connectivityManager: ConnectivityManager,
 	private val playbackThread: PlaybackThread,
-	val fcastManager: FCastManager
+	val castController: CastController
 ) {
 	private val _uiState = MutableStateFlow(PlayerUiState())
 	val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -90,7 +89,7 @@ class PlayerRepository(
 		_pendingReplaceAction.asStateFlow()
 
 	val isCasting: Boolean
-		get() = fcastManager.connectionState.value is FCastConnectionState.Connected
+		get() = castController.isCasting
 
 	fun shouldConfirmQueueReplace(): Boolean =
 		queueRepository.state.value.size > 0 && uiState.value.isQueueModified
@@ -166,7 +165,7 @@ class PlayerRepository(
 		val seed = songs[index]
 		// the lazy seed-then-prepend flow makes the media session see an
 		// inconsistent timeline while a cast player is attached, so batch it
-		if (fcastManager.connectionState.value is FCastConnectionState.Connected) {
+		if (castController.isCasting) {
 			playNowInternal(songs, index)
 			return
 		}
@@ -382,6 +381,8 @@ class PlayerRepository(
 				count > 0 && queue.ids.size == count && queue.songs.size == count
 			}
 			isRestoring = false
+			// the restored items only carry a bare uri, fill in their metadata
+			controllerHandler?.refreshQueue()
 		}
 	}
 
@@ -849,7 +850,8 @@ class PlayerRepository(
 
 	fun next() = launch {
 		val controller = controller ?: return@launch
-		if (controller.hasNextMediaItem()) {
+		// under shuffle the timeline can't tell that this item still has successors
+		if (controller.hasNextMediaItem() || controller.shuffleModeEnabled) {
 			controller.seekToNextMediaItem()
 		} else if (controller.repeatMode == Player.REPEAT_MODE_ALL && controller.mediaItemCount > 0) {
 			controller.seekTo(0, 0L)
@@ -858,7 +860,9 @@ class PlayerRepository(
 
 	fun previous() = launch {
 		val controller = controller ?: return@launch
-		if (controller.hasPreviousMediaItem() && controller.currentPosition <= 3000) {
+		if (controller.currentPosition > 3000) {
+			controller.seekTo(0)
+		} else if (controller.hasPreviousMediaItem() || controller.shuffleModeEnabled) {
 			controller.seekToPreviousMediaItem()
 		} else {
 			controller.seekTo(0)

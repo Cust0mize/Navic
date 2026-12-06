@@ -318,25 +318,33 @@ class ExoControllerHandler(
 	}
 
 	private suspend fun resolveQueueSongs(mediaIds: List<String>) {
-		val unknown = mediaIds.withIndex()
-			.filter { (_, id) ->
-				queueRepository.songForId(id) == null && resolvingSongIds.add(id)
+		// a restored queue only carries a uri per item, so what still needs
+		// metadata is decided by the timeline, not by what the cache knows
+		val bare = withContext(playbackDispatcher) {
+			val count = controller.mediaItemCount
+			mediaIds.withIndex().filter { (index, id) ->
+				index in 0 until count &&
+					controller.getMediaItemAt(index).let {
+						it.mediaId == id && it.mediaMetadata.title == null
+					}
 			}
+		}
+		val unknown = bare.filter { (_, id) -> resolvingSongIds.add(id) }
 		if (unknown.isEmpty()) return
 
 		// resolve in chunks so the queue fills in while playback already started
 		unknown.chunked(RESOLVE_CHUNK_SIZE).forEach { chunk ->
 			val ids = chunk.map { it.value }
-			val songs = runCatching { songRepository.getQueueSongsByIds(ids) }
-				.onFailure { Logger.e("MediaPlayer", "failed to resolve songs", it) }
-				.getOrDefault(emptyList())
+			val missing = ids.filter { queueRepository.songForId(it) == null }
+			if (missing.isNotEmpty()) {
+				val songs = runCatching { songRepository.getQueueSongsByIds(missing) }
+					.onFailure { Logger.e("MediaPlayer", "failed to resolve songs", it) }
+					.getOrDefault(emptyList())
+				queueRepository.rememberSongs(songs)
+			}
 
 			resolvingSongIds.removeAll(ids.toSet())
 
-			if (songs.isEmpty()) return@forEach
-			queueRepository.rememberSongs(songs)
-
-			val songsById = songs.associateBy { it.id }
 			val pending = withContext(playbackDispatcher) {
 				val count = controller.mediaItemCount
 				// skip items that already carry metadata
@@ -348,7 +356,7 @@ class ExoControllerHandler(
 				}
 			}
 			val replacements = pending.mapNotNull { (index, id) ->
-				songsById[id]?.let { index to it.toMediaItem() }
+				queueRepository.songForId(id)?.let { index to it.toMediaItem() }
 			}
 
 			var i = 0
@@ -368,9 +376,6 @@ class ExoControllerHandler(
 			}
 
 			withContext(playbackDispatcher) {
-				songs.firstOrNull { it.id == controller.currentMediaItem?.mediaId }
-					?.let(queueRepository::rememberSong)
-
 				updatePlaybackState()
 			}
 		}

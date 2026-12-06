@@ -22,9 +22,11 @@ import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 import paige.navic.core.common.util.network.NoopTrustManager
 import paige.navic.discord.CoverArtUploadManager
+import paige.navic.domain.cast.CastController
+import paige.navic.domain.cast.LocalMediaServer
+import paige.navic.domain.dlna.DlnaManager
 import paige.navic.domain.download.DownloadProcessor
 import paige.navic.domain.fcast.FCastManager
-import paige.navic.domain.fcast.LocalMediaServer
 import paige.navic.domain.manager.playback.AudioGainManager
 import paige.navic.domain.manager.playback.EqualizerManager
 import paige.navic.domain.manager.playback.SleepTimerManager
@@ -152,6 +154,8 @@ val managerModule = module {
 	singleOf(::DownloadProcessor)
 	singleOf(::EqualizerManager)
 	singleOf(::FCastManager)
+	singleOf(::DlnaManager)
+	single { CastController(listOf(get<FCastManager>(), get<DlnaManager>())) }
 	singleOf(::LocalMediaServer)
 	singleOf(::LinkManager)
 	singleOf(::LogManager)

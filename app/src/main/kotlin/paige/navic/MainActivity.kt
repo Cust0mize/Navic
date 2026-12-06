@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -9,13 +9,9 @@ package paige.navic
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import org.koin.android.ext.android.getKoin
-import paige.navic.domain.fcast.FCastConnectionState
-import paige.navic.domain.fcast.FCastManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import paige.navic.util.withAppLocale
 
