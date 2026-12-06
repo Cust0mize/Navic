@@ -189,7 +189,7 @@ class DlnaManager(
 		}
 	}
 
-	override fun connect(device: CastDevice) {
+	override fun connect(device: CastDevice, password: String?) {
 		val renderer = renderers[device.id] ?: return
 		val previous = activeRenderer
 		activeRenderer = renderer.control

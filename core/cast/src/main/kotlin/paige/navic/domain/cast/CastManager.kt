@@ -11,12 +11,16 @@ import kotlinx.coroutines.flow.StateFlow
 data class CastDevice(
 	val id: String,
 	val name: String,
-	val protocol: String
+	val protocol: String,
+	val requiresPassword: Boolean = false
 )
 
 sealed interface CastConnectionState {
 	data object Disconnected : CastConnectionState
 	data class Connecting(val deviceId: String, val name: String) : CastConnectionState
+
+	// must keep the cast rather than fall back to the local one
+	data class AwaitingSecret(val deviceId: String, val name: String) : CastConnectionState
 	data class Connected(val deviceId: String, val name: String) : CastConnectionState
 	data class Error(val message: String) : CastConnectionState
 }
@@ -49,6 +53,12 @@ private fun uriParam(url: String, name: String): String? = url
 	?.substringAfter('=')
 	?.takeIf { it.isNotEmpty() }
 
+// in the picker as something that would then fail to play
+interface CastProbe {
+	fun start()
+	fun stop()
+}
+
 interface CastManager {
 	val devices: StateFlow<List<CastDevice>>
 	val connectionState: StateFlow<CastConnectionState>
@@ -57,7 +67,8 @@ interface CastManager {
 
 	fun startDiscovery()
 	fun stopDiscovery()
-	fun connect(device: CastDevice)
+	fun connect(device: CastDevice, password: String? = null)
+	fun hasSavedPassword(device: CastDevice): Boolean = false
 	fun disconnect()
 
 	suspend fun playUrl(

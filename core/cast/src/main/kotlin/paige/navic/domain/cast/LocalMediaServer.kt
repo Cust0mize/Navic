@@ -53,6 +53,9 @@ import kotlin.math.roundToInt
 // dlna thumbnail profile is 160x160 max, so ask for a little supersampling
 private const val DLNA_ARTWORK_SIZE = 320
 private const val DLNA_ARTWORK_MAX = 160
+
+// airplay draws the cover full screen, so it asks for a larger one
+private const val MAX_ARTWORK_MAX = 1024
 private const val DLNA_ARTWORK_QUALITY = 85
 
 @OptIn(UnstableApi::class)
@@ -231,7 +234,7 @@ class LocalMediaServer(
 				when (request.path) {
 					"/stream" -> handleStream(request.param("id"), request.range, response)
 					"/radio" -> handleRadio(request.param("url"), request.range, response)
-					"/cover" -> handleCover(request.param("url"), response)
+					"/cover" -> handleCover(request.param("url"), request.param("size"), response)
 					else -> response.notFound("Not Found")
 				}
 			}
@@ -531,17 +534,20 @@ class LocalMediaServer(
 		}
 	}
 
-	private suspend fun handleCover(coverId: String?, response: Response) {
+	private suspend fun handleCover(coverId: String?, requestedSize: String?, response: Response) {
 		if (coverId.isNullOrEmpty()) return response.badRequest("Missing id")
 
+		val target = requestedSize?.toIntOrNull()?.coerceIn(DLNA_ARTWORK_MAX, MAX_ARTWORK_MAX)
+			?: DLNA_ARTWORK_MAX
 		val bytes = runCatching {
-			sessionManager.provider.getCoverArt(coverId, size = DLNA_ARTWORK_SIZE.toString())
+			sessionManager.provider.getCoverArt(
+				coverId,
+				size = maxOf(DLNA_ARTWORK_SIZE, target).toString()
+			)
 		}.getOrNull()
 		if (bytes == null || bytes.isEmpty()) return response.notFound("Cover not found")
 
-		// the didl advertises JPEG_TN, so hand the renderer bytes that actually
-		// match it instead of a possibly huge png
-		val thumbnail = runCatching { bytes.toDlnaThumbnail() }.getOrNull()
+		val thumbnail = runCatching { bytes.toDlnaThumbnail(target) }.getOrNull()
 		if (thumbnail != null) {
 			response.send(
 				status = "200 OK",
@@ -558,15 +564,15 @@ class LocalMediaServer(
 		}
 	}
 
-	private fun ByteArray.toDlnaThumbnail(): ByteArray? {
+	private fun ByteArray.toDlnaThumbnail(target: Int = DLNA_ARTWORK_MAX): ByteArray? {
 		val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
 		BitmapFactory.decodeByteArray(this, 0, size, bounds)
 		if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
 		var sample = 1
 		while (
-			bounds.outWidth / (sample * 2) >= DLNA_ARTWORK_MAX ||
-			bounds.outHeight / (sample * 2) >= DLNA_ARTWORK_MAX
+			bounds.outWidth / (sample * 2) >= target ||
+			bounds.outHeight / (sample * 2) >= target
 		) {
 			sample *= 2
 		}
@@ -577,7 +583,7 @@ class LocalMediaServer(
 			size,
 			BitmapFactory.Options().apply { inSampleSize = sample }
 		) ?: return null
-		val scale = DLNA_ARTWORK_MAX.toFloat() / maxOf(bitmap.width, bitmap.height)
+		val scale = target.toFloat() / maxOf(bitmap.width, bitmap.height)
 		val scaled = if (scale < 1f) {
 			bitmap.scale(
 				(bitmap.width * scale).roundToInt().coerceAtLeast(1),

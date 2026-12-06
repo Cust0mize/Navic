@@ -23,7 +23,8 @@ import kotlinx.coroutines.flow.stateIn
  * of the app only deals with one device list and one connection.
  */
 class CastController(
-	private val managers: List<CastManager>
+	private val managers: List<CastManager>,
+	private val probes: List<CastProbe> = emptyList()
 ) {
 	private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 	private val activeManager = MutableStateFlow<CastManager?>(null)
@@ -49,11 +50,17 @@ class CastController(
 	val preferredLocalAddress: String?
 		get() = activeManager.value?.preferredLocalAddress
 
-	fun startDiscovery() = managers.forEach { it.startDiscovery() }
+	fun startDiscovery() {
+		managers.forEach { it.startDiscovery() }
+		probes.forEach { it.start() }
+	}
 
-	fun stopDiscovery() = managers.forEach { it.stopDiscovery() }
+	fun stopDiscovery() {
+		managers.forEach { it.stopDiscovery() }
+		probes.forEach { it.stop() }
+	}
 
-	fun connect(device: CastDevice) {
+	fun connect(device: CastDevice, password: String? = null) {
 		val manager = managers.firstOrNull { manager ->
 			manager.devices.value.any { it.id == device.id }
 		} ?: return
@@ -61,9 +68,13 @@ class CastController(
 		managers.forEach { if (it !== manager) it.disconnect() }
 		// connect first so the state flow never exposes a stale disconnected
 		// state for the new manager, which would stop the local player
-		manager.connect(device)
+		manager.connect(device, password)
 		activeManager.value = manager
 	}
+
+	fun hasSavedPassword(device: CastDevice): Boolean = managers
+		.firstOrNull { manager -> manager.devices.value.any { it.id == device.id } }
+		?.hasSavedPassword(device) == true
 
 	fun disconnect() {
 		activeManager.value?.disconnect()

@@ -141,7 +141,7 @@ class FCastManager(
 		}
 	}
 
-	override fun connect(device: CastDevice) {
+	override fun connect(device: CastDevice, password: String?) {
 		val deviceInfo = deviceInfos[device.id] ?: return
 		connectToDevice(deviceInfo)
 	}

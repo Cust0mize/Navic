@@ -24,6 +24,8 @@ dependencies {
 	implementation(libs.androidx.core.ktx)
 	implementation(libs.androidx.media3.common)
 	implementation(libs.androidx.media3.datasource.okhttp)
+	implementation(libs.androidx.media3.exoplayer)
+	implementation(libs.androidx.media3.decoder.ffmpeg)
 	implementation(libs.fcast.sender) {
 		exclude(group = "net.java.dev.jna")
 	}

@@ -23,6 +23,7 @@ import org.koin.dsl.module
 import paige.navic.R
 import paige.navic.core.common.util.network.NoopTrustManager
 import paige.navic.discord.CoverArtUploadManager
+import paige.navic.domain.airplay.AirPlay2Manager
 import paige.navic.domain.cast.CastController
 import paige.navic.domain.cast.LocalMediaServer
 import paige.navic.domain.dlna.DlnaManager
@@ -49,6 +50,7 @@ import paige.navic.domain.manager.ui.LogManager
 import paige.navic.domain.manager.ui.ShareManager
 import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.media.CoverArtCache
+import paige.navic.domain.raop.RaopManager
 import paige.navic.domain.server.MultipleMusicProviderFactory
 import paige.navic.domain.server.MusicProviderFactory
 import paige.navic.domain.server.RemoteMusicServerFactory
@@ -164,7 +166,18 @@ val managerModule = module {
 	singleOf(::EqualizerManager)
 	singleOf(::FCastManager)
 	singleOf(::DlnaManager)
-	single { CastController(listOf(get<FCastManager>(), get<DlnaManager>())) }
+	singleOf(::RaopManager)
+	singleOf(::AirPlay2Manager)
+	single {
+		CastController(
+			managers = listOf(
+				get<FCastManager>(),
+				get<DlnaManager>(),
+				get<RaopManager>(),
+				get<AirPlay2Manager>()
+			)
+		)
+	}
 	singleOf(::LocalMediaServer)
 	singleOf(::LinkManager)
 	singleOf(::LogManager)

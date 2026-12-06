@@ -82,6 +82,16 @@ class RoutingPlayer(
 						localPlayer.pause()
 						notifyStateChanged()
 					}
+					is CastConnectionState.Error -> {
+						val index = castPlayer.currentMediaItemIndex
+						if (index in 0 until localPlayer.mediaItemCount) {
+							localPlayer.seekTo(index, castPlayer.currentPosition)
+						}
+						val resume = castPlayer.playWhenReady
+						castPlayer.stop()
+						if (resume) localPlayer.play()
+						notifyStateChanged()
+					}
 					else -> {}
 				}
 			}

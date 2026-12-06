@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -25,6 +26,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
@@ -34,12 +36,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -51,6 +55,7 @@ import paige.navic.core.ui.component.SegmentedListItemDefaults
 import paige.navic.core.ui.component.dialog.FormDialog
 import paige.navic.domain.cast.CastConnectionState
 import paige.navic.domain.cast.CastController
+import paige.navic.domain.cast.CastDevice
 import paige.navic.domain.manager.runtime.PermissionManager
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Cast
@@ -58,6 +63,11 @@ import paige.navic.icons.outlined.Error
 import paige.navic.icons.outlined.VolumeUp
 import paige.navic.ui.component.sheet.ModalBottomSheet
 import paige.navic.ui.screen.nowPlaying.component.controls.VolumeSlider
+
+/** whether a connection error is the transport asking for a code or password */
+private fun CastConnectionState.Error.asksForSecret(): Boolean =
+	message.startsWith("Enter the code", ignoreCase = true) ||
+			message.contains("requires a password", ignoreCase = true)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,6 +81,26 @@ fun CastSheet(
 
 	val permissionManager = koinInject<PermissionManager>()
 	var localNetworkDenied by rememberSaveable { mutableStateOf(false) }
+	var passwordDevice by remember { mutableStateOf<CastDevice?>(null) }
+	var selectedDevice by remember { mutableStateOf<CastDevice?>(null) }
+	var receiverPassword by remember { mutableStateOf("") }
+
+	LaunchedEffect(connectionState) {
+		val awaiting = connectionState as? CastConnectionState.AwaitingSecret
+		if (awaiting != null) {
+			selectedDevice =
+				discoveredDevices.firstOrNull { it.id == awaiting.deviceId } ?: selectedDevice
+			passwordDevice = selectedDevice
+			receiverPassword = ""
+			return@LaunchedEffect
+		}
+		val error = connectionState as? CastConnectionState.Error
+		val selected = selectedDevice
+		if (error != null && selected != null && error.asksForSecret()) {
+			passwordDevice = selected
+			receiverPassword = ""
+		}
+	}
 
 	LaunchedEffect(Unit) {
 		if (!permissionManager.requestLocalNetworkPermission()) {
@@ -129,6 +159,50 @@ fun CastSheet(
 			}
 		)
 		return
+	}
+
+	passwordDevice?.let { device ->
+		FormDialog(
+			onDismissRequest = {
+				passwordDevice = null
+				receiverPassword = ""
+			},
+			title = { Text(stringResource(R.string.title_cast_password)) },
+			content = {
+				Text(stringResource(R.string.subtitle_cast_password, device.name))
+				OutlinedTextField(
+					value = receiverPassword,
+					onValueChange = { receiverPassword = it },
+					modifier = Modifier.fillMaxWidth(),
+					label = { Text(stringResource(R.string.option_account_password)) },
+					singleLine = true,
+					keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+				)
+			},
+			buttons = {
+				SegmentedListButton(
+					modifier = Modifier.fillMaxWidth(),
+					enabled = receiverPassword.isNotEmpty(),
+					onClick = {
+						selectedDevice = device
+						passwordDevice = null
+						castController.connect(device, receiverPassword)
+						receiverPassword = ""
+					}
+				) {
+					Text(stringResource(R.string.action_connect))
+				}
+				SegmentedListButton(
+					modifier = Modifier.fillMaxWidth(),
+					onClick = {
+						passwordDevice = null
+						receiverPassword = ""
+					}
+				) {
+					Text(stringResource(R.string.action_cancel))
+				}
+			}
+		)
 	}
 
 	ModalBottomSheet(
@@ -190,6 +264,14 @@ fun CastSheet(
 				}
 			}
 
+			(connectionState as? CastConnectionState.Error)?.let { error ->
+				SegmentedListItem(
+					content = { Text(error.message) },
+					leadingContent = { Icon(Icons.Outlined.Error, null) },
+					colors = SegmentedListItemDefaults.segmentedTonalColors()
+				)
+			}
+
 			LazyColumn(
 				modifier = Modifier
 					.fillMaxWidth()
@@ -213,7 +295,11 @@ fun CastSheet(
 								)
 							}
 						},
-						onClick = { castController.connect(device) },
+						onClick = {
+							selectedDevice = device
+							// its pairing; prompting here would skip that
+							castController.connect(device)
+						},
 						colors = SegmentedListItemDefaults.segmentedColors(
 							containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
 						),
