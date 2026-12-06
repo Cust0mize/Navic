@@ -15,6 +15,8 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
+private const val NOW_PLAYING_UPDATED_ACTION_SUFFIX = ".NOW_PLAYING_UPDATED"
+
 /**
  * Base receiver class which widgets' receivers will inherit from. Used with `NowPlayingWidget`
  */
@@ -28,6 +30,8 @@ abstract class NowPlayingReceiver : GlanceAppWidgetReceiver() {
 
 	override fun onReceive(context: Context, intent: Intent) {
 		super.onReceive(context, intent)
+
+		if (intent.action != "${context.packageName}$NOW_PLAYING_UPDATED_ACTION_SUFFIX") return
 
 		val isLoading = intent.getBooleanExtra("isLoading", false)
 		val isPlaying = intent.getBooleanExtra("isPlaying", false)

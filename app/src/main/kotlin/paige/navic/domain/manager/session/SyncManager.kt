@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import paige.navic.R
 import paige.navic.core.common.util.Logger
 import paige.navic.database.dao.AlbumDao
+import paige.navic.database.dao.PendingScrobbleDao
 import paige.navic.database.dao.SyncActionDao
 import paige.navic.database.entity.SyncActionEntity
 import paige.navic.database.entity.SyncActionType
@@ -94,6 +95,7 @@ class SyncManager(
 	context: Context,
 	private val syncDao: SyncActionDao,
 	private val albumDao: AlbumDao,
+	private val pendingScrobbleDao: PendingScrobbleDao,
 	private val sessionManager: SessionManager,
 	private val accountSettings: AccountSettings,
 ) : SyncActionQueue {
@@ -318,7 +320,7 @@ class SyncManager(
 
 	private fun schedulePendingActions() {
 		scope.launch {
-			if (syncDao.getPendingActions().isNotEmpty()) {
+			if (syncDao.getPendingActions().isNotEmpty() || pendingScrobbleDao.count() > 0) {
 				scheduleActionWorker()
 			}
 		}

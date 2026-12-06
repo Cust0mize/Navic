@@ -19,6 +19,9 @@ interface PendingScrobbleDao {
 	@Query("SELECT * FROM PendingScrobbleEntity ORDER BY id ASC")
 	suspend fun getAll(): List<PendingScrobbleEntity>
 
+	@Query("SELECT COUNT(*) FROM PendingScrobbleEntity")
+	suspend fun count(): Int
+
 	@Query("DELETE FROM PendingScrobbleEntity WHERE id IN (:ids)")
 	suspend fun remove(ids: List<Int>)
 

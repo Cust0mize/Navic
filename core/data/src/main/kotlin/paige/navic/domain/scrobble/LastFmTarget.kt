@@ -97,17 +97,21 @@ class LastFmTarget(
 	}
 
 	private suspend fun call(method: String, params: Map<String, String>): JsonObject {
-		val unsigned = params + mapOf(
-			"api_key" to apiKey,
-			"method" to method
-		)
+		val sessionKey = if (method.startsWith("auth.")) {
+			null
+		} else {
+			preferenceManager.lastFmSessionKey.takeIf { it.isNotBlank() }
+		}
+		val unsigned = buildMap {
+			putAll(params)
+			put("api_key", apiKey)
+			put("method", method)
+			sessionKey?.let { put("sk", it) }
+		}
 		val signed = buildMap {
 			putAll(unsigned)
 			put("api_sig", LastFmSigner.signature(unsigned, apiSecret))
 			put("format", "json")
-			preferenceManager.lastFmSessionKey
-				.takeIf { it.isNotBlank() }
-				?.let { put("sk", it) }
 		}
 		val body = client.post(ENDPOINT) {
 			contentType(ContentType.Application.FormUrlEncoded)

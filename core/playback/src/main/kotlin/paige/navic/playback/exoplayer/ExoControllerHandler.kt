@@ -486,6 +486,7 @@ class ExoControllerHandler(
 		updateCurrentSong(mediaItem)
 		skipUnavailableSong()
 		requestAutoFill()
+		updatePlaybackState()
 	}
 
 	override fun onIsPlayingChanged(isPlaying: Boolean) {
