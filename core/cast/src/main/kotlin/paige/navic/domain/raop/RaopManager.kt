@@ -7,6 +7,9 @@
 package paige.navic.domain.raop
 
 import android.content.Context
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -23,6 +26,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -40,7 +44,10 @@ import java.util.concurrent.CancellationException
 class RaopManager(
 	private val context: Context
 ) : CastManager {
-	private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+	private val playerThread = HandlerThread("RaopPlayer").apply { start() }
+	private val playerHandler = Handler(playerThread.looper)
+	private val playerDispatcher = Handler(playerThread.looper).asCoroutineDispatcher()
+	private val scope = CoroutineScope(playerDispatcher + SupervisorJob())
 	private val discovery = RaopDiscovery(context)
 	private val credentialStore = RaopCredentialStore(context)
 	private val receiversById = mutableMapOf<String, RaopReceiver>()
@@ -102,6 +109,10 @@ class RaopManager(
 				}
 			}
 		}
+	}
+
+	private fun onPlayer(block: () -> Unit) {
+		if (Looper.myLooper() == playerThread.looper) block() else playerHandler.post(block)
 	}
 
 	override fun startDiscovery() = discovery.start()
@@ -187,7 +198,7 @@ class RaopManager(
 			} else {
 				null
 			}
-			withContext(Dispatchers.Main.immediate) {
+			onPlayer {
 				exo.setMediaItem(
 					MediaItem.Builder()
 						.setUri(url)
@@ -199,7 +210,7 @@ class RaopManager(
 			}
 			val format = streamFormat ?: withTimeout(FORMAT_TIMEOUT_MS) { formatWaiter!!.await() }
 			withContext(Dispatchers.IO) { nextStream.start(format, currentVolume) }
-			withContext(Dispatchers.Main.immediate) {
+			onPlayer {
 				exo.playWhenReady = true
 			}
 		} catch (error: CancellationException) {
@@ -241,7 +252,7 @@ class RaopManager(
 	override fun pause() {
 		scope.launch {
 			streamMutex.withLock {
-				player?.pause()
+				onPlayer { player?.pause() }
 				closeStream()
 				updatePlaybackState(CastStatus.Paused)
 			}
@@ -251,8 +262,8 @@ class RaopManager(
 	override fun stop() {
 		scope.launch {
 			streamMutex.withLock {
-				player?.pause()
-				player?.seekTo(0)
+				onPlayer { player?.pause() }
+				onPlayer { player?.seekTo(0) }
 				closeStream()
 				updatePlaybackState(CastStatus.Idle)
 			}
@@ -332,11 +343,13 @@ class RaopManager(
 	private val playerListener = object : Player.Listener {
 		override fun onPlaybackStateChanged(state: Int) {
 			if (state == Player.STATE_ENDED) {
-				playbackState.value = playbackState.value.copy(
-					status = CastStatus.Idle,
-					positionSeconds = player?.duration?.coerceAtLeast(0L)?.div(1000.0) ?: 0.0,
-					completionCount = playbackState.value.completionCount + 1
-				)
+				onPlayer {
+					playbackState.value = playbackState.value.copy(
+						status = CastStatus.Idle,
+						positionSeconds = player?.duration?.coerceAtLeast(0L)?.div(1000.0) ?: 0.0,
+						completionCount = playbackState.value.completionCount + 1
+					)
+				}
 				scope.launch { streamMutex.withLock { closeStream() } }
 			} else {
 				publishPlayerState()
@@ -399,7 +412,7 @@ class RaopManager(
 		Log.w(TAG, "RAOP playback failed", error)
 		if (error is RaopAuthenticationException) credentialStore.remove(selected.id)
 		closeStream()
-		player?.pause()
+		onPlayer { player?.pause() }
 		connectionState.value = CastConnectionState.Error(
 			error.message ?: "AirPlay playback failed"
 		)
@@ -407,35 +420,39 @@ class RaopManager(
 	}
 
 	private fun publishPlayerState() {
-		val exo = player ?: return
-		val status = when (exo.playbackState) {
-			Player.STATE_BUFFERING -> CastStatus.Buffering
-			Player.STATE_READY -> if (exo.isPlaying) CastStatus.Playing else CastStatus.Paused
-			else -> CastStatus.Idle
+		onPlayer {
+			val exo = player ?: return@onPlayer
+			val status = when (exo.playbackState) {
+				Player.STATE_BUFFERING -> CastStatus.Buffering
+				Player.STATE_READY -> if (exo.isPlaying) CastStatus.Playing else CastStatus.Paused
+				else -> CastStatus.Idle
+			}
+			playbackState.value = playbackState.value.copy(
+				status = status,
+				positionSeconds = exo.currentPosition.coerceAtLeast(0L) / 1000.0,
+				durationSeconds = exo.duration.takeIf { it >= 0L }?.div(1000.0) ?: 0.0,
+				volume = currentVolume
+			)
 		}
-		playbackState.value = playbackState.value.copy(
-			status = status,
-			positionSeconds = exo.currentPosition.coerceAtLeast(0L) / 1000.0,
-			durationSeconds = exo.duration.takeIf { it >= 0L }?.div(1000.0) ?: 0.0,
-			volume = currentVolume
-		)
 	}
 
 	private fun updatePlaybackState(status: CastStatus) {
-		val exo = player
-		playbackState.value = playbackState.value.copy(
-			status = status,
-			positionSeconds = exo?.currentPosition?.coerceAtLeast(0L)?.div(1000.0) ?: 0.0,
-			durationSeconds = exo?.duration?.takeIf { it >= 0L }?.div(1000.0) ?: 0.0,
-			volume = currentVolume
-		)
+		onPlayer {
+			val exo = player
+			playbackState.value = playbackState.value.copy(
+				status = status,
+				positionSeconds = exo?.currentPosition?.coerceAtLeast(0L)?.div(1000.0) ?: 0.0,
+				durationSeconds = exo?.duration?.takeIf { it >= 0L }?.div(1000.0) ?: 0.0,
+				volume = currentVolume
+			)
+		}
 	}
 
 	private suspend fun resetPlayback() {
 		closeStream()
 		val oldPlayer = player
 		player = null
-		if (oldPlayer != null) withContext(Dispatchers.Main.immediate) {
+		if (oldPlayer != null) onPlayer {
 			oldPlayer.removeListener(playerListener)
 			oldPlayer.release()
 		}
