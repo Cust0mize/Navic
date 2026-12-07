@@ -12,6 +12,7 @@ import android.net.nsd.NsdServiceInfo
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import paige.navic.domain.cast.NsdServiceResolver
 import java.nio.charset.StandardCharsets
 
 internal class RaopDiscovery(context: Context) {
@@ -93,36 +94,45 @@ internal class RaopDiscovery(context: Context) {
 		resolving = currentGeneration to serviceName
 
 		try {
-			nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
-				override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-					Log.w(TAG, "RAOP resolve failed ($errorCode): ${serviceInfo.serviceName}")
-					if (!finishResolve(currentGeneration, serviceName)) return
-					visibleServices.remove(serviceName)
-					resolveNext(currentGeneration)
-				}
-
-				override fun onServiceResolved(resolved: NsdServiceInfo) {
-					if (!finishResolve(currentGeneration, serviceName)) return
-					if (serviceName in visibleServices) {
-						val properties = resolved.attributes.mapKeys { (key, _) -> key.lowercase() }
-							.mapValues { (_, value) -> String(value, StandardCharsets.UTF_8) }
-						RaopProtocol.parseReceiver(
-							serviceName = resolved.serviceName,
-							host = resolved.host?.hostAddress,
-							port = resolved.port,
-							properties = properties
-						)?.let { receiver ->
-							Log.i(
-								TAG,
-								"Resolved RAOP receiver ${receiver.name} at ${receiver.host}:${receiver.port}"
-							)
-							receiversByService[serviceName] = receiver
-							publishReceivers()
-						}
+			NsdServiceResolver.resolve(
+				nsdManager = nsdManager,
+				serviceInfo = serviceInfo,
+				onFailed = { errorCode ->
+					Log.w(TAG, "RAOP resolve failed ($errorCode): $serviceName")
+					if (finishResolve(currentGeneration, serviceName)) {
+						visibleServices.remove(serviceName)
+						resolveNext(currentGeneration)
 					}
-					resolveNext(currentGeneration)
+				},
+				onResolved = { resolved ->
+					if (finishResolve(currentGeneration, serviceName)) {
+						if (serviceName in visibleServices) {
+							val properties =
+								resolved.attributes.mapKeys { (key, _) -> key.lowercase() }
+									.mapValues { (_, value) ->
+										String(
+											value,
+											StandardCharsets.UTF_8
+										)
+									}
+							RaopProtocol.parseReceiver(
+								serviceName = resolved.serviceName,
+								host = NsdServiceResolver.addressOf(resolved),
+								port = resolved.port,
+								properties = properties
+							)?.let { receiver ->
+								Log.i(
+									TAG,
+									"Resolved RAOP receiver ${receiver.name} at ${receiver.host}:${receiver.port}"
+								)
+								receiversByService[serviceName] = receiver
+								publishReceivers()
+							}
+						}
+						resolveNext(currentGeneration)
+					}
 				}
-			})
+			)
 		} catch (error: Exception) {
 			Log.w(TAG, "Could not resolve RAOP service $serviceName", error)
 			if (finishResolve(currentGeneration, serviceName)) {

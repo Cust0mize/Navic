@@ -17,13 +17,50 @@ internal data class AirPlayHttpResponse(
 	val status: Int,
 	val headers: Map<String, String>,
 	val body: ByteArray
-)
+) {
+	override fun equals(other: Any?): Boolean {
+		if (this === other) return true
+		if (javaClass != other?.javaClass) return false
+
+		other as AirPlayHttpResponse
+
+		if (status != other.status) return false
+		if (headers != other.headers) return false
+		if (!body.contentEquals(other.body)) return false
+
+		return true
+	}
+
+	override fun hashCode(): Int {
+		var result = status
+		result = 31 * result + headers.hashCode()
+		result = 31 * result + body.contentHashCode()
+		return result
+	}
+}
 
 internal data class AirPlayRequest(
 	val headers: Map<String, String>,
 	val body: ByteArray
 ) {
 	operator fun get(name: String): String? = headers[name]
+	override fun equals(other: Any?): Boolean {
+		if (this === other) return true
+		if (javaClass != other?.javaClass) return false
+
+		other as AirPlayRequest
+
+		if (headers != other.headers) return false
+		if (!body.contentEquals(other.body)) return false
+
+		return true
+	}
+
+	override fun hashCode(): Int {
+		var result = headers.hashCode()
+		result = 31 * result + body.contentHashCode()
+		return result
+	}
 }
 
 internal interface AirPlayChannel : AutoCloseable {
@@ -100,18 +137,6 @@ internal object AirPlayHttp {
 		return AirPlayHttpResponse(status, headers, body)
 	}
 
-	private fun readToEnd(input: InputStream): ByteArray {
-		val out = ArrayList<Byte>()
-		val buffer = ByteArray(4096)
-		while (true) {
-			val read = input.read(buffer)
-			if (read < 0) break
-			for (index in 0 until read) out.add(buffer[index])
-			if (out.size > MAX_BODY_BYTES) throw AirPlayProtocolFailure("the receiver sent an oversized body")
-		}
-		return out.toByteArray()
-	}
-
 	fun readRequest(input: InputStream): AirPlayRequest? {
 		val head = runCatching { readHead(input) }.getOrNull() ?: return null
 		val lines = String(head, StandardCharsets.ISO_8859_1).split("\r\n")
@@ -141,9 +166,9 @@ internal object AirPlayHttp {
 			val next = input.read()
 			if (next < 0) throw EOFException("the receiver closed before its headers ended")
 			bytes.add(next.toByte())
-			matched = when {
-				next == HEADER_END[matched].toInt() -> matched + 1
-				next == HEADER_END[0].toInt() -> 1
+			matched = when (next) {
+				HEADER_END[matched].toInt() -> matched + 1
+				HEADER_END[0].toInt() -> 1
 				else -> 0
 			}
 			if (matched == HEADER_END.size) return bytes.dropLast(HEADER_END.size).toByteArray()

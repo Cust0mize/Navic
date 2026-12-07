@@ -16,6 +16,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import paige.navic.domain.airplay.AirPlayAlac
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -68,6 +69,7 @@ internal class RaopStreamSession(
 
 	fun start(format: AudioProcessor.AudioFormat, volume: Double) {
 		if (started) return
+		pendingAudio = ByteArray(FRAMES_PER_PACKET * format.channelCount * 2)
 		started = true
 		audioFormat = format
 		val encryptionTypes = receiver.properties["et"]
@@ -77,7 +79,7 @@ internal class RaopStreamSession(
 			throw RaopProtocolException("Receiver does not advertise unencrypted RAOP audio")
 		}
 
-		val client = RaopRtspClient(receiver.host, sessionId)
+		val client = RaopRtspClient(receiver.host, receiver.port, sessionId)
 		rtsp = client
 		val localAddress = InetAddress.getByName(client.open())
 		receiverAddress = InetAddress.getByName(receiver.host)
@@ -99,7 +101,6 @@ internal class RaopStreamSession(
 			password = password
 		)
 		ports = streamPorts
-		pendingAudio = ByteArray(FRAMES_PER_PACKET * format.channelCount * 2)
 		onAuthenticated(client.passwordAuthenticated)
 
 		val nowNtp = RaopProtocol.ntp(System.currentTimeMillis())
@@ -134,14 +135,14 @@ internal class RaopStreamSession(
 	fun enqueuePcm(data: java.nio.ByteBuffer) {
 		val format = audioFormat ?: return
 		if (failed || !started) return
+		if (pendingAudio.size < 2) return
 		val source = data.duplicate()
 		while (source.remaining() >= 2) {
-			val low = source.get()
-			val high = source.get()
-			pendingAudio[pendingPacketPosition++] = high
-			pendingAudio[pendingPacketPosition++] = low
+			pendingAudio[pendingPacketPosition++] = source.get()
+			pendingAudio[pendingPacketPosition++] = source.get()
 			if (pendingPacketPosition == pendingAudio.size) {
-				if (audioQueue.trySend(pendingAudio).isFailure) {
+				val frame = AirPlayAlac.frame(pendingAudio, 0, FRAMES_PER_PACKET)
+				if (audioQueue.trySend(frame).isFailure) {
 					failed = true
 					onError(RaopProtocolException("RAOP audio sender fell behind"))
 					return

@@ -49,6 +49,7 @@ internal data class RaopRtspResponse(
 
 internal class RaopRtspClient(
 	private val host: String,
+	private val port: Int,
 	private val sessionId: Long
 ) : AutoCloseable {
 	private var socket: Socket? = null
@@ -61,10 +62,11 @@ internal class RaopRtspClient(
 
 	fun open(): String {
 		if (socket?.isConnected == true && socket?.isClosed == false) return localAddress!!
+		val address = InetSocketAddress(InetAddress.getByName(host), port)
 		val connection = Socket().apply {
 			tcpNoDelay = true
 			soTimeout = SOCKET_TIMEOUT_MS
-			connect(InetSocketAddress(InetAddress.getByName(host), port), SOCKET_TIMEOUT_MS)
+			connect(address, SOCKET_TIMEOUT_MS)
 		}
 		socket = connection
 		input = connection.getInputStream()

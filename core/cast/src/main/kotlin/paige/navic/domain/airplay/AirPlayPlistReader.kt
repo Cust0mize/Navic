@@ -22,8 +22,8 @@ internal object AirPlayPlistReader {
 		val topObject = readLong(bytes, trailer + 16)
 		val offsetTable = readLong(bytes, trailer + 24)
 		if (offsetSize !in 1..8 || refSize !in 1..8) return null
-		if (objectCount <= 0 || objectCount > MAX_OBJECTS) return null
-		if (offsetTable < 8 || offsetTable >= trailer) return null
+		if (objectCount !in 1..MAX_OBJECTS) return null
+		if (offsetTable !in 8..<trailer) return null
 
 		val offsets = LongArray(objectCount.toInt()) { index ->
 			readSized(bytes, (offsetTable + index * offsetSize).toInt(), offsetSize)
@@ -54,9 +54,7 @@ internal object AirPlayPlistReader {
 					else -> null
 				}
 
-				0x10 -> readSized(bytes, cursor, 1 shl info).let { value ->
-					value
-				}
+				0x10 -> readSized(bytes, cursor, 1 shl info)
 
 				0x20 -> when (1 shl info) {
 					4 -> Float.fromBits(readSized(bytes, cursor, 4).toInt()).toDouble()

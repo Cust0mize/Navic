@@ -14,6 +14,7 @@ import javax.crypto.spec.SecretKeySpec
 
 internal object AirPlayCrypto {
 	private val P = BigInteger.ONE.shiftLeft(255).subtract(BigInteger.valueOf(19))
+	private val TWO = BigInteger.valueOf(2)
 	private val A24 = BigInteger.valueOf(121_665)
 	private val P1305 = BigInteger.ONE.shiftLeft(130).subtract(BigInteger.valueOf(5))
 	private val MASK128 = BigInteger.ONE.shiftLeft(128).subtract(BigInteger.ONE)
@@ -61,7 +62,7 @@ internal object AirPlayCrypto {
 			x2 = x3
 			z2 = z3
 		}
-		return encodeU(x2.multiply(z2.modPow(P.subtract(BigInteger.TWO), P)).mod(P))
+		return encodeU(x2.multiply(z2.modPow(P.subtract(TWO), P)).mod(P))
 	}
 
 	fun sha512(vararg data: ByteArray): ByteArray {

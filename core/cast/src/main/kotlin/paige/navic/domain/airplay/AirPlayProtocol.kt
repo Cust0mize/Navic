@@ -92,16 +92,10 @@ internal data class AirPlayReceiver(
 
 internal enum class AirPlayAudioSupport {
 	Supported,
-
 	NeedsPin,
-
 	NeedsPassword,
-
 	AccessRestricted,
-
 	NoTransientPairing,
-
 	NoAudio,
-
 	Unknown
 }

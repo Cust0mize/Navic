@@ -75,7 +75,7 @@ internal object RaopProtocol {
 			|c=IN $remoteType $remoteIp
 			|t=0 0
 			|m=audio 0 RTP/AVP 96
-			|a=rtpmap:96 L16/$sampleRate/$channels
+			|a=rtpmap:96 AppleLossless
 			|a=fmtp:96 $FRAMES_PER_PACKET 0 ${bytesPerChannel * 8} 40 10 14 $channels 255 0 0 $sampleRate
 			|
 		""".trimMargin().replace("\n", "\r\n")

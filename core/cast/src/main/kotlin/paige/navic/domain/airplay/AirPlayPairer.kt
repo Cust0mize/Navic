@@ -10,7 +10,27 @@ internal data class AirPlayPairingKeys(
 	val controlWriteKey: ByteArray,
 	val controlReadKey: ByteArray,
 	val sessionKey: ByteArray
-)
+) {
+	override fun equals(other: Any?): Boolean {
+		if (this === other) return true
+		if (javaClass != other?.javaClass) return false
+
+		other as AirPlayPairingKeys
+
+		if (!controlWriteKey.contentEquals(other.controlWriteKey)) return false
+		if (!controlReadKey.contentEquals(other.controlReadKey)) return false
+		if (!sessionKey.contentEquals(other.sessionKey)) return false
+
+		return true
+	}
+
+	override fun hashCode(): Int {
+		var result = controlWriteKey.contentHashCode()
+		result = 31 * result + controlReadKey.contentHashCode()
+		result = 31 * result + sessionKey.contentHashCode()
+		return result
+	}
+}
 
 internal class AirPlayPairer(
 	private val channel: AirPlayChannel,

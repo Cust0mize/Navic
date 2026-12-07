@@ -88,7 +88,12 @@ internal class AirPlayEventChannel(
 
 		val volume = (message["volume"] as? Number)?.toDouble()
 		if (volume != null && (value == "dvlc" || type == "volumeChanged")) {
-			onVolume(volume.coerceIn(0.0, 1.0))
+			onVolume(
+				if (volume < 0.0) AirPlayVolume.fromDecibels(volume) else volume.coerceIn(
+					0.0,
+					1.0
+				)
+			)
 			return
 		}
 

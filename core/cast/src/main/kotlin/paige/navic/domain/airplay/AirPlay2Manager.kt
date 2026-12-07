@@ -20,24 +20,21 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.RenderersFactory
-import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
-import androidx.media3.exoplayer.metadata.MetadataOutput
 import androidx.media3.exoplayer.metadata.MetadataRenderer
-import androidx.media3.exoplayer.text.TextOutput
-import androidx.media3.exoplayer.video.VideoRendererEventListener
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.android.asCoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -49,6 +46,7 @@ import paige.navic.domain.cast.CastPlaybackState
 import paige.navic.domain.cast.CastStatus
 import paige.navic.domain.raop.RaopAudioProcessor
 import java.util.concurrent.CancellationException
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(UnstableApi::class)
 class AirPlay2Manager(
@@ -95,7 +93,7 @@ class AirPlay2Manager(
 	override val preferredLocalAddress: String?
 		get() = null
 
-	private var discoveryJob: Job? = null
+	private var positionJob: Job? = null
 
 	init {
 		scope.launch {
@@ -145,7 +143,7 @@ class AirPlay2Manager(
 					releasePlayer()
 					receiver = found
 					pendingPin = pin
-					if (found.audioSupport == AirPlayAudioSupport.NeedsPin && pin == null) {
+					if (found.audioSupport == AirPlayAudioSupport.NeedsPin) {
 						armAndAsk(found)
 						return@withLock
 					}
@@ -154,6 +152,7 @@ class AirPlay2Manager(
 				}
 				try {
 					ensurePlayer()
+					startPositionUpdates()
 					connectionState.value = CastConnectionState.Connected(device.id, device.name)
 				} catch (error: Exception) {
 					Log.w(TAG, "could not prepare airplay 2 playback", error)
@@ -325,25 +324,20 @@ class AirPlay2Manager(
 			.setEnableFloatOutput(false)
 			.setAudioProcessors(arrayOf(processor))
 			.build()
-		val renderers = object : RenderersFactory {
-			override fun createRenderers(
-				eventHandler: Handler,
-				videoRendererEventListener: VideoRendererEventListener,
-				audioRendererEventListener: AudioRendererEventListener,
-				textRendererOutput: TextOutput,
-				metadataRendererOutput: MetadataOutput
-			): Array<Renderer> = arrayOf(
-				FfmpegAudioRenderer(eventHandler, audioRendererEventListener, audioSink),
-				MediaCodecAudioRenderer(
-					context,
-					MediaCodecSelector.DEFAULT,
-					eventHandler,
-					audioRendererEventListener,
-					audioSink
-				),
-				MetadataRenderer(metadataRendererOutput, eventHandler.looper)
-			)
-		}
+		val renderers =
+			RenderersFactory { eventHandler, _, audioRendererEventListener, _, metadataRendererOutput ->
+				arrayOf(
+					FfmpegAudioRenderer(eventHandler, audioRendererEventListener, audioSink),
+					MediaCodecAudioRenderer(
+						context,
+						MediaCodecSelector.DEFAULT,
+						eventHandler,
+						audioRendererEventListener,
+						audioSink
+					),
+					MetadataRenderer(metadataRendererOutput, eventHandler.looper)
+				)
+			}
 
 		return ExoPlayer.Builder(context, renderers)
 			.setLooper(playerThread.looper)
@@ -410,6 +404,21 @@ class AirPlay2Manager(
 		}
 	}
 
+	private fun startPositionUpdates() {
+		if (positionJob?.isActive == true) return
+		positionJob = scope.launch {
+			while (isActive) {
+				publishPlaybackState()
+				delay(POSITION_INTERVAL_MS.milliseconds)
+			}
+		}
+	}
+
+	private fun stopPositionUpdates() {
+		positionJob?.cancel()
+		positionJob = null
+	}
+
 	private suspend fun closeSession() {
 		val current = session
 		session = null
@@ -417,6 +426,7 @@ class AirPlay2Manager(
 	}
 
 	private suspend fun releasePlayer() {
+		stopPositionUpdates()
 		closeSession()
 		val exo = player
 		player = null
@@ -434,6 +444,7 @@ class AirPlay2Manager(
 		const val PROTOCOL = "AirPlay 2"
 		const val SAMPLE_RATE = 44_100
 		const val CHANNELS = 2
+		private const val POSITION_INTERVAL_MS = 500L
 		const val DEVICE_ID = "AA:BB:CC:DD:EE:FF"
 		const val SENDER_NAME = "Navic"
 	}

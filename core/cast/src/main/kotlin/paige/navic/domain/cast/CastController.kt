@@ -72,10 +72,6 @@ class CastController(
 		activeManager.value = manager
 	}
 
-	fun hasSavedPassword(device: CastDevice): Boolean = managers
-		.firstOrNull { manager -> manager.devices.value.any { it.id == device.id } }
-		?.hasSavedPassword(device) == true
-
 	fun disconnect() {
 		activeManager.value?.disconnect()
 		activeManager.value = null

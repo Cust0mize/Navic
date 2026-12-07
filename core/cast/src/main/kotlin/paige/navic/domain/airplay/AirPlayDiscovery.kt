@@ -13,6 +13,7 @@ import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import paige.navic.domain.cast.CastProbe
+import paige.navic.domain.cast.NsdServiceResolver
 import java.nio.charset.StandardCharsets
 
 class AirPlayDiscovery(context: Context) : CastProbe {
@@ -93,33 +94,42 @@ class AirPlayDiscovery(context: Context) : CastProbe {
 		resolving = currentGeneration to serviceName
 
 		try {
-			nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
-				override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-					Log.w(TAG, "AirPlay resolve failed ($errorCode): ${serviceInfo.serviceName}")
-					if (!finishResolve(currentGeneration, serviceName)) return
-					visibleServices.remove(serviceName)
-					resolveNext(currentGeneration)
-				}
-
-				override fun onServiceResolved(resolved: NsdServiceInfo) {
-					if (!finishResolve(currentGeneration, serviceName)) return
-					if (serviceName in visibleServices) {
-						val properties = resolved.attributes.mapKeys { (key, _) -> key.lowercase() }
-							.mapValues { (_, value) -> String(value, StandardCharsets.UTF_8) }
-						AirPlayProtocol.parseReceiver(
-							serviceName = resolved.serviceName,
-							host = resolved.host?.hostAddress,
-							port = resolved.port,
-							properties = properties
-						)?.let { receiver ->
-							logReceiver(receiver)
-							receiversByService[serviceName] = receiver
-							publishReceivers()
-						}
+			NsdServiceResolver.resolve(
+				nsdManager = nsdManager,
+				serviceInfo = serviceInfo,
+				onFailed = { errorCode ->
+					Log.w(TAG, "AirPlay resolve failed ($errorCode): $serviceName")
+					if (finishResolve(currentGeneration, serviceName)) {
+						visibleServices.remove(serviceName)
+						resolveNext(currentGeneration)
 					}
-					resolveNext(currentGeneration)
+				},
+				onResolved = { resolved ->
+					if (finishResolve(currentGeneration, serviceName)) {
+						if (serviceName in visibleServices) {
+							val properties =
+								resolved.attributes.mapKeys { (key, _) -> key.lowercase() }
+									.mapValues { (_, value) ->
+										String(
+											value,
+											StandardCharsets.UTF_8
+										)
+									}
+							AirPlayProtocol.parseReceiver(
+								serviceName = resolved.serviceName,
+								host = NsdServiceResolver.addressOf(resolved),
+								port = resolved.port,
+								properties = properties
+							)?.let { receiver ->
+								logReceiver(receiver)
+								receiversByService[serviceName] = receiver
+								publishReceivers()
+							}
+						}
+						resolveNext(currentGeneration)
+					}
 				}
-			})
+			)
 		} catch (error: Exception) {
 			Log.w(TAG, "Could not resolve AirPlay service $serviceName", error)
 			if (finishResolve(currentGeneration, serviceName)) {

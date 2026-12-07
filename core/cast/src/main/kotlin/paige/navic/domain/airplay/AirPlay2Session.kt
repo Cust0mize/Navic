@@ -15,6 +15,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -23,6 +24,7 @@ import java.net.Socket
 import java.security.SecureRandom
 import java.util.UUID
 import kotlin.math.min
+import kotlin.time.Duration.Companion.milliseconds
 
 internal class AirPlay2Session(
 	private val receiver: AirPlayReceiver,
@@ -109,7 +111,6 @@ internal class AirPlay2Session(
 		coverUrl: String? = null
 	) {
 		if (started) return
-		started = true
 		val socketChannel = channel ?: AirPlaySocketChannel(receiver.host, receiver.port).also {
 			it.connect()
 			channel = it
@@ -156,20 +157,24 @@ internal class AirPlay2Session(
 		)
 		val eventPort = (base["eventPort"] as? Long)?.toInt()
 			?: (base["eventPort"] as? Int)
-			?: throw AirPlayProtocolFailure("SETUP returned no event port")
-		eventSocket = connectEventChannel(eventPort)
-		eventChannel = AirPlayEventChannel(
-			socket = eventSocket!!,
-			sessionKey = keys.sessionKey,
-			onCommand = onRemoteCommand,
-			onVolume = onRemoteVolume,
-			onClosed = { error ->
-				if (error != null) Log.d(
-					TAG,
-					"the event channel closed: ${error.message}"
-				)
-			}
-		).also { it.start() }
+		eventSocket = eventPort?.let(::connectEventChannel)
+		eventChannel = eventSocket?.let { socket ->
+			AirPlayEventChannel(
+				socket = socket,
+				sessionKey = keys.sessionKey,
+				onCommand = onRemoteCommand,
+				onVolume = onRemoteVolume,
+				onClosed = { error ->
+					if (error != null) Log.d(
+						TAG,
+						"the event channel closed: ${error.message}"
+					)
+				}
+			).also { it.start() }
+		}
+		if (eventPort == null) {
+			Log.w(TAG, "the receiver offered no event channel, remote commands are unavailable")
+		}
 		client.record(sequence, rtpStart)
 
 		val stream = client.setUpStream(
@@ -193,6 +198,9 @@ internal class AirPlay2Session(
 		scope.launch { sendAudio() }
 		scope.launch { sendSync() }
 		scope.launch { serveControl() }
+		scope.launch {
+			runCatching { client.getVolume() }.getOrNull()?.let(onRemoteVolume)
+		}
 		if (coverUrl != null && receiver.features and (1L shl METADATA_ARTWORK_BIT) != 0L) {
 			scope.launch { sendArtwork(client, coverUrl, anchorRtp) }
 		}
@@ -202,6 +210,7 @@ internal class AirPlay2Session(
 			runCatching { client.setNowPlaying(title, artist, album, anchorRtp) }
 				.onFailure { Log.w(TAG, "the receiver did not take the track text", it) }
 		}
+		started = true
 	}
 
 	fun offer(pcm: ByteArray) {
@@ -227,7 +236,9 @@ internal class AirPlay2Session(
 		var first = true
 		while (!closed && !failed) {
 			if (paused) {
-				Thread.sleep(PAUSE_POLL_MS)
+				withContext(Dispatchers.IO) {
+					Thread.sleep(PAUSE_POLL_MS)
+				}
 				continue
 			}
 			val payload = audio.tryReceive().getOrNull() ?: silence
@@ -265,7 +276,7 @@ internal class AirPlay2Session(
 				runCatching { control.send(DatagramPacket(packet, packet.size)) }
 				first = false
 			}
-			delay(SYNC_INTERVAL_MS)
+			delay(SYNC_INTERVAL_MS.milliseconds)
 		}
 	}
 
@@ -275,7 +286,9 @@ internal class AirPlay2Session(
 		while (scope.isActive && !closed) {
 			val packet = DatagramPacket(buffer, buffer.size)
 			try {
-				socket.receive(packet)
+				withContext(Dispatchers.IO) {
+					socket.receive(packet)
+				}
 			} catch (_: Exception) {
 				if (closed) return
 				continue
@@ -307,7 +320,9 @@ internal class AirPlay2Session(
 		while (scope.isActive && !closed) {
 			val request = DatagramPacket(buffer, buffer.size)
 			try {
-				socket.receive(request)
+				withContext(Dispatchers.IO) {
+					socket.receive(request)
+				}
 			} catch (_: Exception) {
 				if (closed) return
 				continue
@@ -331,7 +346,7 @@ internal class AirPlay2Session(
 		runCatching { client.flush(currentRtpTime()) }
 		synchronized(carry) {
 			carrySize = 0
-			while (audio.tryReceive().isSuccess) Unit
+			drainQueue()
 		}
 		synchronized(this) { anchored = false }
 		val now = currentRtpTime()
@@ -369,7 +384,7 @@ internal class AirPlay2Session(
 		runCatching { client.flush(currentRtpTime()) }
 		synchronized(carry) {
 			carrySize = 0
-			while (audio.tryReceive().isSuccess) Unit
+			drainQueue()
 		}
 		synchronized(this) { anchored = false }
 	}
@@ -381,7 +396,7 @@ internal class AirPlay2Session(
 		runCatching { client.flush(currentRtpTime()) }
 		synchronized(carry) {
 			carrySize = 0
-			while (audio.tryReceive().isSuccess) Unit
+			drainQueue()
 		}
 	}
 
@@ -393,9 +408,28 @@ internal class AirPlay2Session(
 
 	fun setVolume(volume: Double) {
 		val client = rtsp ?: return
-		val decibels = if (volume <= 0.0) -144.0 else -30.0 + 30.0 * volume.coerceAtMost(1.0)
+		val decibels = AirPlayVolume.toDecibels(volume)
 		runCatching { client.setVolume(decibels) }
 			.onFailure { Log.w(TAG, "the receiver did not take the volume", it) }
+	}
+
+	private fun java.io.InputStream.readAtMost(limit: Int): ByteArray {
+		val out = java.io.ByteArrayOutputStream()
+		val buffer = ByteArray(16 * 1024)
+		var total = 0
+		while (total < limit) {
+			val read = read(buffer, 0, minOf(buffer.size, limit - total))
+			if (read < 0) break
+			out.write(buffer, 0, read)
+			total += read
+		}
+		return out.toByteArray()
+	}
+
+	private fun drainQueue() {
+		var dropped = 0
+		while (audio.tryReceive().isSuccess) dropped++
+		if (dropped > 0) Log.d(TAG, "dropped $dropped queued packets")
 	}
 
 	private fun currentRtpTime(): Long = anchorRtp + sentFrames
@@ -411,7 +445,7 @@ internal class AirPlay2Session(
 			connection.connectTimeout = ARTWORK_TIMEOUT_MS
 			connection.readTimeout = ARTWORK_TIMEOUT_MS
 			connection.inputStream.use { stream ->
-				val bytes = stream.readNBytes(MAX_ARTWORK_BYTES)
+				val bytes = stream.readAtMost(MAX_ARTWORK_BYTES)
 				val type = connection.contentType?.substringBefore(';')
 					?.takeIf { it.startsWith("image/") }
 					?: "image/jpeg"
@@ -622,12 +656,36 @@ internal class AirPlayRtsp(private val channel: AirPlayChannel) {
 		runCatching { exchange("TEARDOWN", AirPlayPlist.encode(emptyMap<String, Any?>()), BPLIST) }
 	}
 
+	fun getVolume(): Double? {
+		val response = raw(
+			"GET_PARAMETER",
+			"volume\r\n".toByteArray(Charsets.US_ASCII),
+			"text/parameters"
+		)
+		if (response.status !in 200..299) return null
+		val decibels = String(response.body, Charsets.US_ASCII)
+			.substringAfter("volume:", "")
+			.trim()
+			.toDoubleOrNull()
+			?: return null
+		return AirPlayVolume.fromDecibels(decibels)
+	}
+
 	private fun exchange(
 		method: String,
 		body: ByteArray,
 		contentType: String?,
 		extraHeaders: List<Pair<String, String>> = emptyList()
-	): Map<*, *> {
+	): Map<*, *> =
+		AirPlayPlistReader.read(raw(method, body, contentType, extraHeaders).body) as? Map<*, *>
+			?: emptyMap<Any?, Any?>()
+
+	private fun raw(
+		method: String,
+		body: ByteArray,
+		contentType: String?,
+		extraHeaders: List<Pair<String, String>> = emptyList()
+	): AirPlayHttpResponse {
 		val request = AirPlayHttp.serialize(
 			method = method,
 			path = URI_PATH,
@@ -646,7 +704,7 @@ internal class AirPlayRtsp(private val channel: AirPlayChannel) {
 		if (response.status !in 200..299) {
 			throw AirPlayProtocolFailure("$method failed with status ${response.status}")
 		}
-		return AirPlayPlistReader.read(response.body) as? Map<*, *> ?: emptyMap<Any?, Any?>()
+		return response
 	}
 
 	private companion object {

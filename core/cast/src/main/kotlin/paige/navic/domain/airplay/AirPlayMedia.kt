@@ -10,6 +10,17 @@ import paige.navic.domain.raop.RaopProtocol
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
+internal object AirPlayVolume {
+	private const val MIN_DB = -30.0
+	private const val MUTED_DB = -144.0
+
+	fun toDecibels(fraction: Double): Double =
+		if (fraction <= 0.0) MUTED_DB else MIN_DB + (-MIN_DB) * fraction.coerceAtMost(1.0)
+
+	fun fromDecibels(decibels: Double): Double =
+		if (decibels <= MIN_DB) 0.0 else ((decibels - MIN_DB) / (-MIN_DB)).coerceIn(0.0, 1.0)
+}
+
 internal object AirPlayAlac {
 	private const val CHANNEL_PAIR = 1
 	private const val END = 7
