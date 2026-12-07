@@ -113,7 +113,7 @@ class RaopManager(
 		val suppliedPassword = password ?: runCatching { credentialStore.get(found.id) }.getOrNull()
 		currentVolume = 0.33
 		playbackState.value = CastPlaybackState(volume = currentVolume)
-		connectionState.value = CastConnectionState.Connecting(found.id, found.name)
+		connectionState.value = CastConnectionState.Connecting(device)
 		scope.launch {
 			streamMutex.withLock {
 				if (generation != connectionGeneration) return@withLock
@@ -128,7 +128,7 @@ class RaopManager(
 				}
 				try {
 					ensurePlayer()
-					connectionState.value = CastConnectionState.Connected(found.id, found.name)
+					connectionState.value = CastConnectionState.Connected(device)
 				} catch (error: Exception) {
 					Log.e(TAG, "Could not initialize RAOP playback", error)
 					connectionState.value =

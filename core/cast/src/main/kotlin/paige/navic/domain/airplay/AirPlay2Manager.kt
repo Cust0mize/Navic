@@ -132,7 +132,7 @@ class AirPlay2Manager(
 			TAG,
 			"connect ${device.name}, needsPin=${found.audioSupport == AirPlayAudioSupport.NeedsPin}"
 		)
-		connectionState.value = CastConnectionState.Connecting(device.id, device.name)
+		connectionState.value = CastConnectionState.Connecting(device)
 		scope.launch {
 			lock.withLock {
 				val pin = password?.takeIf { it.isNotBlank() }
@@ -162,7 +162,7 @@ class AirPlay2Manager(
 				try {
 					ensurePlayer()
 					startPositionUpdates()
-					connectionState.value = CastConnectionState.Connected(device.id, device.name)
+					connectionState.value = CastConnectionState.Connected(device)
 				} catch (error: Exception) {
 					Log.w(TAG, "could not prepare airplay 2 playback", error)
 					connectionState.value = CastConnectionState.Error(

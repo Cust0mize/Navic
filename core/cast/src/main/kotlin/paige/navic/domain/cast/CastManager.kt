@@ -19,11 +19,12 @@ data class CastDevice(
 
 sealed interface CastConnectionState {
 	data object Disconnected : CastConnectionState
-	data class Connecting(val deviceId: String, val name: String) : CastConnectionState
+	data class Connecting(val device: CastDevice) : CastConnectionState
 
 	// must keep the cast rather than fall back to the local one
 	data class AwaitingSecret(val deviceId: String, val name: String) : CastConnectionState
-	data class Connected(val deviceId: String, val name: String) : CastConnectionState
+	data class Connected(val device: CastDevice) : CastConnectionState
+
 	data class Error(val message: String) : CastConnectionState
 }
 

@@ -83,7 +83,7 @@ import paige.navic.ui.screen.nowPlaying.component.controls.VolumeSlider
 /** whether a connection error is the transport asking for a code or password */
 private fun CastConnectionState.Error.asksForSecret(): Boolean =
 	message.startsWith("Enter the code", ignoreCase = true) ||
-			message.contains("requires a password", ignoreCase = true)
+		message.contains("requires a password", ignoreCase = true)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -307,13 +307,15 @@ fun CastSheet(
 				visible = connectionState is CastConnectionState.Connected,
 				modifier = Modifier.fillMaxWidth()
 			) {
-				(connectionState as? CastConnectionState.Connected)?.let { connected ->
+				(connectionState as? CastConnectionState.Connected)?.let { (device) ->
+					val subtitle =
+						stringResource(R.string.info_cast_connected) + " • " + device.protocol
 					Column(
 						verticalArrangement = Arrangement.spacedBy(16.dp)
 					) {
 						SegmentedListItem(
-							content = { Text(connected.name) },
-							supportingContent = { Text(stringResource(R.string.info_cast_connected)) },
+							content = { Text(device.name) },
+							supportingContent = { Text(subtitle) },
 							leadingContent = { Icon(Icons.Outlined.VolumeUp, null) },
 							colors = SegmentedListItemDefaults.segmentedTonalColors()
 						)
@@ -349,7 +351,7 @@ fun CastSheet(
 						supportingContent = { Text(device.protocol) },
 						trailingContent = {
 							val connectingDeviceId =
-								(connectionState as? CastConnectionState.Connecting)?.deviceId
+								(connectionState as? CastConnectionState.Connecting)?.device?.id
 							if (connectingDeviceId == device.id) {
 								CircularProgressIndicator(
 									modifier = Modifier.size(32.dp)

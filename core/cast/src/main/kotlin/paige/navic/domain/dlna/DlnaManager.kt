@@ -196,14 +196,14 @@ class DlnaManager(
 		if (previous != null && previous !== renderer.control) {
 			scope.launch { previous.stop() }
 		}
-		connectionState.value = CastConnectionState.Connecting(device.id, device.name)
+		connectionState.value = CastConnectionState.Connecting(device)
 		// localAddressFor talks to the renderer, so it can't run on the caller's thread
 		connectJob?.cancel()
 		connectJob = scope.launch {
 			val address = localAddressFor(renderer.location)
 			if (!isActive) return@launch
 			connectionLocalAddress = address
-			connectionState.value = CastConnectionState.Connected(device.id, device.name)
+			connectionState.value = CastConnectionState.Connected(device)
 			startPolling(renderer.control)
 		}
 	}

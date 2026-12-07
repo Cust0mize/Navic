@@ -151,7 +151,7 @@ class FCastManager(
 			disconnect()
 		}
 
-		connectionState.value = CastConnectionState.Connecting(deviceInfo.name, deviceInfo.name)
+		connectionState.value = CastConnectionState.Connecting(deviceInfo.toCastDevice())
 		currentDevice = deviceInfo
 
 		scope.launch(Dispatchers.IO) {
@@ -166,8 +166,9 @@ class FCastManager(
 								connectionLocalAddress =
 									(state.localAddr as? IpAddr.V4)?.toIpv4Address()
 								connectionState.value =
-									CastConnectionState.Connected(deviceInfo.name, deviceInfo.name)
+									CastConnectionState.Connected(deviceInfo.toCastDevice())
 							}
+
 							is DeviceConnectionState.Disconnected -> {
 								activeCastingDevice = null
 								connectionLocalAddress = null
@@ -175,6 +176,7 @@ class FCastManager(
 								currentDevice = null
 								playbackState.value = CastPlaybackState()
 							}
+
 							else -> {}
 						}
 					}
