@@ -39,10 +39,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import paige.navic.domain.cast.AIRPLAY_2_PROTOCOL
 import paige.navic.domain.cast.CastConnectionState
 import paige.navic.domain.cast.CastDevice
 import paige.navic.domain.cast.CastManager
 import paige.navic.domain.cast.CastPlaybackState
+import paige.navic.domain.cast.CastRemoteAction
 import paige.navic.domain.cast.CastStatus
 import paige.navic.domain.raop.RaopAudioProcessor
 import java.util.concurrent.CancellationException
@@ -89,6 +91,9 @@ class AirPlay2Manager(
 	private var pendingPin: String? = null
 
 	@Volatile
+	private var remoteActionHandler: ((CastRemoteAction) -> Unit)? = null
+
+	@Volatile
 	private var volume = 0.5
 
 	override val preferredLocalAddress: String?
@@ -100,19 +105,28 @@ class AirPlay2Manager(
 		scope.launch {
 			discovery.receivers.collect { found ->
 				receiversById.clear()
-				val usable = found.filter {
-					it.audioSupport == AirPlayAudioSupport.Supported ||
-						it.audioSupport == AirPlayAudioSupport.NeedsPin
+				val visible = found.filter {
+					it.audioSupport != AirPlayAudioSupport.NoAudio &&
+						it.audioSupport != AirPlayAudioSupport.Unknown
 				}
-				usable.forEach { receiversById[castId(it)] = it }
-				devices.value = usable.map {
+				visible.forEach { receiversById[castId(it)] = it }
+				devices.value = visible.map {
 					CastDevice(
 						id = castId(it),
 						name = it.name,
-						protocol = PROTOCOL,
+						protocol = AIRPLAY_2_PROTOCOL,
 						secretIsPin = true,
 						requiresPassword = it.audioSupport == AirPlayAudioSupport.NeedsPin &&
-							identities.load(castId(it)) == null
+							identities.load(castId(it)) == null,
+						unavailableReason = when (it.audioSupport) {
+							AirPlayAudioSupport.AccessRestricted ->
+								"Only available to the signed-in Apple account"
+
+							AirPlayAudioSupport.NoTransientPairing ->
+								"This receiver does not support AirPlay pairing"
+
+							else -> null
+						}
 					)
 				}
 			}
@@ -128,6 +142,10 @@ class AirPlay2Manager(
 
 	override fun connect(device: CastDevice, password: String?) {
 		val found = receiversById[device.id] ?: return
+		device.unavailableReason?.let { reason ->
+			connectionState.value = CastConnectionState.Error(reason)
+			return
+		}
 		Log.i(
 			TAG,
 			"connect ${device.name}, needsPin=${found.audioSupport == AirPlayAudioSupport.NeedsPin}"
@@ -186,9 +204,14 @@ class AirPlay2Manager(
 			AirPlayRemoteCommand.Pause -> pause()
 			AirPlayRemoteCommand.PlayPause -> if (paused) play() else pause()
 			AirPlayRemoteCommand.Stop -> stop()
-			AirPlayRemoteCommand.Next -> onPlayer { player?.seekToNextMediaItem() }
-			AirPlayRemoteCommand.Previous -> onPlayer { player?.seekToPreviousMediaItem() }
+			AirPlayRemoteCommand.Next -> remoteActionHandler?.invoke(CastRemoteAction.Next)
+			AirPlayRemoteCommand.Previous ->
+				remoteActionHandler?.invoke(CastRemoteAction.Previous)
 		}
+	}
+
+	override fun setRemoteActionHandler(handler: (CastRemoteAction) -> Unit) {
+		remoteActionHandler = handler
 	}
 
 	private suspend fun armAndAsk(found: AirPlayReceiver) {
@@ -198,6 +221,9 @@ class AirPlay2Manager(
 			senderName = SENDER_NAME,
 			sampleRate = SAMPLE_RATE,
 			channels = CHANNELS,
+			onRemoteCommand = ::handleRemoteCommand,
+			onRemoteVolume = ::handleRemoteVolume,
+			onRemoteSeek = ::seekTo,
 			identityStore = identities,
 			onEnded = { error -> if (error != null) Log.w(TAG, "the session ended", error) }
 		)
@@ -243,6 +269,7 @@ class AirPlay2Manager(
 					channels = CHANNELS,
 					onRemoteCommand = ::handleRemoteCommand,
 					onRemoteVolume = ::handleRemoteVolume,
+					onRemoteSeek = ::seekTo,
 					identityStore = identities,
 					onEnded = { error -> if (error != null) Log.w(TAG, "the session ended", error) }
 				).also { session = it }
@@ -266,9 +293,7 @@ class AirPlay2Manager(
 			} catch (error: Exception) {
 				Log.w(TAG, "airplay 2 stream did not start", error)
 				closeSession()
-				if (error is AirPlayPairingFailure &&
-					selected.audioSupport == AirPlayAudioSupport.NeedsPin
-				) {
+				if (error is AirPlayPairingFailure && error.requiresPairingCode) {
 					identities.clear(selected.id)
 					pendingPin = null
 					armAndAsk(selected)
@@ -415,11 +440,21 @@ class AirPlay2Manager(
 			durationSeconds = exo.duration.takeIf { it >= 0L }?.div(1000.0) ?: 0.0,
 			volume = volume
 		)
-		val duration = exo.duration
-		if (status == CastStatus.Playing && duration > 0) {
-			val stream = session ?: return
+		val stream = session
+		if (stream != null) {
 			val position = exo.currentPosition.coerceAtLeast(0L) / 1000.0
-			scope.launch(Dispatchers.IO) { stream.updateProgress(position, duration / 1000.0) }
+			val duration = exo.duration.takeIf { it >= 0L }?.div(1000.0) ?: 0.0
+			scope.launch(Dispatchers.IO) {
+				if (status == CastStatus.Playing && duration > 0) {
+					stream.updateProgress(position, duration)
+				} else {
+					stream.updateMediaRemote(
+						position,
+						duration,
+						status == CastStatus.Playing
+					)
+				}
+			}
 		}
 	}
 
@@ -460,7 +495,6 @@ class AirPlay2Manager(
 
 	private companion object {
 		const val TAG = "AirPlay2Manager"
-		const val PROTOCOL = "AirPlay 2"
 		const val SAMPLE_RATE = 44_100
 		const val CHANNELS = 2
 		private const val POSITION_INTERVAL_MS = 500L

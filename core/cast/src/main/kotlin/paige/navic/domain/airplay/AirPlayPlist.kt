@@ -18,6 +18,10 @@ internal object AirPlayPlist {
 
 			is Int -> objects.size.also { objects.add(Node.Integer(value.toLong())) }
 			is Long -> objects.size.also { objects.add(Node.Integer(value)) }
+			is Double -> objects.size.also { objects.add(Node.Real(value)) }
+			is java.util.Date -> objects.size.also {
+				objects.add(Node.Date(value.time / 1000.0 - APPLE_EPOCH_OFFSET))
+			}
 			is Boolean -> objects.size.also { objects.add(Node.Flag(value)) }
 			is ByteArray -> objects.size.also { objects.add(Node.Blob(value)) }
 			is List<*> -> {
@@ -66,6 +70,8 @@ internal object AirPlayPlist {
 	private sealed interface Node {
 		class Text(val value: String) : Node
 		class Integer(val value: Long) : Node
+		class Real(val value: Double) : Node
+		class Date(val appleSeconds: Double) : Node
 		class Flag(val value: Boolean) : Node
 		class Blob(val value: ByteArray) : Node
 		class Array(val refs: List<Int>) : Node
@@ -83,6 +89,16 @@ internal object AirPlayPlist {
 			val width = widthFor(value)
 			byteArrayOf((0x10 or widthCode(value)).toByte()) + bytesFor(value, width)
 		}
+
+		is Node.Real -> byteArrayOf(0x23) + bytesFor(
+			java.lang.Double.doubleToLongBits(value),
+			8
+		)
+
+		is Node.Date -> byteArrayOf(0x33) + bytesFor(
+			java.lang.Double.doubleToLongBits(appleSeconds),
+			8
+		)
 
 		is Node.Flag -> byteArrayOf(if (value) 0x09 else 0x08)
 		is Node.Blob -> marker(0x40, value.size) + value
@@ -143,4 +159,6 @@ internal object AirPlayPlist {
 	private fun writeLong(target: ByteArray, offset: Int, value: Long) {
 		for (index in 0 until 8) target[offset + index] = (value ushr (8 * (7 - index))).toByte()
 	}
+
+	private const val APPLE_EPOCH_OFFSET = 978307200.0
 }

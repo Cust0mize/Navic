@@ -63,6 +63,8 @@ class CastPlayer(
 			COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
 			COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
 			COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+			COMMAND_SEEK_TO_NEXT,
+			COMMAND_SEEK_TO_PREVIOUS,
 			COMMAND_SEEK_TO_MEDIA_ITEM,
 			COMMAND_SET_REPEAT_MODE,
 			COMMAND_SET_SHUFFLE_MODE,
@@ -80,6 +82,14 @@ class CastPlayer(
 		.build()
 
 	init {
+		scope.launch {
+			castController.remoteActions.collectLatest { action ->
+				when (action) {
+					CastRemoteAction.Next -> seekToNext()
+					CastRemoteAction.Previous -> seekToPrevious()
+				}
+			}
+		}
 		scope.launch {
 			castController.playbackState.collectLatest { castState ->
 				val newState = when (castState.status) {

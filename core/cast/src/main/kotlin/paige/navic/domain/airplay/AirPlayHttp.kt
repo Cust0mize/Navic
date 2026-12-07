@@ -72,20 +72,29 @@ internal object AirPlayHttp {
 	private const val MAX_HEADER_BYTES = 32 * 1024
 	private const val MAX_BODY_BYTES = 1 * 1024 * 1024
 
+	internal const val DEFAULT_CLIENT_NAME = "Navic"
+
 	fun serialize(
 		method: String,
 		path: String,
 		body: ByteArray = byteArrayOf(),
 		contentType: String? = null,
 		protocol: String = "HTTP/1.1",
-		extraHeaders: Map<String, String> = emptyMap()
+		extraHeaders: Map<String, String> = emptyMap(),
+		clientName: String = DEFAULT_CLIENT_NAME,
+		includeHapHeaders: Boolean = true
 	): ByteArray {
 		require(!method.contains('\r') && !method.contains('\n'))
 		require(!path.contains('\r') && !path.contains('\n'))
 		val headers = buildMap {
 			put("User-Agent", USER_AGENT)
 			put("Connection", "keep-alive")
-			put("X-Apple-HKP", TRANSIENT_HKP)
+			if (includeHapHeaders) {
+				// macOS receivers reject the old "4" value with 470, and hide
+				// the pairing prompt unless the request names the sender.
+				put("X-Apple-HKP", HAP_PAIRING)
+			}
+			put("X-Apple-Client-Name", clientName)
 			contentType?.let { put("Content-Type", it) }
 			putAll(extraHeaders)
 			put("Content-Length", body.size.toString())
@@ -177,7 +186,7 @@ internal object AirPlayHttp {
 	}
 
 	private val HEADER_END = byteArrayOf(13, 10, 13, 10)
-	private const val TRANSIENT_HKP = "4"
+	private const val HAP_PAIRING = "3"
 }
 
 internal class AirPlaySocketChannel(
@@ -226,4 +235,7 @@ internal class AirPlaySocketChannel(
 }
 
 internal open class AirPlayProtocolFailure(message: String) : Exception(message)
-internal class AirPlayPairingFailure(message: String) : AirPlayProtocolFailure(message)
+internal class AirPlayPairingFailure(
+	message: String,
+	val requiresPairingCode: Boolean = false
+) : AirPlayProtocolFailure(message)

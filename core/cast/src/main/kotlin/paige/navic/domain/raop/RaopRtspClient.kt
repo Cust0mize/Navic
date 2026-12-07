@@ -373,6 +373,12 @@ internal class RaopRtspClient(
 	private fun checkSuccess(response: RaopRtspResponse) {
 		if (response.status !in 200..299) {
 			if (response.status == 401) throw RaopAuthenticationException("Receiver rejected the password")
+			if (response.status == 403) {
+				throw RaopProtocolException(
+					"The receiver refused the AirPlay 1 connection (403). " +
+						"Use its AirPlay 2 entry instead, or allow other devices on the receiver."
+				)
+			}
 			throw RaopProtocolException("RTSP request failed with status ${response.status}")
 		}
 	}

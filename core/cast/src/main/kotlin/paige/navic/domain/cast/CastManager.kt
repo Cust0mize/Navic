@@ -14,8 +14,19 @@ data class CastDevice(
 	val protocol: String,
 	val requiresPassword: Boolean = false,
 	// airplay 2 asks for a numeric pairing code, airplay 1 for a real password
-	val secretIsPin: Boolean = false
+	val secretIsPin: Boolean = false,
+	// set when the device is visible but cannot be used, e.g. a receiver locked
+	// to the signed-in Apple account
+	val unavailableReason: String? = null
 )
+
+const val AIRPLAY_PROTOCOL = "AirPlay"
+const val AIRPLAY_2_PROTOCOL = "AirPlay 2"
+
+sealed interface CastRemoteAction {
+	data object Next : CastRemoteAction
+	data object Previous : CastRemoteAction
+}
 
 sealed interface CastConnectionState {
 	data object Disconnected : CastConnectionState
@@ -55,6 +66,27 @@ private fun uriParam(url: String, name: String): String? = url
 	.firstOrNull { it.startsWith("$name=") }
 	?.substringAfter('=')
 	?.takeIf { it.isNotEmpty() }
+
+internal fun List<CastDevice>.withoutAirPlay1Duplicates(): List<CastDevice> {
+	val airPlay2 = filter { it.protocol == AIRPLAY_2_PROTOCOL }
+	if (airPlay2.isEmpty()) return this
+	val hardwareIds = airPlay2.mapNotNull { airPlayHardwareId(it.id) }.toSet()
+	val names = airPlay2.map { it.name.trim().lowercase() }.toSet()
+	return filterNot { device ->
+		device.protocol == AIRPLAY_PROTOCOL && (
+			airPlayHardwareId(device.id)?.let { it in hardwareIds } == true ||
+				device.name.trim().lowercase() in names
+			)
+	}
+}
+
+// _raop services are named "<device id without colons>@<name>", while the
+// matching _airplay service publishes "deviceid=<id with colons>"
+internal fun airPlayHardwareId(id: String): String? = when {
+	id.startsWith("airplay:") -> id.removePrefix("airplay:").filter { it != ':' }.lowercase()
+	id.startsWith("raop:") -> id.removePrefix("raop:").substringBefore('@').lowercase()
+	else -> null
+}
 
 // in the picker as something that would then fail to play
 interface CastProbe {
@@ -102,4 +134,5 @@ interface CastManager {
 	fun stop()
 	fun seekTo(positionSeconds: Double)
 	fun setVolume(volume: Double)
+	fun setRemoteActionHandler(handler: (CastRemoteAction) -> Unit) {}
 }

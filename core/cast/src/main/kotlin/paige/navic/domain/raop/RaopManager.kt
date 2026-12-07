@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import paige.navic.domain.cast.AIRPLAY_PROTOCOL
 import paige.navic.domain.cast.CastConnectionState
 import paige.navic.domain.cast.CastDevice
 import paige.navic.domain.cast.CastManager
@@ -105,7 +106,7 @@ class RaopManager(
 				receiversById.clear()
 				found.forEach { receiversById[it.id] = it }
 				devices.value = found.map {
-					CastDevice(it.id, it.name, PROTOCOL, it.requiresPassword)
+					CastDevice(it.id, it.name, AIRPLAY_PROTOCOL, it.requiresPassword)
 				}
 			}
 		}
@@ -464,7 +465,6 @@ class RaopManager(
 
 	private companion object {
 		const val TAG = "RaopManager"
-		const val PROTOCOL = "AirPlay"
 		const val FORMAT_TIMEOUT_MS = 15_000L
 	}
 }

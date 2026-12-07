@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,9 +30,17 @@ class CastController(
 	private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 	private val activeManager = MutableStateFlow<CastManager?>(null)
 
+	val remoteActions = MutableSharedFlow<CastRemoteAction>(extraBufferCapacity = 16)
+
+	init {
+		managers.forEach { manager ->
+			manager.setRemoteActionHandler { action -> remoteActions.tryEmit(action) }
+		}
+	}
+
 	val devices: StateFlow<List<CastDevice>> = combine(
 		managers.map { it.devices }
-	) { lists: Array<List<CastDevice>> -> lists.flatMap { it } }
+	) { lists: Array<List<CastDevice>> -> lists.flatMap { it }.withoutAirPlay1Duplicates() }
 		.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
 	@OptIn(ExperimentalCoroutinesApi::class)

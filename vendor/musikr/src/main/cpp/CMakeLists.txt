@@ -32,16 +32,53 @@ set(taglib_include "${taglib_pkg}/include")
 set(taglib_file_name libtag.a)
 set(taglib_file_path ${taglib_lib}/${taglib_file_name})
 set(taglib_lib_name, "taglib")
-add_library(
-        "taglib"
-        STATIC
-        IMPORTED)
-set_target_properties(
-        "taglib" PROPERTIES
-        IMPORTED_LOCATION
-        ${taglib_file_path}
-        INTERFACE_INCLUDE_DIRECTORIES
-        ${taglib_include})
+
+if (EXISTS ${taglib_file_path} AND EXISTS ${taglib_include})
+    add_library(
+            "taglib"
+            STATIC
+            IMPORTED)
+    set_target_properties(
+            "taglib" PROPERTIES
+            IMPORTED_LOCATION
+            ${taglib_file_path}
+            INTERFACE_INCLUDE_DIRECTORIES
+            ${taglib_include})
+    set(taglib_target "taglib")
+else ()
+    message(WARNING
+            "Prebuilt TagLib not found at ${taglib_pkg}; building it from source. "
+            "Run `./gradlew :vendor:musikr:assembleTaglib` to restore the optimized prebuilt library.")
+
+    set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+    set(VISIBILITY_HIDDEN ON CACHE BOOL "" FORCE)
+    set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+    set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(BUILD_BINDINGS OFF CACHE BOOL "" FORCE)
+    set(WITH_ZLIB OFF CACHE BOOL "" FORCE)
+    set(WITH_APE OFF CACHE BOOL "" FORCE)
+    set(WITH_ASF OFF CACHE BOOL "" FORCE)
+    set(WITH_DSF OFF CACHE BOOL "" FORCE)
+    set(WITH_MATROSKA OFF CACHE BOOL "" FORCE)
+    set(WITH_MOD OFF CACHE BOOL "" FORCE)
+    set(WITH_SHORTEN OFF CACHE BOOL "" FORCE)
+    set(WITH_TRUEAUDIO OFF CACHE BOOL "" FORCE)
+
+    add_subdirectory("${taglib_location}" "${CMAKE_CURRENT_BINARY_DIR}/taglib" EXCLUDE_FROM_ALL)
+    set(taglib_target "tag")
+
+    set(taglib_fallback_include "${CMAKE_CURRENT_BINARY_DIR}/taglib-include")
+    set(taglib_fallback_taglib_include "${taglib_fallback_include}/taglib")
+    file(MAKE_DIRECTORY "${taglib_fallback_taglib_include}")
+    file(GLOB_RECURSE taglib_source_headers
+            "${taglib_location}/taglib/*.h"
+            "${taglib_location}/taglib/*.tcc")
+    foreach (header IN LISTS taglib_source_headers)
+        get_filename_component(header_name "${header}" NAME)
+        configure_file("${header}" "${taglib_fallback_taglib_include}/${header_name}" COPYONLY)
+    endforeach ()
+    set(taglib_source_include_dirs "${taglib_fallback_include}")
+endif ()
 add_library(${CMAKE_PROJECT_NAME} SHARED
         # List C/C++ source files with relative paths to this CMakeLists.txt.
         taglib_jni.cpp
@@ -53,6 +90,11 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         JStringRef.cpp
         JByteArrayRef.cpp
 )
+if (DEFINED taglib_source_include_dirs)
+    target_include_directories(${CMAKE_PROJECT_NAME}
+            PRIVATE
+            ${taglib_source_include_dirs})
+endif ()
 target_compile_options(${CMAKE_PROJECT_NAME}
         PRIVATE
         "-O3"
@@ -83,4 +125,4 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
         # List libraries link to the target library
         PRIVATE android
         PRIVATE log
-        PRIVATE taglib)
+        PRIVATE ${taglib_target})

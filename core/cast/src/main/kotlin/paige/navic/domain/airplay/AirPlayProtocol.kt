@@ -13,6 +13,7 @@ internal object AirPlayProtocol {
 
 	private const val PIN_REQUIRED = 0x8L
 	private const val PASSWORD_REQUIRED = 0x80L
+	private const val LEGACY_PAIRING = 0x200L
 
 	private const val ACCESS_CURRENT_USER = "2"
 
@@ -49,7 +50,8 @@ internal object AirPlayProtocol {
 		features and (1L shl AUDIO) == 0L -> AirPlayAudioSupport.NoAudio
 		properties["act"] == ACCESS_CURRENT_USER -> AirPlayAudioSupport.AccessRestricted
 		properties["pw"]?.equals("true", ignoreCase = true) == true ||
-			flags and (PASSWORD_REQUIRED or PIN_REQUIRED) != 0L -> AirPlayAudioSupport.NeedsPin
+			flags and (PASSWORD_REQUIRED or PIN_REQUIRED or LEGACY_PAIRING) != 0L ->
+			AirPlayAudioSupport.NeedsPin
 		!has(features, SYSTEM_PAIRING) && !has(features, CORE_UTILS_PAIRING) ->
 			AirPlayAudioSupport.NoTransientPairing
 

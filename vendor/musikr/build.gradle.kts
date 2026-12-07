@@ -87,7 +87,7 @@ tasks.matching { it.name == "preDebugBuild" || it.name == "preReleaseBuild" }.co
 	dependsOn(assembleTaglib)
 }
 
-tasks.matching { it.name.startsWith("buildCMake") }.configureEach {
+tasks.matching { it.name.startsWith("buildCMake") || it.name.startsWith("configureCMake") }.configureEach {
 	dependsOn(assembleTaglib)
 }
 

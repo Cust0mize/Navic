@@ -64,23 +64,27 @@ internal class AirPlayPairingKeys(
 internal class AirPlayPairer(
 	private val channel: AirPlayChannel,
 	private val deviceId: String,
-	private val pin: String = TRANSIENT_PIN,
+	private val pin: String? = null,
 	private val armed: Boolean = false,
-	private val srp: AirPlaySrp.Client = AirPlaySrp.client(pin)
+	private val clientName: String = AirPlayHttp.DEFAULT_CLIENT_NAME,
+	private val srp: AirPlaySrp.Client = AirPlaySrp.client(pin ?: TRANSIENT_PIN)
 ) {
+	private val transient: Boolean get() = pin == null
+
 	fun pair(): AirPlayPairingKeys {
-		if (!armed) armPairing(channel)
+		if (!armed) armPairing(channel, clientName)
 
 		val start = channel.exchange(
 			AirPlayHttp.serialize(
 				method = "POST",
 				path = "/pair-setup",
 				contentType = "application/octet-stream",
+				clientName = clientName,
 				body = AirPlayTlv.write(
 					buildList {
 						add(AirPlayTlv.METHOD to byteArrayOf(0))
 						add(AirPlayTlv.SEQ_NO to byteArrayOf(1))
-						if (pin == TRANSIENT_PIN) {
+						if (transient) {
 							add(AirPlayTlv.FLAGS to byteArrayOf(AirPlayTlv.FLAG_TRANSIENT_PAIRING.toByte()))
 						}
 					}
@@ -105,6 +109,7 @@ internal class AirPlayPairer(
 				method = "POST",
 				path = "/pair-setup",
 				contentType = "application/octet-stream",
+				clientName = clientName,
 				body = AirPlayTlv.write(
 					listOf(
 						AirPlayTlv.SEQ_NO to byteArrayOf(3),
@@ -122,7 +127,7 @@ internal class AirPlayPairer(
 			}
 		}
 
-		val identity = if (pin == TRANSIENT_PIN) null else exchangeIdentities(proof.sessionKey)
+		val identity = if (transient) null else exchangeIdentities(proof.sessionKey)
 		return AirPlayPairingKeys(
 			controlWriteKey = deriveKey(
 				proof.sessionKey,
@@ -148,6 +153,7 @@ internal class AirPlayPairer(
 				method = "POST",
 				path = "/pair-verify",
 				contentType = "application/octet-stream",
+				clientName = clientName,
 				body = AirPlayTlv.write(
 					listOf(
 						AirPlayTlv.SEQ_NO to byteArrayOf(1),
@@ -202,6 +208,7 @@ internal class AirPlayPairer(
 				method = "POST",
 				path = "/pair-verify",
 				contentType = "application/octet-stream",
+				clientName = clientName,
 				body = AirPlayTlv.write(
 					listOf(
 						AirPlayTlv.SEQ_NO to byteArrayOf(3),
@@ -239,6 +246,7 @@ internal class AirPlayPairer(
 					method = "POST",
 					path = "/pair-setup",
 					contentType = "application/octet-stream",
+					clientName = clientName,
 					body = AirPlayTlv.write(
 						listOf(
 							AirPlayTlv.SEQ_NO to byteArrayOf(5),
@@ -291,7 +299,16 @@ internal class AirPlayPairer(
 
 	private fun requireBody(response: AirPlayHttpResponse, step: String): Map<Int, ByteArray> {
 		if (response.status == 470 || response.status == 403) {
-			throw AirPlayPairingFailure("the receiver refused $step with status ${response.status}")
+			if (transient) {
+				throw AirPlayPairingFailure(
+					"Enter the code shown on the receiver",
+					requiresPairingCode = true
+				)
+			}
+			throw AirPlayPairingFailure(
+				"The pairing code was not accepted",
+				requiresPairingCode = false
+			)
 		}
 		if (response.status !in 200..299) {
 			throw AirPlayPairingFailure("$step failed with status ${response.status}")
@@ -324,12 +341,16 @@ internal class AirPlayPairer(
 
 		const val TRANSIENT_PIN = "3939"
 
-		fun armPairing(channel: AirPlayChannel) {
+		fun armPairing(
+			channel: AirPlayChannel,
+			clientName: String = AirPlayHttp.DEFAULT_CLIENT_NAME
+		) {
 			channel.exchange(
 				AirPlayHttp.serialize(
 					method = "POST",
 					path = "/pair-pin-start",
-					extraHeaders = mapOf("Content-Type" to "application/octet-stream")
+					contentType = "application/octet-stream",
+					clientName = clientName
 				)
 			)
 		}

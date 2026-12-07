@@ -19,19 +19,20 @@ internal class AirPlayEventChannel(
 	sessionKey: ByteArray,
 	private val onCommand: (AirPlayRemoteCommand) -> Unit,
 	private val onVolume: (Double) -> Unit,
+	private val onSeek: (Double) -> Unit = {},
 	private val onClosed: (Throwable?) -> Unit
 ) : AutoCloseable {
 	private val session = AirPlayHapSession(
 		outputKey = AirPlayCrypto.hkdfSha512(
 			sessionKey,
 			"Events-Salt".toByteArray(),
-			"Events-Write-Encryption-Key".toByteArray(),
+			"Events-Read-Encryption-Key".toByteArray(),
 			32
 		),
 		inputKey = AirPlayCrypto.hkdfSha512(
 			sessionKey,
 			"Events-Salt".toByteArray(),
-			"Events-Read-Encryption-Key".toByteArray(),
+			"Events-Write-Encryption-Key".toByteArray(),
 			32
 		)
 	)
@@ -64,11 +65,13 @@ internal class AirPlayEventChannel(
 	}
 
 	private fun reply(cseq: String?) {
+		// Apple sends RTSP, not HTTP, on this channel and expects a bare reply;
+		// Content-Length/Audio-Latency can upset the receiver's timeline.
 		val head = buildString {
-			append("HTTP/1.1 200 OK\r\n")
+			append("RTSP/1.0 200 OK\r\n")
+			append("Server: AirTunes/550.10\r\n")
 			if (cseq != null) append("CSeq: ").append(cseq).append("\r\n")
-			append("Audio-Latency: 0\r\n")
-			append("Content-Length: 0\r\n\r\n")
+			append("\r\n")
 		}
 		runCatching {
 			output.write(session.encrypt(head.toByteArray(StandardCharsets.US_ASCII)))
@@ -86,8 +89,20 @@ internal class AirPlayEventChannel(
 		val type = message["type"] as? String
 		val value = message["value"] as? String
 
+		if (value == "spos") {
+			val params = message["params"] as? Map<*, *>
+			val position = (params?.get("kMRMediaRemoteOptionPlaybackPosition") as? Number)
+				?.toDouble()
+			if (position != null) {
+				Log.i(TAG, "remote seek: $position")
+				onSeek(position)
+				return
+			}
+		}
+
 		val volume = (message["volume"] as? Number)?.toDouble()
 		if (volume != null && (value == "dvlc" || type == "volumeChanged")) {
+			Log.i(TAG, "remote volume: $volume")
 			onVolume(
 				if (volume < 0.0) AirPlayVolume.fromDecibels(volume) else volume.coerceIn(
 					0.0,
@@ -102,18 +117,20 @@ internal class AirPlayEventChannel(
 			else -> null
 		}
 		if (command != null) {
+			Log.i(TAG, "remote command: $command")
 			onCommand(command)
 		} else {
+			if (value == "spos") Log.i(TAG, "spos event: $message")
 			Log.i(TAG, "event: type=$type value=$value")
 		}
 	}
 
 	private fun String?.toRemoteCommand(): AirPlayRemoteCommand? = when (this) {
-		"play" -> AirPlayRemoteCommand.Play
-		"pause" -> AirPlayRemoteCommand.Pause
-		"playPause", "togglePlayPause" -> AirPlayRemoteCommand.PlayPause
-		"nextTrack", "next" -> AirPlayRemoteCommand.Next
-		"previousTrack", "previous" -> AirPlayRemoteCommand.Previous
+		"play", "ply" -> AirPlayRemoteCommand.Play
+		"pause", "paus" -> AirPlayRemoteCommand.Pause
+		"playPause", "togglePlayPause", "togl" -> AirPlayRemoteCommand.PlayPause
+		"nextTrack", "next", "nitm" -> AirPlayRemoteCommand.Next
+		"previousTrack", "previous", "pitm" -> AirPlayRemoteCommand.Previous
 		"stop" -> AirPlayRemoteCommand.Stop
 		else -> null
 	}

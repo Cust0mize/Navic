@@ -345,10 +345,12 @@ fun CastSheet(
 					items = discoveredDevices,
 					key = { _, device -> device.id }
 				) { index, device ->
+					val unavailable = device.unavailableReason
 					SegmentedListItem(
 						modifier = Modifier.animateItem(),
 						content = { Text(device.name) },
-						supportingContent = { Text(device.protocol) },
+						supportingContent = { Text(unavailable ?: device.protocol) },
+						enabled = unavailable == null,
 						trailingContent = {
 							val connectingDeviceId =
 								(connectionState as? CastConnectionState.Connecting)?.device?.id

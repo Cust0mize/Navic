@@ -34,17 +34,19 @@ internal class AirPlay2Session(
 	private val channels: Int,
 	private val onRemoteCommand: (AirPlayRemoteCommand) -> Unit = {},
 	private val onRemoteVolume: (Double) -> Unit = {},
+	private val onRemoteSeek: (Double) -> Unit = {},
 	private val identityStore: AirPlayIdentityStore? = null,
 	private val onEnded: (Throwable?) -> Unit
 ) : AutoCloseable {
 	private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 	private val random = SecureRandom()
 	private val audio = Channel<ByteArray>(AUDIO_QUEUE_PACKETS)
-	private val streamKey = ByteArray(32).also(random::nextBytes)
+	private val streamKey = ByteArray(32)
 	private val ssrc = random.nextInt()
 	private val sequenceStart = random.nextInt(0x10000)
 	private val rtpStart = random.nextInt().toLong() and 0xFFFF_FFFFL
 	private val sessionId = UUID.randomUUID().toString().uppercase()
+	private val rtspSessionId = random.nextInt().toLong() and 0xFFFF_FFFFL
 
 	private var channel: AirPlaySocketChannel? = null
 	private var rtsp: AirPlayRtsp? = null
@@ -88,6 +90,35 @@ internal class AirPlay2Session(
 	@Volatile
 	private var paused = false
 
+	@Volatile
+	private var currentTitle: String? = null
+
+	@Volatile
+	private var currentArtist: String? = null
+
+	@Volatile
+	private var currentAlbum: String? = null
+
+	@Volatile
+	private var currentArtwork: ByteArray? = null
+
+	@Volatile
+	private var remotePosition = 0.0
+
+	@Volatile
+	private var remoteDuration = 0.0
+
+	@Volatile
+	private var remotePlaying = true
+
+	private var currentTrackId = 1
+
+	@Volatile
+	private var lastRemotePlaybackState = -1
+
+	@Volatile
+	private var lastNowPlayingAt = 0L
+
 	private val carry = ByteArray(FRAMES_PER_PACKET * channels * 2)
 	private var carrySize = 0
 	private val sent = arrayOfNulls<ByteArray>(RING_PACKETS)
@@ -99,7 +130,7 @@ internal class AirPlay2Session(
 			it.connect()
 			channel = it
 		}
-		AirPlayPairer.armPairing(socketChannel)
+		AirPlayPairer.armPairing(socketChannel, senderName)
 		isArmed = true
 		Log.i(TAG, "armed pairing for ${receiver.name}")
 	}
@@ -112,6 +143,13 @@ internal class AirPlay2Session(
 		coverUrl: String? = null
 	) {
 		if (started) return
+		currentTitle = title
+		currentArtist = artist
+		currentAlbum = album
+		currentTrackId = title?.hashCode() ?: 1
+		remotePosition = 0.0
+		remoteDuration = 0.0
+		remotePlaying = true
 		val socketChannel = channel ?: AirPlaySocketChannel(receiver.host, receiver.port).also {
 			it.connect()
 			channel = it
@@ -120,15 +158,32 @@ internal class AirPlay2Session(
 		val stored = identityStore?.load(receiver.id)
 		val keys = try {
 			if (stored != null) {
-				AirPlayPairer(channel = socketChannel, deviceId = deviceId).verify(stored)
-			} else {
 				AirPlayPairer(
 					channel = socketChannel,
 					deviceId = deviceId,
-					pin = pin ?: AirPlayPairer.TRANSIENT_PIN,
-					armed = pin != null && isArmed
-				).pair().also { paired ->
-					paired.identity?.let { identityStore?.save(receiver.id, it) }
+					clientName = senderName
+				).verify(stored)
+			} else {
+				val paired = AirPlayPairer(
+					channel = socketChannel,
+					deviceId = deviceId,
+					pin = pin,
+					armed = pin != null && isArmed,
+					clientName = senderName
+				).pair()
+				val identity = paired.identity
+				if (identity == null) {
+					paired
+				} else {
+					identityStore?.save(receiver.id, identity)
+					// pair-setup establishes the long-term identity. The
+					// encrypted RTSP session must use the fresh pair-verify
+					// session keys, not the temporary SRP keys.
+					AirPlayPairer(
+						channel = socketChannel,
+						deviceId = deviceId,
+						clientName = senderName
+					).verify(identity)
 				}
 			}
 		} catch (error: AirPlayPairingFailure) {
@@ -136,12 +191,20 @@ internal class AirPlay2Session(
 			throw error
 		}
 		Log.i(TAG, "paired (pin=${pin != null}, stored=${stored != null}, armed=$isArmed)")
+		// macOS/Apple receivers derive the audio key from the pairing secret;
+		// a random shk is accepted but nothing decrypts on the receiver side.
+		keys.sessionKey.copyInto(streamKey, endIndex = minOf(32, keys.sessionKey.size))
 		val secure = AirPlaySecureChannel(
 			socketChannel,
 			AirPlayHapSession(keys.controlWriteKey, keys.controlReadKey)
 		)
-		val client = AirPlayRtsp(secure)
+		val client = AirPlayRtsp(
+			channel = secure,
+			clientName = senderName,
+			rtspUri = "rtsp://${localAddress.hostAddress}/$rtspSessionId"
+		)
 		rtsp = client
+		client.info()
 
 		val timing = DatagramSocket(0, localAddress).apply { soTimeout = UDP_TIMEOUT_MS }
 		timingSocket = timing
@@ -164,7 +227,7 @@ internal class AirPlay2Session(
 				"osBuildVersion" to SENDER_BUILD,
 				"osName" to SENDER_OS,
 				"osVersion" to SENDER_OS_VERSION,
-				"senderSupportsRelay" to false,
+				"senderSupportsRelay" to true,
 				"sourceVersion" to SENDER_VERSION,
 				"statsCollectionEnabled" to false
 			)
@@ -178,6 +241,7 @@ internal class AirPlay2Session(
 				sessionKey = keys.sessionKey,
 				onCommand = onRemoteCommand,
 				onVolume = onRemoteVolume,
+				onSeek = onRemoteSeek,
 				onClosed = { error ->
 					if (error != null) Log.d(
 						TAG,
@@ -197,7 +261,7 @@ internal class AirPlay2Session(
 			channels = channels,
 			framesPerPacket = FRAMES_PER_PACKET,
 			streamKey = streamKey,
-			streamConnectionId = ssrc.toLong() and 0xFFFF_FFFFL
+			streamConnectionId = rtspSessionId
 		)
 		val dataPort = stream.first
 		val receiverControlPort = stream.second
@@ -219,6 +283,22 @@ internal class AirPlay2Session(
 			scope.launch { sendArtwork(client, coverUrl, anchorRtp) }
 		}
 		Log.i(TAG, "session set up, data port $dataPort")
+
+		runCatching { client.setSupportedCommands() }
+			.onFailure { Log.w(TAG, "the receiver did not take the supported commands", it) }
+		runCatching { client.setPlaybackState(PLAYBACK_STATE_PLAYING) }
+		runCatching {
+			client.setMediaRemoteNowPlaying(
+				currentTitle,
+				currentArtist,
+				currentAlbum,
+				0.0,
+				0.0,
+				true,
+				currentTrackId,
+				null
+			)
+		}.onFailure { Log.w(TAG, "the receiver did not take the now playing info", it) }
 
 		if (receiver.features and (1L shl METADATA_TEXT_BIT) != 0L) {
 			runCatching { client.setNowPlaying(title, artist, album, anchorRtp) }
@@ -357,6 +437,15 @@ internal class AirPlay2Session(
 		coverUrl: String?
 	) {
 		val client = rtsp ?: return
+		currentTitle = title
+		currentArtist = artist
+		currentAlbum = album
+		currentArtwork = null
+		currentTrackId = title?.hashCode() ?: 1
+		remotePosition = 0.0
+		remoteDuration = durationSeconds
+		remotePlaying = true
+		updateMediaRemote(0.0, durationSeconds, true, force = true)
 		runCatching { client.flush(currentRtpTime()) }
 		synchronized(carry) {
 			carrySize = 0
@@ -380,7 +469,40 @@ internal class AirPlay2Session(
 
 	val isRunning: Boolean get() = started
 
+	fun updateMediaRemote(
+		positionSeconds: Double,
+		durationSeconds: Double,
+		playing: Boolean,
+		force: Boolean = false
+	) {
+		remotePosition = positionSeconds
+		remoteDuration = durationSeconds
+		remotePlaying = playing
+		val client = rtsp ?: return
+		val nowMillis = System.currentTimeMillis()
+		if (!force && nowMillis - lastNowPlayingAt < NOW_PLAYING_INTERVAL_MS) return
+		lastNowPlayingAt = nowMillis
+		runCatching {
+			client.setMediaRemoteNowPlaying(
+				currentTitle,
+				currentArtist,
+				currentAlbum,
+				durationSeconds,
+				positionSeconds,
+				playing,
+				currentTrackId,
+				currentArtwork
+			)
+		}.onFailure { Log.w(TAG, "the receiver did not take the now playing info", it) }
+		val state = if (playing) PLAYBACK_STATE_PLAYING else PLAYBACK_STATE_PAUSED
+		if (state != lastRemotePlaybackState) {
+			lastRemotePlaybackState = state
+			runCatching { client.setPlaybackState(state) }
+		}
+	}
+
 	fun updateProgress(positionSeconds: Double, durationSeconds: Double) {
+		updateMediaRemote(positionSeconds, durationSeconds, true)
 		val client = rtsp ?: return
 		if (durationSeconds <= 0.0) return
 		if (receiver.features and (1L shl METADATA_PROGRESS_BIT) == 0L) return
@@ -406,6 +528,8 @@ internal class AirPlay2Session(
 	fun pause() {
 		if (paused) return
 		paused = true
+		remotePlaying = false
+		updateMediaRemote(remotePosition, remoteDuration, false, force = true)
 		val client = rtsp ?: return
 		runCatching { client.flush(currentRtpTime()) }
 		synchronized(carry) {
@@ -417,7 +541,9 @@ internal class AirPlay2Session(
 	fun resume() {
 		if (!paused) return
 		paused = false
+		remotePlaying = true
 		synchronized(this) { anchored = false }
+		updateMediaRemote(remotePosition, remoteDuration, true, force = true)
 	}
 
 	fun setVolume(volume: Double) {
@@ -449,23 +575,25 @@ internal class AirPlay2Session(
 	private fun currentRtpTime(): Long = anchorRtp + sentFrames
 
 	private fun sendArtwork(client: AirPlayRtsp, coverUrl: String, rtpTime: Long) {
+		val bytes = loadArtwork(coverUrl) ?: return
+		currentArtwork = bytes
+		runCatching { client.setArtwork(bytes, "image/jpeg", rtpTime) }
+			.onFailure { Log.w(TAG, "could not send the cover", it) }
+		updateMediaRemote(remotePosition, remoteDuration, remotePlaying, force = true)
+	}
+
+	private fun loadArtwork(coverUrl: String): ByteArray? {
 		val url = if (coverUrl.contains("/cover?") && !coverUrl.contains("size=")) {
 			"$coverUrl&size=$ARTWORK_SIZE"
 		} else {
 			coverUrl
 		}
-		runCatching {
+		return runCatching {
 			val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
 			connection.connectTimeout = ARTWORK_TIMEOUT_MS
 			connection.readTimeout = ARTWORK_TIMEOUT_MS
-			connection.inputStream.use { stream ->
-				val bytes = stream.readAtMost(MAX_ARTWORK_BYTES)
-				val type = connection.contentType?.substringBefore(';')
-					?.takeIf { it.startsWith("image/") }
-					?: "image/jpeg"
-				client.setArtwork(bytes, type, rtpTime)
-			}
-		}.onFailure { Log.w(TAG, "could not send the cover", it) }
+			connection.inputStream.use { stream -> stream.readAtMost(MAX_ARTWORK_BYTES) }
+		}.onFailure { Log.w(TAG, "could not load the cover", it) }.getOrNull()
 	}
 
 	private fun anchor() {
@@ -532,10 +660,13 @@ internal class AirPlay2Session(
 		private const val METADATA_TEXT_BIT = 17
 		private const val METADATA_PROGRESS_BIT = 16
 		private const val METADATA_ARTWORK_BIT = 15
-		private const val ARTWORK_TIMEOUT_MS = 4_000
+		private const val ARTWORK_TIMEOUT_MS = 10_000
 		private const val ARTWORK_SIZE = 800
 		private const val MAX_ARTWORK_BYTES = 512 * 1024
 		private const val PROGRESS_INTERVAL_MS = 1_000L
+		private const val NOW_PLAYING_INTERVAL_MS = 1_000L
+		private const val PLAYBACK_STATE_PLAYING = 1
+		private const val PLAYBACK_STATE_PAUSED = 2
 		private const val PAUSE_POLL_MS = 40L
 		private const val AUDIO_QUEUE_PACKETS = 512
 		private const val SYNC_INTERVAL_MS = 1_000L
@@ -553,8 +684,103 @@ internal class AirPlay2Session(
 	}
 }
 
-internal class AirPlayRtsp(private val channel: AirPlayChannel) {
-	private var sequence = 1
+internal class AirPlayRtsp(
+	private val channel: AirPlayChannel,
+	private val clientName: String,
+	private val rtspUri: String
+) {
+	private var sequence = 0
+	private val lock = Any()
+
+	fun info() {
+		raw(
+			method = "GET",
+			body = byteArrayOf(),
+			contentType = null,
+			extraHeaders = listOf("X-Apple-ProtocolVersion" to "1"),
+			path = "/info"
+		)
+	}
+
+	fun setSupportedCommands() {
+		// MRMediaRemoteCommand: 0 play, 1 pause, 2 toggle, 4 next, 5 previous
+		val commands = listOf(5, 4, 2, 1, 0).map { command ->
+			AirPlayPlist.encode(
+				mapOf(
+					"kCommandInfoCommandKey" to command,
+					"kCommandInfoEnabledKey" to true
+				)
+			)
+		}
+		command(
+			mapOf(
+				"type" to "updateMRSupportedCommands",
+				"params" to mapOf("mrSupportedCommandsFromSender" to commands)
+			)
+		)
+	}
+
+	fun setPlaybackState(state: Int) {
+		command(
+			mapOf(
+				"type" to "updateMRPlaybackState",
+				"params" to mapOf("mrPlaybackState" to state)
+			)
+		)
+	}
+
+	fun setMediaRemoteNowPlaying(
+		title: String?,
+		artist: String?,
+		album: String?,
+		durationSeconds: Double,
+		positionSeconds: Double,
+		playing: Boolean,
+		trackId: Int,
+		artwork: ByteArray?
+	) {
+		val info = buildMap<String, Any?> {
+			put("kMRMediaRemoteNowPlayingInfoTitle", title.orEmpty())
+			put("kMRMediaRemoteNowPlayingInfoArtist", artist.orEmpty())
+			put("kMRMediaRemoteNowPlayingInfoAlbum", album.orEmpty())
+			if (durationSeconds > 0.0) {
+				put("kMRMediaRemoteNowPlayingInfoDuration", durationSeconds)
+			}
+			put("kMRMediaRemoteNowPlayingInfoElapsedTime", positionSeconds.coerceAtLeast(0.0))
+			put("kMRMediaRemoteNowPlayingInfoPlaybackRate", if (playing) 1.0 else 0.0)
+			put("kMRMediaRemoteNowPlayingInfoDefaultPlaybackRate", 1.0)
+			put("kMRMediaRemoteNowPlayingInfoTimestamp", java.util.Date())
+			put("kMRMediaRemoteNowPlayingInfoMediaType", "MRMediaRemoteMediaTypeMusic")
+			put("kMRMediaRemoteNowPlayingInfoUniqueIdentifier", trackId)
+			if (artwork != null) {
+				put(
+					"kMRMediaRemoteNowPlayingInfoArtworkIdentifier",
+					"%016x".format(java.util.Locale.ROOT, trackId.toLong() and 0xffff_ffffL)
+				)
+				put("kMRMediaRemoteNowPlayingInfoArtworkMIMEType", "image/jpeg")
+				put("kMRMediaRemoteNowPlayingInfoArtworkData", artwork)
+			}
+		}
+		command(
+			mapOf(
+				"type" to "updateMRNowPlayingInfo",
+				"params" to mapOf(
+					"type" to "npi-text",
+					"mergePolicy" to "replace",
+					"params" to info
+				)
+			)
+		)
+	}
+
+	private fun command(body: Map<String, Any?>) {
+		raw(
+			method = "POST",
+			body = AirPlayPlist.encode(body),
+			contentType = BPLIST,
+			path = "/command"
+		)
+	}
 
 	fun setUp(body: Map<String, Any?>): Map<*, *> =
 		exchange("SETUP", AirPlayPlist.encode(body), BPLIST)
@@ -698,32 +924,43 @@ internal class AirPlayRtsp(private val channel: AirPlayChannel) {
 		method: String,
 		body: ByteArray,
 		contentType: String?,
-		extraHeaders: List<Pair<String, String>> = emptyList()
-	): AirPlayHttpResponse {
+		extraHeaders: List<Pair<String, String>> = emptyList(),
+		path: String = rtspUri
+	): AirPlayHttpResponse = synchronized(lock) {
 		val request = AirPlayHttp.serialize(
 			method = method,
-			path = URI_PATH,
+			path = path,
 			body = body,
 			contentType = contentType,
 			protocol = "RTSP/1.0",
+			clientName = clientName,
+			includeHapHeaders = false,
 			extraHeaders = buildMap {
 				put("CSeq", (sequence++).toString())
 				put("DACP-ID", DACP_ID)
 				put("Active-Remote", ACTIVE_REMOTE)
 				put("Client-Instance", DACP_ID)
+				if (method == "SETUP") put("X-Apple-StreamID", "1")
 				extraHeaders.forEach { (name, value) -> put(name, value) }
 			}
 		)
 		val response = channel.exchange(request)
 		if (response.status !in 200..299) {
-			throw AirPlayProtocolFailure("$method failed with status ${response.status}")
+			throw AirPlayProtocolFailure(
+				"$method failed with status ${response.status}" +
+					response.headers.entries.joinToString(prefix = " [", postfix = "]") {
+						"${it.key}=${it.value}"
+					} +
+					response.body.takeIf { it.isNotEmpty() }?.let {
+						": ${String(it, Charsets.UTF_8).take(160)}"
+					}.orEmpty()
+			)
 		}
 		return response
 	}
 
 	private companion object {
 		const val BPLIST = "application/x-apple-binary-plist"
-		const val URI_PATH = "/1"
 		const val ALAC_44100 = 0x40000
 		const val ALAC_48000 = 0x100000
 		const val DACP_ID = "4E4156494332"
