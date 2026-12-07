@@ -89,6 +89,7 @@ import paige.navic.ui.screen.settings.component.SettingsGroup
 import paige.navic.ui.screen.settings.component.SettingsGroupDefaults
 import paige.navic.ui.screen.settings.component.SettingsNavItem
 import paige.navic.ui.screen.settings.component.SettingsToggleItem
+import paige.navic.ui.screen.settings.dialog.ArtistMetadataProvidersSheet
 import paige.navic.ui.screen.settings.dialog.ConfirmDownloadDeletionSheet
 import paige.navic.ui.screen.settings.viewmodel.SettingsDataStorageViewModel
 import paige.navic.ui.util.label
@@ -125,6 +126,7 @@ fun SettingsDataStorageScreen() {
 
 	var showLibraryDownloadDialog by remember { mutableStateOf(false) }
 	var showConfirmDeletionDialog by rememberSaveable { mutableStateOf(false) }
+	var showArtistMetadataProvidersSheet by rememberSaveable { mutableStateOf(false) }
 	val downloadDeletionHandler = rememberDownloadDeletionHandler()
 	val isDownloadingLibrary by viewModel.isDownloadingLibrary.collectAsStateWithLifecycle()
 	val libraryDownloadProgress by viewModel.libraryDownloadProgress.collectAsStateWithLifecycle()
@@ -256,7 +258,7 @@ fun SettingsDataStorageScreen() {
 				verticalArrangement = Arrangement.spacedBy(SettingsGroupDefaults.GapBetweenGroups)
 			) {
 				SettingsGroup(title = { Text(stringResource(R.string.title_network)) }) {
-					val networkSettingsCount = 1 + if (showDownloads) 2 else 0
+					val networkSettingsCount = 2 + (if (showDownloads) 2 else 0)
 					var networkSettingIndex = 0
 					if (showDownloads) {
 						SettingsNavItem(
@@ -296,6 +298,16 @@ fun SettingsDataStorageScreen() {
 						},
 						content = { Text(stringResource(R.string.option_cover_art_quality)) },
 						label = { it.label() },
+						shapes = SegmentedListItemDefaults.segmentedShapes(
+							index = networkSettingIndex++,
+							count = networkSettingsCount
+						)
+					)
+
+					SegmentedListItem(
+						onClick = { showArtistMetadataProvidersSheet = true },
+						content = { Text(stringResource(R.string.title_artist_metadata_providers)) },
+						supportingContent = { Text(stringResource(R.string.subtitle_artist_metadata_providers)) },
 						shapes = SegmentedListItemDefaults.segmentedShapes(
 							index = networkSettingIndex,
 							count = networkSettingsCount
@@ -673,5 +685,9 @@ fun SettingsDataStorageScreen() {
 	ConfirmDownloadDeletionSheet(
 		presented = showConfirmDeletionDialog,
 		onDismissRequest = { showConfirmDeletionDialog = false }
+	)
+	ArtistMetadataProvidersSheet(
+		presented = showArtistMetadataProvidersSheet,
+		onDismissRequest = { showArtistMetadataProvidersSheet = false }
 	)
 }

@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import paige.navic.core.common.util.Logger
@@ -54,6 +55,9 @@ class ArtistDetailViewModel(
 
 	val starred: StateFlow<Boolean>
 		field = MutableStateFlow(false)
+
+	private val _isFetchingMetadata = MutableStateFlow(false)
+	val isFetchingMetadata: StateFlow<Boolean> = _isFetchingMetadata.asStateFlow()
 
 	val isReachable = reachability.isReachable
 
@@ -112,27 +116,32 @@ class ArtistDetailViewModel(
 					)
 				)
 
-				repository.fetchArtistMetadata(artistId)
-					.onSuccess { updatedArtist ->
-						val currentState = (artistState.value as? UiState.Success)?.data
-						if (currentState != null) {
+				_isFetchingMetadata.value = true
+				try {
+					repository.fetchArtistMetadata(artistId)
+						.onSuccess { updatedArtist ->
+							val currentState = (artistState.value as? UiState.Success)?.data
+							if (currentState != null) {
 
-							val updatedSimilarArtists =
-								updatedArtist.similarArtistIds.mapNotNull { id ->
-									artistDao.getArtistById(id)?.toDomainModel()
-								}
+								val updatedSimilarArtists =
+									updatedArtist.similarArtistIds.mapNotNull { id ->
+										artistDao.getArtistById(id)?.toDomainModel()
+									}
 
-							artistState.value = UiState.Success(
-								currentState.copy(
-									artist = updatedArtist,
-									similarArtists = updatedSimilarArtists
+								artistState.value = UiState.Success(
+									currentState.copy(
+										artist = updatedArtist,
+										similarArtists = updatedSimilarArtists
+									)
 								)
-							)
+							}
 						}
-					}
-					.onFailure { error ->
-						Logger.e("ArtistDetailViewModel", "Failed to fetch artist metadata", error)
-					}
+						.onFailure { error ->
+							Logger.e("ArtistDetailViewModel", "Failed to fetch artist metadata", error)
+						}
+				} finally {
+					_isFetchingMetadata.value = false
+				}
 			} catch (e: Exception) {
 				artistState.value = UiState.Error(e)
 			}
@@ -211,4 +220,31 @@ class ArtistDetailViewModel(
 		player.playNow(songs.shuffled().map { it.toQueueSong() })
 	}
 
+	fun refreshArtistMetadata() {
+		viewModelScope.launch {
+			_isFetchingMetadata.value = true
+			try {
+				repository.fetchArtistMetadata(artistId, force = true)
+					.onSuccess { updatedArtist ->
+						val currentState = (artistState.value as? UiState.Success)?.data
+						if (currentState != null) {
+							val updatedSimilarArtists = updatedArtist.similarArtistIds.mapNotNull { id ->
+								artistDao.getArtistById(id)?.toDomainModel()
+							}
+							artistState.value = UiState.Success(
+								currentState.copy(
+									artist = updatedArtist,
+									similarArtists = updatedSimilarArtists
+								)
+							)
+						}
+					}
+					.onFailure { error ->
+						Logger.e("ArtistDetailViewModel", "Failed to refresh artist metadata", error)
+					}
+			} finally {
+				_isFetchingMetadata.value = false
+			}
+		}
+	}
 }

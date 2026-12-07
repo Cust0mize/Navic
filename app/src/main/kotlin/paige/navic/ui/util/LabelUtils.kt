@@ -16,6 +16,7 @@ import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.domain.model.lyrics.LyricsProvider
 import paige.navic.domain.model.settings.AnimationStyle
+import paige.navic.domain.model.settings.ArtistMetadataHost
 import paige.navic.domain.model.settings.ArtistAlbumViewMode
 import paige.navic.domain.model.settings.BottomBarCollapseMode
 import paige.navic.domain.model.settings.BottomBarVisibilityMode
@@ -111,6 +112,24 @@ fun LyricsProvider.Id.label() = when (this) {
 	LyricsProvider.Id.SERVER_PROVIDED -> "Server-provided"
 	LyricsProvider.Id.LYRICS_PLUS -> "LyricsPlus"
 	LyricsProvider.Id.LRCLIB -> "LRCLIB"
+}
+
+@Composable
+fun ArtistMetadataHost.label() = when (this) {
+	ArtistMetadataHost.Server -> stringResource(R.string.option_provider_server)
+	ArtistMetadataHost.LastFM -> stringResource(R.string.option_provider_lastfm)
+	ArtistMetadataHost.Deezer -> stringResource(R.string.option_provider_deezer)
+	ArtistMetadataHost.AppleMusic -> stringResource(R.string.option_provider_applemusic)
+	ArtistMetadataHost.MusicBrainz -> stringResource(R.string.option_provider_musicbrainz)
+}
+
+@Composable
+fun ArtistMetadataHost.description() = when (this) {
+	ArtistMetadataHost.Server -> stringResource(R.string.info_provider_server_desc)
+	ArtistMetadataHost.LastFM -> stringResource(R.string.info_provider_lastfm_desc)
+	ArtistMetadataHost.Deezer -> stringResource(R.string.info_provider_deezer_desc)
+	ArtistMetadataHost.AppleMusic -> stringResource(R.string.info_provider_applemusic_desc)
+	ArtistMetadataHost.MusicBrainz -> stringResource(R.string.info_provider_musicbrainz_desc)
 }
 
 @Composable

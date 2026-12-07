@@ -51,6 +51,7 @@ import paige.navic.icons.outlined.DownloadOff
 import paige.navic.icons.outlined.PlaylistAdd
 import paige.navic.icons.outlined.Queue
 import paige.navic.icons.outlined.QueuePlayNext
+import paige.navic.icons.outlined.Refresh
 import paige.navic.icons.outlined.Star
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.common.CoverArt
@@ -68,6 +69,7 @@ fun ArtistSheet(
 	onAddAllToPlaylist: (() -> Unit)? = null,
 	starred: Boolean? = null,
 	onSetStarred: ((Boolean) -> Unit)? = null,
+	onRefreshMetadata: (() -> Unit)? = null,
 	downloadStatus: DownloadStatus? = null,
 	onDownloadAll: (() -> Unit)? = null,
 	onCancelDownloadAll: (() -> Unit)? = null,
@@ -131,6 +133,19 @@ fun ArtistSheet(
 					},
 					onClick = {
 						onSetStarred(!starred)
+						onDismissRequest()
+					},
+					colors = colors,
+					contentPadding = contentPadding
+				)
+			}
+
+			if (onRefreshMetadata != null) {
+				ListItem(
+					content = { Text(stringResource(R.string.action_refresh_metadata)) },
+					leadingContent = { Icon(Icons.Outlined.Refresh, null) },
+					onClick = {
+						onRefreshMetadata()
 						onDismissRequest()
 					},
 					colors = colors,

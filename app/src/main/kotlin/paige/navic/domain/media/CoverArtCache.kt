@@ -21,8 +21,11 @@ class CoverArtCache(
 	private val sessionManager: SessionManager,
 	private val preferenceManager: PreferenceManager
 ) {
-	fun file(coverId: String, size: Int? = null): File? =
-		storageManager.getCoverArtFile(coverId, bucket(size))
+	fun file(coverId: String, size: Int? = null): File? {
+		val requestedBucket = bucket(size)
+		return storageManager.getCoverArtFile(coverId, requestedBucket)
+			?: storageManager.getCoverArtFile(coverId)
+	}
 
 	suspend fun ensure(coverId: String, size: Int? = null): File? = withContext(Dispatchers.IO) {
 		val bucket = bucket(size)

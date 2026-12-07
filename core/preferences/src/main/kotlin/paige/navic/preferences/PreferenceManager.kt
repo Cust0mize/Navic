@@ -15,6 +15,7 @@ import paige.navic.domain.model.DomainSongListType
 import paige.navic.domain.model.settings.AnimationStyle
 import paige.navic.domain.model.settings.AppIconVariant
 import paige.navic.domain.model.settings.ArtistAlbumViewMode
+import paige.navic.domain.model.settings.ArtistMetadataProvidersConfig
 import paige.navic.domain.model.settings.BottomBarCollapseMode
 import paige.navic.domain.model.settings.BottomBarVisibilityMode
 import paige.navic.domain.model.settings.CoverArtProvidersConfig
@@ -190,6 +191,9 @@ class PreferenceManager(
 	var discordStatusType by preference(DiscordStatusType.AppName)
 	var discordCoverArtProviders by jsonPreference(CoverArtProvidersConfig.Default)
 	var discordCoverArtApiKeyProviders by encryptedJsonPreference<Map<String, String>>(emptyMap())
+
+	var artistMetadataEnabled by preference(true)
+	var artistMetadataProviders by jsonPreference(ArtistMetadataProvidersConfig.Default)
 
 	var proxyUrl by preference("")
 	var dangerousSslNoopEnabled by preference(false)
