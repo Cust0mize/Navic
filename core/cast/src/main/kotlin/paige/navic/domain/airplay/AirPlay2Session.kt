@@ -34,6 +34,7 @@ internal class AirPlay2Session(
 	private val channels: Int,
 	private val onRemoteCommand: (AirPlayRemoteCommand) -> Unit = {},
 	private val onRemoteVolume: (Double) -> Unit = {},
+	private val identityStore: AirPlayIdentityStore? = null,
 	private val onEnded: (Throwable?) -> Unit
 ) : AutoCloseable {
 	private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -116,12 +117,25 @@ internal class AirPlay2Session(
 			channel = it
 		}
 		val localAddress = socketChannel.localAddress()
-		val keys = AirPlayPairer(
-			channel = socketChannel,
-			pin = pin ?: AirPlayPairer.TRANSIENT_PIN,
-			armed = pin != null && isArmed
-		).pair()
-		Log.i(TAG, "paired (pin=${pin != null}, armed=$isArmed)")
+		val stored = identityStore?.load(receiver.id)
+		val keys = try {
+			if (stored != null) {
+				AirPlayPairer(channel = socketChannel, deviceId = deviceId).verify(stored)
+			} else {
+				AirPlayPairer(
+					channel = socketChannel,
+					deviceId = deviceId,
+					pin = pin ?: AirPlayPairer.TRANSIENT_PIN,
+					armed = pin != null && isArmed
+				).pair().also { paired ->
+					paired.identity?.let { identityStore?.save(receiver.id, it) }
+				}
+			}
+		} catch (error: AirPlayPairingFailure) {
+			identityStore?.clear(receiver.id)
+			throw error
+		}
+		Log.i(TAG, "paired (pin=${pin != null}, stored=${stored != null}, armed=$isArmed)")
 		val secure = AirPlaySecureChannel(
 			socketChannel,
 			AirPlayHapSession(keys.controlWriteKey, keys.controlReadKey)

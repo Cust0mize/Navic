@@ -138,8 +138,13 @@ class RaopManager(
 		}
 	}
 
-	override fun hasSavedPassword(device: CastDevice): Boolean =
-		runCatching { credentialStore.contains(device.id) }.getOrDefault(false)
+	override fun hasSavedSecrets(): Boolean =
+		runCatching { credentialStore.hasAny() }.getOrDefault(false)
+
+	override fun forgetSavedSecrets() {
+		runCatching { credentialStore.clearAll() }
+		currentPassword = null
+	}
 
 	override fun disconnect() {
 		connectionGeneration++

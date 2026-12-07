@@ -10,17 +10,14 @@ import java.math.BigInteger
 
 internal object AirPlayTlv {
 	const val METHOD = 0x00
-
-	// const val IDENTIFIER = 0x01
+	const val IDENTIFIER = 0x01
 	const val SALT = 0x02
 	const val PUBLIC_KEY = 0x03
 	const val PROOF = 0x04
-
-	// const val ENCRYPTED_DATA = 0x05
+	const val ENCRYPTED_DATA = 0x05
 	const val SEQ_NO = 0x06
 	const val ERROR = 0x07
-
-	// const val SIGNATURE = 0x0A
+	const val SIGNATURE = 0x0A
 	const val FLAGS = 0x13
 
 	const val FLAG_TRANSIENT_PAIRING = 0x10

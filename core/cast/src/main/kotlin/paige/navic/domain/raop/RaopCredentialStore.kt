@@ -9,6 +9,7 @@ package paige.navic.domain.raop
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import androidx.core.content.edit
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -52,7 +53,13 @@ internal class RaopCredentialStore(context: Context) {
 	}
 
 	fun remove(receiverId: String) {
-		preferences.edit().remove(preferenceKey(receiverId)).apply()
+		preferences.edit { remove(preferenceKey(receiverId)) }
+	}
+
+	fun hasAny(): Boolean = preferences.all.isNotEmpty()
+
+	fun clearAll() {
+		preferences.edit { clear() }
 	}
 
 	private fun key(): SecretKey {

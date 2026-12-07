@@ -6,6 +6,12 @@
 
 package paige.navic.domain.airplay
 
+import net.i2p.crypto.eddsa.EdDSAEngine
+import net.i2p.crypto.eddsa.EdDSAPrivateKey
+import net.i2p.crypto.eddsa.EdDSAPublicKey
+import net.i2p.crypto.eddsa.spec.EdDSANamedCurveTable
+import net.i2p.crypto.eddsa.spec.EdDSAPrivateKeySpec
+import net.i2p.crypto.eddsa.spec.EdDSAPublicKeySpec
 import java.math.BigInteger
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -282,5 +288,29 @@ internal object AirPlayCrypto {
 	internal const val TAG_BYTES = 16
 	private val NINE = ByteArray(32).also { it[0] = 9 }
 }
+
+internal object AirPlayEd25519 {
+	private val spec = EdDSANamedCurveTable.getByName(EdDSANamedCurveTable.ED_25519)
+
+	fun publicKey(seed: ByteArray): ByteArray =
+		EdDSAPrivateKey(EdDSAPrivateKeySpec(seed, spec)).abyte
+
+	fun sign(seed: ByteArray, message: ByteArray): ByteArray =
+		EdDSAEngine(MessageDigest.getInstance("SHA-512")).run {
+			initSign(EdDSAPrivateKey(EdDSAPrivateKeySpec(seed, spec)))
+			update(message)
+			sign()
+		}
+
+	fun verify(publicKey: ByteArray, message: ByteArray, signature: ByteArray): Boolean =
+		runCatching {
+			EdDSAEngine(MessageDigest.getInstance("SHA-512")).run {
+				initVerify(EdDSAPublicKey(EdDSAPublicKeySpec(publicKey, spec)))
+				update(message)
+				verify(signature)
+			}
+		}.getOrDefault(false)
+}
+
 
 internal class AirPlayCryptoException(message: String) : Exception(message)

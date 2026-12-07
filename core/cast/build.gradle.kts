@@ -31,6 +31,7 @@ dependencies {
 	}
 	implementation(variantOf(libs.jna) { artifactType("aar") })
 	implementation(libs.kotlinx.coroutines.core)
+	implementation(libs.eddsa)
 
 	testImplementation(libs.junit)
 	testImplementation(libs.kxml2)

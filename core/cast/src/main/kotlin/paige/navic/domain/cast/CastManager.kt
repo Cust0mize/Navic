@@ -12,7 +12,9 @@ data class CastDevice(
 	val id: String,
 	val name: String,
 	val protocol: String,
-	val requiresPassword: Boolean = false
+	val requiresPassword: Boolean = false,
+	// airplay 2 asks for a numeric pairing code, airplay 1 for a real password
+	val secretIsPin: Boolean = false
 )
 
 sealed interface CastConnectionState {
@@ -68,7 +70,8 @@ interface CastManager {
 	fun startDiscovery()
 	fun stopDiscovery()
 	fun connect(device: CastDevice, password: String? = null)
-	fun hasSavedPassword(device: CastDevice): Boolean = false
+	fun hasSavedSecrets(): Boolean = false
+	fun forgetSavedSecrets() {}
 	fun disconnect()
 
 	suspend fun playUrl(

@@ -57,6 +57,7 @@ internal class RaopRtspClient(
 	private var sequence = 0
 	private var localAddress: String? = null
 	private var digestCredentials: DigestCredentials? = null
+	private var password: String? = null
 	var passwordAuthenticated: Boolean = false
 		private set
 
@@ -81,8 +82,9 @@ internal class RaopRtspClient(
 		timingPort: Int,
 		password: String?
 	): RaopStreamPorts {
+		this.password = password
 		val localIp = open()
-		checkSuccess(request("OPTIONS"))
+		request("OPTIONS")
 		val sdp = RaopProtocol.announceSdp(
 			localAddress = localIp,
 			remoteAddress = host,
@@ -91,21 +93,7 @@ internal class RaopRtspClient(
 			channels = channels,
 			bytesPerChannel = bytesPerChannel
 		).toByteArray(StandardCharsets.UTF_8)
-		var response =
-			request("ANNOUNCE", mapOf("Content-Type" to "application/sdp"), sdp, allowError = true)
-		if (response.status == 401) {
-			val secret =
-				password ?: throw RaopAuthenticationException("Receiver requires a password")
-			val (realm, nonce) = parseDigestChallenge(response.headers["www-authenticate"])
-			digestCredentials = DigestCredentials(realm, nonce, secret)
-			response = request(
-				"ANNOUNCE",
-				mapOf("Content-Type" to "application/sdp"),
-				sdp,
-				allowError = true
-			)
-		}
-		checkSuccess(response)
+		request("ANNOUNCE", mapOf("Content-Type" to "application/sdp"), sdp)
 		passwordAuthenticated = digestCredentials != null
 
 		val setup = request(
@@ -238,6 +226,26 @@ internal class RaopRtspClient(
 		protocol: String = "RTSP/1.0",
 		target: String = requestUri
 	): RaopRtspResponse {
+		val response = send(method, extraHeaders, body, protocol, target)
+		if (response.status == 401 && digestCredentials == null) {
+			val secret =
+				password ?: throw RaopAuthenticationException("Receiver requires a password")
+			val (realm, nonce) = parseDigestChallenge(response.headers["www-authenticate"])
+			digestCredentials = DigestCredentials(realm, nonce, secret)
+			return send(method, extraHeaders, body, protocol, target)
+				.also { if (!allowError) checkSuccess(it) }
+		}
+		if (!allowError) checkSuccess(response)
+		return response
+	}
+
+	private fun send(
+		method: String,
+		extraHeaders: Map<String, String>,
+		body: ByteArray,
+		protocol: String,
+		target: String
+	): RaopRtspResponse {
 		val connection = socket?.takeIf { it.isConnected && !it.isClosed }
 			?: throw RaopProtocolException("RTSP connection is closed")
 		val cseq = sequence++
@@ -282,7 +290,6 @@ internal class RaopRtspClient(
 				throw RaopProtocolException("RTSP response CSeq did not match request")
 			}
 		}
-		if (!allowError) checkSuccess(response)
 		return response
 	}
 

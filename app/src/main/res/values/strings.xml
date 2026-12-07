@@ -104,7 +104,9 @@
 	<string name="title_developer_list">Developers</string>
 	<string name="title_cast">Cast</string>
 	<string name="title_cast_password">Receiver code</string>
+	<string name="title_forget_pairings">Forget saved pairings?</string>
 	<string name="subtitle_cast_password">Enter the code or password shown on %1$s.</string>
+	<string name="subtitle_forget_pairings">Receivers will ask for their code or password again the next time you connect.</string>
 
 	<!-- Subtitles -->
 
@@ -451,6 +453,7 @@
 	<string name="action_restart_application">Restart application</string>
 	<string name="action_view_all_contributors">All contributors</string>
 	<string name="action_cast_stop">Stop</string>
+	<string name="action_forget_pairings">Forget pairings</string>
 	<string name="action_connect">Connect</string>
 	<string name="action_done">Done</string>
 

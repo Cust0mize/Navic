@@ -57,6 +57,7 @@ class AirPlay2Manager(
 	private val playerDispatcher = Handler(playerThread.looper).asCoroutineDispatcher()
 	private val scope = CoroutineScope(playerDispatcher + SupervisorJob())
 	private val discovery = AirPlayDiscovery(context)
+	private val identities = AirPlayIdentityStore(context)
 	private val receiversById = mutableMapOf<String, AirPlayReceiver>()
 	private val lock = Mutex()
 
@@ -109,7 +110,9 @@ class AirPlay2Manager(
 						id = castId(it),
 						name = it.name,
 						protocol = PROTOCOL,
-						requiresPassword = it.audioSupport == AirPlayAudioSupport.NeedsPin
+						secretIsPin = true,
+						requiresPassword = it.audioSupport == AirPlayAudioSupport.NeedsPin &&
+							identities.load(castId(it)) == null
 					)
 				}
 			}
@@ -118,6 +121,10 @@ class AirPlay2Manager(
 
 	override fun startDiscovery() = discovery.start()
 	override fun stopDiscovery() = discovery.stop()
+
+	override fun hasSavedSecrets(): Boolean = identities.hasAny()
+
+	override fun forgetSavedSecrets() = identities.clearAll()
 
 	override fun connect(device: CastDevice, password: String?) {
 		val found = receiversById[device.id] ?: return
@@ -129,12 +136,14 @@ class AirPlay2Manager(
 		scope.launch {
 			lock.withLock {
 				val pin = password?.takeIf { it.isNotBlank() }
+				val needsPin = found.audioSupport == AirPlayAudioSupport.NeedsPin &&
+					identities.load(found.id) == null
 				val waiting = session?.takeIf { receiver?.id == found.id && it.isArmed }
 				if (pin != null && waiting == null) {
 					releasePlayer()
 					receiver = found
 					pendingPin = null
-					if (found.audioSupport == AirPlayAudioSupport.NeedsPin) {
+					if (needsPin) {
 						armAndAsk(found)
 						return@withLock
 					}
@@ -143,7 +152,7 @@ class AirPlay2Manager(
 					releasePlayer()
 					receiver = found
 					pendingPin = pin
-					if (found.audioSupport == AirPlayAudioSupport.NeedsPin) {
+					if (needsPin) {
 						armAndAsk(found)
 						return@withLock
 					}
@@ -189,6 +198,7 @@ class AirPlay2Manager(
 			senderName = SENDER_NAME,
 			sampleRate = SAMPLE_RATE,
 			channels = CHANNELS,
+			identityStore = identities,
 			onEnded = { error -> if (error != null) Log.w(TAG, "the session ended", error) }
 		)
 		session = stream
@@ -233,6 +243,7 @@ class AirPlay2Manager(
 					channels = CHANNELS,
 					onRemoteCommand = ::handleRemoteCommand,
 					onRemoteVolume = ::handleRemoteVolume,
+					identityStore = identities,
 					onEnded = { error -> if (error != null) Log.w(TAG, "the session ended", error) }
 				).also { session = it }
 				withContext(Dispatchers.IO) {
@@ -255,6 +266,14 @@ class AirPlay2Manager(
 			} catch (error: Exception) {
 				Log.w(TAG, "airplay 2 stream did not start", error)
 				closeSession()
+				if (error is AirPlayPairingFailure &&
+					selected.audioSupport == AirPlayAudioSupport.NeedsPin
+				) {
+					identities.clear(selected.id)
+					pendingPin = null
+					armAndAsk(selected)
+					return@withLock
+				}
 				connectionState.value = CastConnectionState.Error(
 					error.message ?: "AirPlay 2 stream did not start"
 				)

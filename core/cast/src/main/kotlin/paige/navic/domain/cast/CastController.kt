@@ -77,6 +77,10 @@ class CastController(
 		activeManager.value = null
 	}
 
+	fun hasSavedSecrets(): Boolean = managers.any { it.hasSavedSecrets() }
+
+	fun forgetSavedSecrets() = managers.forEach { it.forgetSavedSecrets() }
+
 	suspend fun playUrl(
 		url: String,
 		contentType: String,
