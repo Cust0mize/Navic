@@ -1,15 +1,15 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
 package paige.navic.di
 
 import org.koin.android.ext.koin.androidApplication
+import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
-import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtistListType
@@ -17,6 +17,7 @@ import paige.navic.domain.model.DomainFilter
 import paige.navic.domain.model.DomainPlaylistListType
 import paige.navic.domain.model.DomainSongListType
 import paige.navic.playback.PlayerRepository
+import paige.navic.playback.exoplayer.ExoPlaybackService
 import paige.navic.ui.component.dialog.DeletionViewModel
 import paige.navic.ui.screen.album.viewmodel.AlbumListViewModel
 import paige.navic.ui.screen.artist.viewmodel.ArtistDetailViewModel
@@ -36,11 +37,11 @@ import paige.navic.ui.screen.radio.viewmodel.RadioCreateDialogViewModel
 import paige.navic.ui.screen.radio.viewmodel.RadioListViewModel
 import paige.navic.ui.screen.radio.viewmodel.RadioUpdateDialogViewModel
 import paige.navic.ui.screen.search.viewmodel.SearchViewModel
+import paige.navic.ui.screen.settings.NavtabsConfigStore
 import paige.navic.ui.screen.settings.viewmodel.ArtistMetadataProvidersViewModel
 import paige.navic.ui.screen.settings.viewmodel.CoverArtProvidersViewModel
 import paige.navic.ui.screen.settings.viewmodel.LyricsPriorityViewModel
 import paige.navic.ui.screen.settings.viewmodel.NavtabsViewModel
-import paige.navic.ui.screen.settings.NavtabsConfigStore
 import paige.navic.ui.screen.settings.viewmodel.SettingsDataStorageViewModel
 import paige.navic.ui.screen.share.viewmodel.ShareDialogViewModel
 import paige.navic.ui.screen.share.viewmodel.ShareListViewModel
@@ -62,12 +63,13 @@ val viewModelModule = module {
 			downloadManager = get(),
 			sessionManager = get(),
 			preferenceManager = get(),
-			snackBarManager = get(),
+			notifier = get(),
 			audioGainManager = get(),
 			streamCacheManager = get(),
 			connectivityManager = get(),
 			playbackThread = get(),
-			fcastManager = get()
+			castController = get(),
+			sessionToken = ExoPlaybackService.newSessionToken(androidApplication())
 		)
 	}
 	single<NavicAddressHelper> {

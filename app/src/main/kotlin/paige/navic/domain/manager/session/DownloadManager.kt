@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -54,7 +55,7 @@ class DownloadManager(
 	private val sessionManager: SessionManager,
 	private val preferenceManager: PreferenceManager,
 	context: Context
-) {
+) : DownloadState {
 	private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 	private val workManager = WorkManager.getInstance(context)
 
@@ -64,11 +65,11 @@ class DownloadManager(
 		paths.sumOf { storageManager.getFileSize(it) }
 	}.flowOn(Dispatchers.IO)
 
-	val downloadedSongs: StateFlow<Map<String, String>>
+	override val downloadedSongs: StateFlow<Map<String, String>>
 		field = MutableStateFlow(emptyMap())
 
 	// downloads fetched through a transcode quality; a null isOriginal is treated as unknown
-	val transcodedDownloads: StateFlow<Set<String>>
+	override val transcodedDownloads: StateFlow<Set<String>>
 		field = MutableStateFlow(emptySet())
 
 	val unavailableSongs: StateFlow<Set<String>>
@@ -125,11 +126,15 @@ class DownloadManager(
 		}
 	}
 
-	suspend fun getDownloadedFilePath(songId: String): String? {
+	override suspend fun getDownloadedFilePath(songId: String): String? {
 		return downloadDao.getDownloadById(songId)?.filePath?.takeIf { File(it).exists() }
 	}
 
-	fun getCoverArtFile(coverArtId: String): File? {
+	override suspend fun awaitLoaded() {
+		allDownloads.first()
+	}
+
+	override fun getCoverArtFile(coverArtId: String): File? {
 		return storageManager.getCoverArtFile(coverArtId)
 	}
 

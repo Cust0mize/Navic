@@ -30,10 +30,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import night.milkyway.antisocialcord.DiscordRpcClient
+import night.milkyway.antisocialcord.api.AbstractRpcEventHandler
 import night.milkyway.antisocialcord.model.Activity
 import night.milkyway.antisocialcord.model.ActivityAssets
 import night.milkyway.antisocialcord.model.ActivityTimestamps
 import night.milkyway.antisocialcord.model.ActivityType
+import night.milkyway.antisocialcord.model.RpcPayload
 import night.milkyway.antisocialcord.model.StatusDisplayType
 import org.koin.core.component.inject
 import paige.navic.database.entity.QueueSong
@@ -82,6 +84,11 @@ class ExoDiscordIntegrationImpl(val player: Player) : ExoDiscordIntegration {
 	}
 
 	init {
+		client.addListener(object : AbstractRpcEventHandler() {
+			override fun onReady(payload: RpcPayload) {
+				launch { setCurrentActivity(currentMediaItem()) }
+			}
+		})
 		launch {
 			merge(
 				snapshotFlow { preferenceManager.enableDiscordIntegration },
@@ -177,7 +184,10 @@ class ExoDiscordIntegrationImpl(val player: Player) : ExoDiscordIntegration {
 
 				if (song != null) {
 					val activity = createDiscordActivity(song = song.toQueueSong(), album = album)
-					client.setActivity(activity)
+					client.setActivity(activity) { result ->
+						result.exceptionOrNull()
+							?.let { Log.w(TAG, "discord did not take the activity", it) }
+					}
 					return@withLock
 				}
 			}

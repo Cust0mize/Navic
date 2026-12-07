@@ -213,6 +213,10 @@ sealed interface Screen : NavKey {
 
 		@Immutable
 		@Serializable
+		data object Scrobbling : Settings
+
+		@Immutable
+		@Serializable
 		data object DownloadQuality : Settings
 
 		@Immutable

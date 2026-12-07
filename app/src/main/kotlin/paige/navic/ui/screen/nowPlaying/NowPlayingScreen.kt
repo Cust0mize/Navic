@@ -33,11 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,7 +49,7 @@ import paige.navic.core.ui.component.toolbar.SheetActionButton
 import paige.navic.core.ui.component.toolbar.SheetToolbar
 import paige.navic.core.ui.component.toolbar.TopBarButton
 import paige.navic.di.LocalSheetState
-import paige.navic.domain.fcast.FCastConnectionState
+import paige.navic.domain.cast.CastConnectionState
 import paige.navic.domain.model.settings.NowPlayingBackgroundStyle
 import paige.navic.domain.model.settings.ToolbarPosition
 import paige.navic.icons.Icons
@@ -92,7 +87,7 @@ fun NowPlayingScreen() {
 	val songIsStarred by viewModel.songIsStarred.collectAsStateWithLifecycle()
 	val songRating by viewModel.songRating.collectAsStateWithLifecycle()
 
-	val fcastConnectionState by player.fcastManager.connectionState.collectAsStateWithLifecycle()
+	val fcastConnectionState by player.castController.connectionState.collectAsStateWithLifecycle()
 	var castSheetOpen by rememberSaveable { mutableStateOf(false) }
 
 	val sheetState = LocalSheetState.current
@@ -129,12 +124,12 @@ fun NowPlayingScreen() {
 				},
 				actions = {
 					SheetActionButton(
-						icon = if (fcastConnectionState is FCastConnectionState.Connected) {
+						icon = if (fcastConnectionState is CastConnectionState.Connected) {
 							Icons.Outlined.CastConnected
 						} else {
 							Icons.Outlined.Cast
 						},
-						contentDescription = "FCast",
+						contentDescription = stringResource(R.string.title_cast),
 						onClick = { castSheetOpen = true },
 						isStartRounded = true
 					)

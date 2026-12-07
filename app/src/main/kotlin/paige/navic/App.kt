@@ -152,6 +152,7 @@ import paige.navic.ui.screen.settings.SettingsLogsScreen
 import paige.navic.ui.screen.settings.SettingsNowPlayingScreen
 import paige.navic.ui.screen.settings.SettingsPlaybackScreen
 import paige.navic.ui.screen.settings.SettingsScreen
+import paige.navic.ui.screen.settings.SettingsScrobblingScreen
 import paige.navic.ui.screen.settings.SettingsStreamingQualityScreen
 import paige.navic.ui.screen.settings.SettingsThemesScreen
 import paige.navic.ui.screen.share.ShareListScreen
@@ -663,6 +664,9 @@ private fun entryProvider(
 		}
 		entry<Screen.Settings.StreamingQuality> {
 			SettingsStreamingQualityScreen()
+		}
+		entry<Screen.Settings.Scrobbling> {
+			SettingsScrobblingScreen()
 		}
 		entry<Screen.Settings.DownloadQuality> {
 			SettingsDownloadQualityScreen()

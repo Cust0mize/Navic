@@ -98,7 +98,9 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-v2-gradle-
 
-      - run: |
+      - name: Configure Gradle
+        run: |
+          mkdir -p ~/.gradle
           cat <<EOF >>~/.gradle/gradle.properties
           org.gradle.daemon=false
           org.gradle.vfs.watch=false

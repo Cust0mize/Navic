@@ -61,6 +61,7 @@ val databaseModule = module {
 	single { get<CacheDatabase>().genreDao() }
 	single { get<CacheDatabase>().localScanDao() }
 	single { get<CacheDatabase>().lyricDao() }
+	single { get<CacheDatabase>().pendingScrobbleDao() }
 	single { get<CacheDatabase>().playlistDao() }
 	single { get<CacheDatabase>().radioDao() }
 	single { get<CacheDatabase>().songDao() }

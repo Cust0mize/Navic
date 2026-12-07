@@ -13,7 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import okhttp3.Interceptor
+import okhttp3.OkHttpClient
 import paige.navic.core.common.util.Logger
 import paige.navic.discord.uploader.FreeImageHostUploader
 import paige.navic.discord.uploader.ImgBbUploader
@@ -22,24 +22,16 @@ import paige.navic.discord.uploader.catbox.LitterboxUploader
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.model.settings.CoverArtHost
 import paige.navic.preferences.PreferenceManager
-import paige.navic.util.network.NavicAddressHelper
-import paige.navic.util.network.createHttpClient
+import paige.navic.util.network.buildKtorClient
 import kotlin.time.Duration.Companion.seconds
 
 class CoverArtUploadManager(
 	private val sessionManager: SessionManager,
 	private val preferenceManager: PreferenceManager,
 	private val settings: Settings,
-	dnsResolver: NavicAddressHelper,
-	cronetInterceptor: Interceptor?
+	okHttpClient: OkHttpClient
 ) {
-	private val client = createHttpClient(
-		trustAllCerts = preferenceManager.dangerousSslNoopEnabled,
-		cronetInterceptor = cronetInterceptor,
-		enableCronet = preferenceManager.cronetEnabled,
-		proxyUrl = preferenceManager.proxyUrl,
-		dnsResolver = dnsResolver
-	)
+	private val client = buildKtorClient(okHttpClient)
 	private val mutex = Mutex()
 	private val json = Json { ignoreUnknownKeys = true }
 

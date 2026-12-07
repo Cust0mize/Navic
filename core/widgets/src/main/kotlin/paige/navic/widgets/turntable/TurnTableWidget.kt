@@ -19,7 +19,6 @@ import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.CircularProgressIndicator
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.action.actionSendBroadcast
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.components.CircleIconButton
 import androidx.glance.appwidget.components.SquareIconButton
@@ -94,12 +93,7 @@ class TurnTableWidget : NowPlayingWidget() {
 					SquareIconButton(
 						imageProvider = ImageProvider(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
 						contentDescription = if (isPlaying) "Pause" else "Play",
-						onClick = actionSendBroadcast(
-							createMediaIntent(
-								context,
-								KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
-							)
-						),
+						onClick = mediaCommand(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE),
 						modifier = GlanceModifier.size(55.dp)
 					)
 				}

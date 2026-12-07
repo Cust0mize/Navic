@@ -11,15 +11,17 @@ import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.ProxyBuilder
 import io.ktor.client.engine.ProxyConfig
-import io.ktor.client.engine.http
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.header
+import io.ktor.http.Url
 import okhttp3.Dns
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.OkHttpClient.Builder
 import paige.navic.core.common.util.network.NoopTrustManager
+import java.net.InetSocketAddress
+import java.net.Proxy
 import java.security.SecureRandom
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocketFactory
@@ -142,7 +144,11 @@ fun createHttpClient(
 
 fun extractProxyConfigFromUrl(url: String): ProxyConfig? {
 	if (url.startsWith("http")) {
-		return ProxyBuilder.http(url)
+		val url = Url(url)
+		return Proxy(
+			/* type = */ Proxy.Type.HTTP,
+			/* sa = */ InetSocketAddress.createUnresolved(url.host, url.port)
+		)
 	} else if (url.startsWith("socks")) {
 		val match = PROXY_URL_REGEX.matchEntire(url)
 
@@ -150,8 +156,8 @@ fun extractProxyConfigFromUrl(url: String): ProxyConfig? {
 			val port = match.groupValues.getOrNull(1)?.toIntOrNull()
 
 			return ProxyBuilder.socks(
-				match.groupValues[0],
-				port ?: 1080
+				host = match.groupValues[0],
+				port = port ?: 1080
 			)
 		}
 	}

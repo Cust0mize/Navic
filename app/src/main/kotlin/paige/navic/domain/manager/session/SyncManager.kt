@@ -32,18 +32,19 @@ import kotlinx.coroutines.launch
 import paige.navic.R
 import paige.navic.core.common.util.Logger
 import paige.navic.database.dao.AlbumDao
+import paige.navic.database.dao.PendingScrobbleDao
 import paige.navic.database.dao.SyncActionDao
 import paige.navic.database.entity.SyncActionEntity
 import paige.navic.database.entity.SyncActionType
 import paige.navic.domain.model.state.SyncUiState
 import paige.navic.domain.server.EntitySyncStatus
+import paige.navic.domain.sync.SyncActionQueue
 import paige.navic.domain.work.LibrarySyncWorker
 import paige.navic.domain.work.SyncActionWorker
 import paige.navic.domain.work.WorkKeys
 import paige.navic.domain.work.WorkNames
 import paige.navic.preferences.AccountSettings
 import java.util.concurrent.TimeUnit
-import kotlin.time.Clock
 import kotlin.time.Instant
 
 data class SyncState(
@@ -94,9 +95,10 @@ class SyncManager(
 	context: Context,
 	private val syncDao: SyncActionDao,
 	private val albumDao: AlbumDao,
+	private val pendingScrobbleDao: PendingScrobbleDao,
 	private val sessionManager: SessionManager,
 	private val accountSettings: AccountSettings,
-) {
+) : SyncActionQueue {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 	private val workManager = WorkManager.getInstance(context)
 
@@ -295,11 +297,11 @@ class SyncManager(
 		workManager.cancelUniqueWork(WorkNames.SYNC_ACTIONS).await()
 	}
 
-	fun enqueueAction(
+	override fun enqueueAction(
 		actionType: SyncActionType,
 		itemId: String,
-		time: Instant = Clock.System.now(),
-		content: String? = null
+		time: Instant,
+		content: String?
 	) {
 		if (sessionManager.server == null) return
 
@@ -318,11 +320,13 @@ class SyncManager(
 
 	private fun schedulePendingActions() {
 		scope.launch {
-			if (syncDao.getPendingActions().isNotEmpty()) {
+			if (syncDao.getPendingActions().isNotEmpty() || pendingScrobbleDao.count() > 0) {
 				scheduleActionWorker()
 			}
 		}
 	}
+
+	override fun schedule() = scheduleActionWorker()
 
 	private fun scheduleActionWorker() {
 		val request = OneTimeWorkRequestBuilder<SyncActionWorker>()

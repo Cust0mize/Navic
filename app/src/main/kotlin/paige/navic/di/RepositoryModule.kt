@@ -1,6 +1,6 @@
 /*
- * Navic, a Subsonic music streaming app for Android
- * Copyright (c) 2026 paige
+ * Navic - https://codeberg.org/paige/Navic
+ * Copyright (c) 2026 paige & contributors
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
@@ -16,13 +16,16 @@ import paige.navic.domain.repository.DbRepository
 import paige.navic.domain.repository.GenreRepository
 import paige.navic.domain.repository.LyricsRepository
 import paige.navic.domain.repository.PlayerStateRepository
+import paige.navic.domain.repository.PlaylistRepository
 import paige.navic.domain.repository.QueueRepository
 import paige.navic.domain.repository.QueueStore
-import paige.navic.domain.repository.PlaylistRepository
 import paige.navic.domain.repository.RadioRepository
 import paige.navic.domain.repository.SearchRepository
 import paige.navic.domain.repository.ShareRepository
 import paige.navic.domain.repository.SongRepository
+import paige.navic.domain.scrobble.LastFmTarget
+import paige.navic.domain.scrobble.ListenBrainzTarget
+import paige.navic.domain.scrobble.ScrobbleService
 
 val repositoryModule = module {
 	singleOf(::AlbumRepository)
@@ -39,4 +42,7 @@ val repositoryModule = module {
 	singleOf(::SearchRepository)
 	singleOf(::ShareRepository)
 	singleOf(::SongRepository)
+	singleOf(::LastFmTarget)
+	singleOf(::ListenBrainzTarget)
+	singleOf(::ScrobbleService)
 }

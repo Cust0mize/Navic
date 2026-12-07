@@ -187,14 +187,18 @@ androidComponents {
 }
 
 dependencies {
+	implementation(project(":core:cast"))
 	implementation(project(":core:common"))
+	implementation(project(":core:data"))
 	implementation(project(":core:database"))
 	implementation(project(":core:designsystem"))
 	implementation(project(":core:icons"))
 	implementation(project(":core:model"))
 	implementation(project(":core:navigation"))
+	implementation(project(":core:playback"))
 	implementation(project(":core:preferences"))
 	implementation(project(":core:server"))
+	implementation(project(":core:stream-cache"))
 	implementation(project(":core:ui"))
 	implementation(project(":core:widgets"))
 	implementation(project(":vendor:musikr"))
@@ -272,9 +276,4 @@ dependencies {
 	implementation(libs.kotlinx.coroutines.guava)
 	implementation(libs.juniversalchardet)
 
-	// FCast
-	implementation(libs.fcast.sender) {
-		exclude(group = "net.java.dev.jna")
-	}
-	implementation(variantOf(libs.jna) { artifactType("aar") })
 }
