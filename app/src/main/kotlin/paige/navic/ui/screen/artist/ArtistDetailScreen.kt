@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -67,6 +68,7 @@ import paige.navic.R
 import paige.navic.core.common.util.AppIntents
 import paige.navic.core.navigation.LocalNavStack
 import paige.navic.core.navigation.Screen
+import paige.navic.core.ui.component.SyncProgressBar
 import paige.navic.database.entity.DownloadStatus
 import paige.navic.database.entity.toQueueSong
 import paige.navic.designsystem.theme.NavicTheme
@@ -130,6 +132,7 @@ fun ArtistDetailScreen(
 	val layoutDirection = LocalLayoutDirection.current
 	val artistState by viewModel.artistState.collectAsStateWithLifecycle()
 	val starred by viewModel.starred.collectAsStateWithLifecycle()
+	val isFetchingMetadata by viewModel.isFetchingMetadata.collectAsStateWithLifecycle()
 	val downloadStatus by downloadManager.getCollectionDownloadStatus(
 		artistState.data?.albums.orEmpty().flatMap { album ->
 			album.songs.map { it.id }
@@ -178,26 +181,28 @@ fun ArtistDetailScreen(
 					artistState = artistState,
 					starred = starred,
 					onSetStarred = { viewModel.starArtist(it) },
+					onRefreshMetadata = { viewModel.refreshArtistMetadata() },
 				)
 			},
 			bottomBar = { RootBottomBarSpace() }
 		) { contentPadding ->
-			AnimatedContent(
-				targetState = artistState,
-				transitionSpec = {
-					(fadeIn(
-						animationSpec = effectSpec
-					) + scaleIn(
-						initialScale = 0.8f,
-						animationSpec = spatialSpec
-					)) togetherWith (fadeOut(
-						animationSpec = effectSpec
-					) + scaleOut(
-						animationSpec = spatialSpec
-					))
-				},
-				modifier = Modifier.fillMaxSize()
-			) { artistState ->
+			Box(modifier = Modifier.fillMaxSize()) {
+				AnimatedContent(
+					targetState = artistState,
+					transitionSpec = {
+						(fadeIn(
+							animationSpec = effectSpec
+						) + scaleIn(
+							initialScale = 0.8f,
+							animationSpec = spatialSpec
+						)) togetherWith (fadeOut(
+							animationSpec = effectSpec
+						) + scaleOut(
+							animationSpec = spatialSpec
+						))
+					},
+					modifier = Modifier.fillMaxSize()
+				) { artistState ->
 				when (artistState) {
 					is UiState.Error -> Box(
 						Modifier
@@ -421,24 +426,25 @@ fun ArtistDetailScreen(
 										}
 									)
 								}
-								if (state.similarArtists.isEmpty()) return@Column
-								ArtCarousel(
-									stringResource(R.string.title_similar_artists),
-									state.similarArtists.toImmutableList()
-								) { artist ->
-									ArtCarouselItem(
-										coverArtId = artist.coverArtId,
-										title = artist.name,
-										subtitle = pluralStringResource(
-											R.plurals.count_albums,
-											artist.albumCount,
-											artist.albumCount
-										),
-										contentDescription = null,
-										onClick = dropUnlessResumed {
-											backStack.add(Screen.ArtistDetail(artist.id))
-										}
-									)
+								if (state.similarArtists.isNotEmpty()) {
+									ArtCarousel(
+										stringResource(R.string.title_similar_artists),
+										state.similarArtists.toImmutableList()
+									) { artist ->
+										ArtCarouselItem(
+											coverArtId = artist.coverArtId,
+											title = artist.name,
+											subtitle = pluralStringResource(
+												R.plurals.count_albums,
+												artist.albumCount,
+												artist.albumCount
+											),
+											contentDescription = null,
+											onClick = dropUnlessResumed {
+												backStack.add(Screen.ArtistDetail(artist.id))
+											}
+										)
+									}
 								}
 							}
 							Spacer(Modifier.height(contentPadding.calculateBottomPadding()))
@@ -446,19 +452,27 @@ fun ArtistDetailScreen(
 					}
 				}
 			}
-		}
 
-		LibraryDialogHost(
-			dialog = dialog,
-			onDismiss = dialogViewModel::dismiss,
-			onShow = dialogViewModel::show,
-			actions = LibraryDialogActions(
-				setAlbumStarred = { id, starred -> viewModel.starAlbum(id, starred) },
-				setAlbumRating = { id, rating -> viewModel.rateAlbum(id, rating) },
-				setSongStarred = { id, starred -> viewModel.starSong(id, starred) },
-				setSongRating = { id, rating -> viewModel.rateSong(id, rating) }
+			SyncProgressBar(
+					modifier = Modifier
+						.align(Alignment.TopCenter)
+						.systemBarsPadding(),
+					visible = isFetchingMetadata
+				)
+			}
+
+			LibraryDialogHost(
+				dialog = dialog,
+				onDismiss = dialogViewModel::dismiss,
+				onShow = dialogViewModel::show,
+				actions = LibraryDialogActions(
+					setAlbumStarred = { id, starred -> viewModel.starAlbum(id, starred) },
+					setAlbumRating = { id, rating -> viewModel.rateAlbum(id, rating) },
+					setSongStarred = { id, starred -> viewModel.starSong(id, starred) },
+					setSongRating = { id, rating -> viewModel.rateSong(id, rating) }
+				)
 			)
-		)
+		}
 	}
 }
 

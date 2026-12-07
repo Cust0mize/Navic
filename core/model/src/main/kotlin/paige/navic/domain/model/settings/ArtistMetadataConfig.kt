@@ -15,7 +15,8 @@ enum class ArtistMetadataHost {
 	Server,
 	LastFM,
 	Deezer,
-	AppleMusic
+	AppleMusic,
+	MusicBrainz
 }
 
 @Immutable
@@ -31,8 +32,24 @@ data class ArtistMetadataProvidersConfig(
 	val providers: List<ArtistMetadataProvider>,
 	val version: Int = VERSION
 ) {
+	fun normalized(): ArtistMetadataProvidersConfig {
+		val existingHosts = providers.map { it.host }.toSet()
+		val missingProviders = ArtistMetadataHost.entries
+			.filter { it !in existingHosts }
+			.map { ArtistMetadataProvider(it) }
+
+		return if (missingProviders.isNotEmpty() || version < VERSION) {
+			copy(
+				providers = providers + missingProviders,
+				version = VERSION
+			)
+		} else {
+			this
+		}
+	}
+
 	companion object {
-		const val VERSION = 1
+		const val VERSION = 2
 		val Default = ArtistMetadataProvidersConfig(
 			providers = ArtistMetadataHost.entries.map { ArtistMetadataProvider(it) },
 			version = VERSION

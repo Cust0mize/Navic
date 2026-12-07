@@ -14,6 +14,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import paige.navic.core.common.util.Logger
 import paige.navic.core.common.util.xxHash32
+import paige.navic.di.CoilSingleton
 import paige.navic.domain.manager.runtime.StorageManager
 import paige.navic.domain.manager.session.SessionManager
 import paige.navic.domain.manager.session.isLocal
@@ -24,11 +25,13 @@ class ArtistMetadataService(
 	private val client: HttpClient,
 	private val preferenceManager: PreferenceManager,
 	private val storageManager: StorageManager,
-	private val sessionManager: SessionManager
+	private val sessionManager: SessionManager,
+	private val coilSingleton: CoilSingleton
 ) {
-	private val lastFmFetcher = LastFmMetadataFetcher(client, preferenceManager)
+	private val lastFmFetcher = LastFmMetadataFetcher(client)
 	private val deezerFetcher = DeezerMetadataFetcher(client)
 	private val appleMusicFetcher = AppleMusicMetadataFetcher(client)
+	private val musicBrainzFetcher = MusicBrainzMetadataFetcher(client)
 
 	private companion object {
 		const val TAG = "ArtistMetadataService"
@@ -47,12 +50,13 @@ class ArtistMetadataService(
 		var imageUrl: String? = null
 		var bio: String? = null
 		var lastFmUrl: String? = null
+		val similarArtistNames = mutableListOf<String>()
 
-		val config = preferenceManager.artistMetadataProviders
+		val config = preferenceManager.artistMetadataProviders.normalized()
 		val enabledProviders = config.providers.filter { it.enabled }
 
 		for ((host) in enabledProviders) {
-			if (imageUrl != null && bio != null && lastFmUrl != null) {
+			if (imageUrl != null && bio != null && lastFmUrl != null && similarArtistNames.isNotEmpty()) {
 				break
 			}
 
@@ -62,6 +66,7 @@ class ArtistMetadataService(
 					ArtistMetadataHost.LastFM -> lastFmFetcher.fetch(artistName, musicBrainzId)
 					ArtistMetadataHost.Deezer -> deezerFetcher.fetch(artistName, musicBrainzId)
 					ArtistMetadataHost.AppleMusic -> appleMusicFetcher.fetch(artistName, musicBrainzId)
+					ArtistMetadataHost.MusicBrainz -> musicBrainzFetcher.fetch(artistName, musicBrainzId)
 				} ?: continue
 
 				if (imageUrl == null && !result.imageUrl.isNullOrBlank()) {
@@ -78,6 +83,9 @@ class ArtistMetadataService(
 				if (lastFmUrl == null && !result.lastFmUrl.isNullOrBlank()) {
 					lastFmUrl = result.lastFmUrl
 				}
+				if (similarArtistNames.isEmpty() && result.similarArtistNames.isNotEmpty()) {
+					similarArtistNames.addAll(result.similarArtistNames)
+				}
 			} catch (e: Exception) {
 				Logger.w(TAG, "Error running provider $host for $artistName", e)
 			}
@@ -86,7 +94,8 @@ class ArtistMetadataService(
 		return ArtistMetadataResult(
 			imageUrl = imageUrl,
 			bio = bio,
-			lastFmUrl = lastFmUrl
+			lastFmUrl = lastFmUrl,
+			similarArtistNames = similarArtistNames
 		)
 	}
 
@@ -125,7 +134,12 @@ class ArtistMetadataService(
 			val coverId = "ar_${artistName.xxHash32()}"
 			val bucket = preferenceManager.coverArtQuality.value
 			val saved = storageManager.saveCoverArt(coverId, bytes, bucket)
-			if (saved) coverId else null
+			if (saved) {
+				coilSingleton.clearMemoryCache()
+				coverId
+			} else {
+				null
+			}
 		} catch (e: Exception) {
 			Logger.w(TAG, "Failed to download cover art for $artistName from $remoteImageUrl", e)
 			null

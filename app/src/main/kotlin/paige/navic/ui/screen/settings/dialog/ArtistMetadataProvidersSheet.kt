@@ -18,21 +18,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -43,7 +37,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
-import paige.navic.core.ui.component.dialog.AlertDialog
 import paige.navic.core.ui.util.DraggableListState
 import paige.navic.core.ui.util.dragHandle
 import paige.navic.core.ui.util.draggableItems
@@ -54,10 +47,9 @@ import paige.navic.domain.model.settings.ArtistMetadataHost
 import paige.navic.domain.model.settings.ArtistMetadataProvider
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.DragHandle
-import paige.navic.icons.outlined.Edit
-import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.component.sheet.ModalBottomSheet
 import paige.navic.ui.screen.settings.viewmodel.ArtistMetadataProvidersViewModel
+import paige.navic.ui.util.description
 import paige.navic.ui.util.label
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,11 +61,9 @@ fun ArtistMetadataProvidersSheet(
 	if (!presented) return
 
 	val viewModel = koinViewModel<ArtistMetadataProvidersViewModel>()
-	val preferenceManager = koinInject<PreferenceManager>()
 	val sessionManager = koinInject<SessionManager>()
 	val config by viewModel.state.collectAsStateWithLifecycle()
 	val haptic = LocalHapticFeedback.current
-	var showLastFmKeyDialog by remember { mutableStateOf(false) }
 
 	val isLocal = sessionManager.isLocal()
 	val displayedProviders = remember(config.providers, isLocal) {
@@ -87,13 +77,9 @@ fun ArtistMetadataProvidersSheet(
 	val draggableState = rememberDraggableListState { from, to ->
 		val fromItem = displayedProviders.getOrNull(from)
 		val toItem = displayedProviders.getOrNull(to)
-		if (fromItem != null && toItem != null) {
-			val realFrom = config.providers.indexOf(fromItem)
-			val realTo = config.providers.indexOf(toItem)
-			if (realFrom != -1 && realTo != -1) {
-				viewModel.move(realFrom, realTo)
-				haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-			}
+		if (fromItem != null && toItem != null && fromItem.host != toItem.host) {
+			viewModel.move(fromItem.host, toItem.host)
+			haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
 		}
 	}
 
@@ -132,29 +118,13 @@ fun ArtistMetadataProvidersSheet(
 						provider = provider,
 						state = draggableState,
 						isDragging = isDragging,
-						onToggleEnabled = { viewModel.toggleEnabled(provider.host) },
-						onEditKey = if (provider.host == ArtistMetadataHost.LastFM) {
-							{ showLastFmKeyDialog = true }
-						} else {
-							null
-						}
+						onToggleEnabled = { viewModel.toggleEnabled(provider.host) }
 					)
 				}
 			}
 
 			Spacer(Modifier.height(8.dp))
 		}
-	}
-
-	if (showLastFmKeyDialog) {
-		KeyDialog(
-			title = stringResource(R.string.action_edit_api_key, ArtistMetadataHost.LastFM.label()),
-			value = preferenceManager.lastFmApiKey,
-			onDismiss = { showLastFmKeyDialog = false },
-			onConfirm = { value ->
-				preferenceManager.lastFmApiKey = value
-			}
-		)
 	}
 }
 
@@ -163,8 +133,7 @@ private fun ProviderRow(
 	provider: ArtistMetadataProvider,
 	state: DraggableListState,
 	isDragging: Boolean,
-	onToggleEnabled: () -> Unit,
-	onEditKey: (() -> Unit)?
+	onToggleEnabled: () -> Unit
 ) {
 	val elevation by animateDpAsState(
 		targetValue = if (isDragging) 4.dp else 0.dp,
@@ -190,16 +159,15 @@ private fun ProviderRow(
 			)
 
 			Column(modifier = Modifier.weight(1f)) {
-				Text(provider.host.label())
-			}
-
-			if (onEditKey != null) {
-				IconButton(onClick = onEditKey) {
-					Icon(
-						imageVector = Icons.Outlined.Edit,
-						contentDescription = stringResource(R.string.action_edit)
-					)
-				}
+				Text(
+					text = provider.host.label(),
+					style = MaterialTheme.typography.bodyLarge
+				)
+				Text(
+					text = provider.host.description(),
+					style = MaterialTheme.typography.bodySmall,
+					color = MaterialTheme.colorScheme.onSurfaceVariant
+				)
 			}
 
 			Box(
@@ -216,42 +184,4 @@ private fun ProviderRow(
 			}
 		}
 	}
-}
-
-@Composable
-private fun KeyDialog(
-	title: String,
-	value: String,
-	onDismiss: () -> Unit,
-	onConfirm: (String) -> Unit
-) {
-	var text by remember(value) { mutableStateOf(value) }
-
-	AlertDialog(
-		onDismissRequest = onDismiss,
-		title = { Text(title) },
-		text = {
-			OutlinedTextField(
-				value = text,
-				onValueChange = { text = it },
-				modifier = Modifier.fillMaxWidth(),
-				singleLine = true
-			)
-		},
-		dismissButton = {
-			TextButton(onClick = onDismiss) {
-				Text(stringResource(R.string.action_cancel))
-			}
-		},
-		confirmButton = {
-			Button(
-				onClick = {
-					onConfirm(text.trim())
-					onDismiss()
-				}
-			) {
-				Text(stringResource(R.string.action_ok))
-			}
-		}
-	)
 }

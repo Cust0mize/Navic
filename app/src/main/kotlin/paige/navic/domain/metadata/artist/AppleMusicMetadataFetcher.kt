@@ -40,6 +40,7 @@ class AppleMusicMetadataFetcher(
 		const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 		val APPLE_MUSIC_REGEX = Regex("""Apple[\s\p{Z}]+Music""", RegexOption.IGNORE_CASE)
 		val JSON_LD_REGEX = Regex("""(?i)<script[^>]*type=["']application/ld\+json["'][^>]*>([\s\S]*?)</script>""")
+		val SIMILAR_ARTIST_REGEX = Regex("""(?i)<a[^>]+href=["']https://music\.apple\.com/[^"']+/artist/[^"'/]+/\d+["'][^>]*>([^<]+)</a>""")
 		val COUNTRIES = listOf("us", "gb", "de", "fr", "jp")
 		const val NEGATIVE_CACHE_ID = -1L
 		const val NEGATIVE_CACHE_TTL_MILLIS = 60 * 60 * 1000L // 1 hour
@@ -74,9 +75,10 @@ class AppleMusicMetadataFetcher(
 
 			var bio: String? = null
 			var imageUrl: String? = null
+			var similarArtistNames = emptyList<String>()
 
 			for (country in COUNTRIES) {
-				if (bio != null && imageUrl != null) break
+				if (bio != null && imageUrl != null && similarArtistNames.isNotEmpty()) break
 
 				val pageUrl = "https://music.apple.com/$country/artist/-/$artistId"
 				val pageResponse = client.get(pageUrl) {
@@ -93,14 +95,18 @@ class AppleMusicMetadataFetcher(
 				if (imageUrl == null && !pageData.imageUrl.isNullOrBlank()) {
 					imageUrl = pageData.imageUrl
 				}
+				if (similarArtistNames.isEmpty()) {
+					similarArtistNames = extractSimilarArtists(html, artistName)
+				}
 			}
 
-			if (bio.isNullOrBlank() && imageUrl.isNullOrBlank()) return null
+			if (bio.isNullOrBlank() && imageUrl.isNullOrBlank() && similarArtistNames.isEmpty()) return null
 
 			val result = ArtistMetadataResult(
 				imageUrl = imageUrl,
 				bio = bio,
-				lastFmUrl = null
+				lastFmUrl = null,
+				similarArtistNames = similarArtistNames
 			)
 			pageDataCache.put(artistId, result)
 			result
@@ -227,5 +233,16 @@ class AppleMusicMetadataFetcher(
 
 	private fun isPlaceholderImage(url: String): Boolean {
 		return url == PLACEHOLDER_IMAGE_URL || url.endsWith("/assets/meta/apple-music.png")
+	}
+
+	private fun extractSimilarArtists(html: String, artistName: String): List<String> {
+		val results = mutableSetOf<String>()
+		SIMILAR_ARTIST_REGEX.findAll(html).forEach { match ->
+			val name = paige.navic.core.common.util.HtmlUtils.unescapeHtml(match.groupValues[1]).trim()
+			if (name.isNotBlank() && !name.equals(artistName, ignoreCase = true)) {
+				results.add(name)
+			}
+		}
+		return results.toList()
 	}
 }

@@ -9,7 +9,8 @@ package paige.navic.domain.metadata.artist
 data class ArtistMetadataResult(
 	val imageUrl: String? = null,
 	val bio: String? = null,
-	val lastFmUrl: String? = null
+	val lastFmUrl: String? = null,
+	val similarArtistNames: List<String> = emptyList()
 )
 
 interface ArtistMetadataFetcher {

@@ -182,7 +182,6 @@ class PreferenceManager(
 
 	var artistMetadataEnabled by preference(true)
 	var artistMetadataProviders by jsonPreference(ArtistMetadataProvidersConfig.Default)
-	var lastFmApiKey by preference("")
 
 	var proxyUrl by preference("")
 	var dangerousSslNoopEnabled by preference(false)

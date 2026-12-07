@@ -48,16 +48,46 @@ class DeezerMetadataFetcher(
 				?: matchingArtist["picture_big"]?.jsonPrimitive?.contentOrNull
 				?: matchingArtist["picture_medium"]?.jsonPrimitive?.contentOrNull
 
-			if (imageUrl.isNullOrBlank()) return null
+			val deezerId = matchingArtist["id"]?.jsonPrimitive?.contentOrNull
+			val similarArtistNames = if (deezerId != null) {
+				fetchRelatedArtists(deezerId, artistName)
+			} else {
+				emptyList()
+			}
+
+			if (imageUrl.isNullOrBlank() && similarArtistNames.isEmpty()) return null
 
 			ArtistMetadataResult(
 				imageUrl = imageUrl,
 				bio = null,
-				lastFmUrl = null
+				lastFmUrl = null,
+				similarArtistNames = similarArtistNames
 			)
 		} catch (e: Exception) {
 			Logger.w(TAG, "Failed to fetch Deezer artist metadata for $artistName", e)
 			null
+		}
+	}
+
+	private suspend fun fetchRelatedArtists(deezerArtistId: String, currentArtistName: String): List<String> {
+		return try {
+			val response = client.get("https://api.deezer.com/artist/$deezerArtistId/related")
+			if (!response.status.isSuccess()) return emptyList()
+
+			val root = json.parseToJsonElement(response.bodyAsText()).jsonObject
+			val dataArray = root["data"]?.jsonArray ?: return emptyList()
+
+			dataArray.mapNotNull { element ->
+				val name = element.jsonObject["name"]?.jsonPrimitive?.contentOrNull?.trim()
+				if (!name.isNullOrBlank() && !name.equals(currentArtistName, ignoreCase = true)) {
+					name
+				} else {
+					null
+				}
+			}
+		} catch (e: Exception) {
+			Logger.w(TAG, "Failed to fetch Deezer related artists for $deezerArtistId", e)
+			emptyList()
 		}
 	}
 }

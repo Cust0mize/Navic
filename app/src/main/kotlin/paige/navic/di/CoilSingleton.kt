@@ -125,6 +125,14 @@ class CoilSingleton(
 	val coilImageLoader: ImageLoader by lazy { getImageLoader() }
 	val staticCoilImageLoader: ImageLoader by lazy { getStaticImageLoader() }
 
+	fun clearMemoryCache() {
+		sharedMemoryCache?.clear()
+	}
+
+	fun clearDiskCache() {
+		sharedDiskCache?.clear()
+	}
+
 	private fun getDiskCache(): DiskCache {
 		return sharedDiskCache ?: DiskCache.Builder()
 			.directory(context.cacheDir.resolve("image_cache"))

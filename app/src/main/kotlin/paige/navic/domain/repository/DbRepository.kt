@@ -641,33 +641,41 @@ class DbRepository(
 		withContext(Dispatchers.IO) { syncRadiosInternal(onProgress) }
 	}
 
-	suspend fun fetchArtistMetadata(artistId: String): Result<DomainArtist> = runDbOp {
+	suspend fun fetchArtistMetadata(artistId: String, force: Boolean = false): Result<DomainArtist> = runDbOp {
 		val currentEntity = artistDao.getArtistById(artistId)
 			?: throw Exception("Artist not found in local DB")
-		var bio = currentEntity.biography
+		var bio = if (force) null else currentEntity.biography
 		var similarIds = currentEntity.similarArtistIds
-		var lastFmUrl = currentEntity.lastFmUrl
-		var coverArtId = currentEntity.coverArtId ?: currentEntity.artistImageUrl
+		var lastFmUrl = if (force) null else currentEntity.lastFmUrl
+		var coverArtId = if (force) null else (currentEntity.coverArtId ?: currentEntity.artistImageUrl)
 
 		if (sessionManager.server != null && !sessionManager.isLocal()) {
 			runCatching {
 				val artistInfo = server.getArtistInfo(artistId)
-				if (bio.isNullOrBlank()) bio = artistInfo.biography
+				if (force || bio.isNullOrBlank()) bio = artistInfo.biography ?: bio
 				if (similarIds.isEmpty()) similarIds = artistInfo.similarArtists.map { it.id }
-				if (lastFmUrl.isNullOrBlank()) lastFmUrl = artistInfo.lastFmUrl
+				if (force || lastFmUrl.isNullOrBlank()) lastFmUrl = artistInfo.lastFmUrl ?: lastFmUrl
 			}
 		}
 
-		if (preferenceManager.artistMetadataEnabled && (coverArtId.isNullOrBlank() || bio.isNullOrBlank() || lastFmUrl.isNullOrBlank())) {
+		if (preferenceManager.artistMetadataEnabled && (force || coverArtId.isNullOrBlank() || bio.isNullOrBlank() || lastFmUrl.isNullOrBlank() || similarIds.isEmpty())) {
 			runCatching {
 				val externalMetadata = artistMetadataService.fetchMetadata(
 					artistId = artistId,
 					artistName = currentEntity.name,
 					musicBrainzId = currentEntity.musicBrainzId
 				)
-				if (coverArtId.isNullOrBlank()) coverArtId = externalMetadata.imageUrl
-				if (bio.isNullOrBlank()) bio = externalMetadata.bio
-				if (lastFmUrl.isNullOrBlank()) lastFmUrl = externalMetadata.lastFmUrl
+				if (force || coverArtId.isNullOrBlank()) coverArtId = externalMetadata.imageUrl ?: coverArtId
+				if (force || bio.isNullOrBlank()) bio = externalMetadata.bio ?: bio
+				if (force || lastFmUrl.isNullOrBlank()) lastFmUrl = externalMetadata.lastFmUrl ?: lastFmUrl
+				if (force || similarIds.isEmpty()) {
+					val matchedIds = externalMetadata.similarArtistNames.mapNotNull { name ->
+						artistDao.searchArtistsList(name).firstOrNull()?.artistId
+					}.distinct()
+					if (matchedIds.isNotEmpty()) {
+						similarIds = matchedIds
+					}
+				}
 			}
 		}
 

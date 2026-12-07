@@ -46,6 +46,7 @@ fun ArtistDetailScreenTopBar(
 	artistState: UiState<ArtistState>,
 	starred: Boolean? = null,
 	onSetStarred: ((Boolean) -> Unit)? = null,
+	onRefreshMetadata: (() -> Unit)? = null,
 ) {
 	val state = (artistState as? UiState.Success)?.data
 	val alpha by animateFloatAsState(
@@ -104,7 +105,8 @@ fun ArtistDetailScreenTopBar(
 								playlistDialogShown = true
 							},
 							starred = starred,
-							onSetStarred = onSetStarred
+							onSetStarred = onSetStarred,
+							onRefreshMetadata = onRefreshMetadata
 						)
 					}
 				}

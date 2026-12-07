@@ -120,6 +120,16 @@ fun ArtistMetadataHost.label() = when (this) {
 	ArtistMetadataHost.LastFM -> stringResource(R.string.option_provider_lastfm)
 	ArtistMetadataHost.Deezer -> stringResource(R.string.option_provider_deezer)
 	ArtistMetadataHost.AppleMusic -> stringResource(R.string.option_provider_applemusic)
+	ArtistMetadataHost.MusicBrainz -> stringResource(R.string.option_provider_musicbrainz)
+}
+
+@Composable
+fun ArtistMetadataHost.description() = when (this) {
+	ArtistMetadataHost.Server -> stringResource(R.string.info_provider_server_desc)
+	ArtistMetadataHost.LastFM -> stringResource(R.string.info_provider_lastfm_desc)
+	ArtistMetadataHost.Deezer -> stringResource(R.string.info_provider_deezer_desc)
+	ArtistMetadataHost.AppleMusic -> stringResource(R.string.info_provider_applemusic_desc)
+	ArtistMetadataHost.MusicBrainz -> stringResource(R.string.info_provider_musicbrainz_desc)
 }
 
 @Composable
