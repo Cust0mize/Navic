@@ -53,7 +53,6 @@ import paige.navic.core.common.util.AppIntents
 import paige.navic.core.navigation.LocalNavStack
 import paige.navic.core.navigation.Screen.ArtistDetail
 import paige.navic.core.navigation.Screen.CollectionDetail
-import paige.navic.core.ui.component.PullToRefreshBox
 import paige.navic.core.ui.util.withoutTop
 import paige.navic.database.entity.toQueueSong
 import paige.navic.designsystem.theme.NavicTheme
@@ -200,13 +199,10 @@ fun CollectionDetailScreen(
 			},
 			bottomBar = { RootBottomBarSpace() }
 		) { contentPadding ->
-			PullToRefreshBox(
+			Box(
 				modifier = Modifier
 					.padding(top = contentPadding.calculateTopPadding())
-					.background(MaterialTheme.colorScheme.surface),
-				finished = state !is UiState.Loading,
-				onRefresh = { viewModel.refreshCollection(true) },
-				key = state
+					.background(MaterialTheme.colorScheme.surface)
 			) {
 				LazyColumn(
 					modifier = Modifier

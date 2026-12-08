@@ -7,6 +7,7 @@
 package paige.navic.ui.screen.starred
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -22,7 +23,6 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
-import paige.navic.core.ui.component.PullToRefreshBox
 import paige.navic.core.ui.component.toolbar.NestedTopBar
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtistListType
@@ -114,18 +114,10 @@ fun StarredScreen() {
 			playlistsLazyItems?.loadState?.refresh is LoadState.Loading ||
 			artistsLazyItems?.loadState?.refresh is LoadState.Loading
 
-		PullToRefreshBox(
+		Box(
 			modifier = Modifier
 				.padding(top = innerPadding.calculateTopPadding())
-				.background(MaterialTheme.colorScheme.surface),
-			finished = !isLoading,
-			onRefresh = {
-				albumsViewModel.refreshAlbums(true)
-				playlistsViewModel.refreshPlaylists(true)
-				artistsViewModel.refreshArtists(true)
-				songsViewModel.refreshSongs(true)
-			},
-			key = listOf(albumsState, playlistsState, artistsState, songsState)
+				.background(MaterialTheme.colorScheme.surface)
 		) {
 			StarredScreenContent(
 				innerPadding = innerPadding,

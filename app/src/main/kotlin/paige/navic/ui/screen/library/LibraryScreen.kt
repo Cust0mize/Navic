@@ -27,7 +27,6 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import paige.navic.R
 import paige.navic.core.navigation.PersistentViewModelStoreOwner
-import paige.navic.core.ui.component.PullToRefreshBox
 import paige.navic.domain.manager.session.SyncManager
 import paige.navic.domain.model.DomainAlbumListType
 import paige.navic.domain.model.DomainArtistListType
@@ -133,17 +132,7 @@ fun LibraryScreen() {
 				.padding(top = innerPadding.calculateTopPadding())
 				.background(MaterialTheme.colorScheme.surface)
 		) {
-			PullToRefreshBox(
-				modifier = Modifier.fillMaxSize(),
-				finished = !listsLoading,
-				onRefresh = {
-					albumsViewModel.refreshAlbums(true)
-					playlistsViewModel.refreshPlaylists(true)
-					artistsViewModel.refreshArtists(true)
-					genresViewModel.refreshGenres(true)
-				},
-				key = listOf(albumsState, playlistsState, artistsState, genresState)
-			) {
+			Box(modifier = Modifier.fillMaxSize()) {
 				LibraryScreenContent(
 					state = gridState,
 					scrollBehavior = scrollBehavior,

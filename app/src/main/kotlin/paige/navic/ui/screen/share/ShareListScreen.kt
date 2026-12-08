@@ -9,6 +9,7 @@ package paige.navic.ui.screen.share
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -32,7 +33,6 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
-import paige.navic.core.ui.component.PullToRefreshBox
 import paige.navic.core.ui.component.toolbar.NestedTopBar
 import paige.navic.core.ui.util.withoutTop
 import paige.navic.di.LocalSnackBarState
@@ -64,13 +64,10 @@ fun ShareListScreen() {
 		topBar = { NestedTopBar({ Text(stringResource(R.string.title_shares)) }) },
 		bottomBar = { RootBottomBarSpace() }
 	) { contentPadding ->
-		PullToRefreshBox(
+		Box(
 			modifier = Modifier
 				.padding(top = contentPadding.calculateTopPadding())
-				.background(MaterialTheme.colorScheme.surface),
-			finished = state !is UiState.Loading,
-			onRefresh = { viewModel.refreshShares() },
-			key = state
+				.background(MaterialTheme.colorScheme.surface)
 		) {
 			Crossfade(state) { stateValue ->
 				LazyVerticalGrid(

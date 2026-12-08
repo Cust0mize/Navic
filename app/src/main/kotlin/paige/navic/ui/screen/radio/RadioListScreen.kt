@@ -8,6 +8,7 @@ package paige.navic.ui.screen.radio
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -38,7 +39,6 @@ import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
 import paige.navic.R.string.info_no_radios
 import paige.navic.core.navigation.PersistentViewModelStoreOwner
-import paige.navic.core.ui.component.PullToRefreshBox
 import paige.navic.core.ui.component.toolbar.NestedTopBar
 import paige.navic.core.ui.util.withoutTop
 import paige.navic.di.LocalBottomBarScrollManager
@@ -127,13 +127,10 @@ fun RadioListScreen(
 			state is UiState.Loading || lazyPagingItems?.loadState?.refresh is LoadState.Loading
 		val itemCount = lazyPagingItems?.itemCount ?: 0
 
-		PullToRefreshBox(
+		Box(
 			modifier = Modifier
 				.padding(top = innerPadding.calculateTopPadding())
-				.background(MaterialTheme.colorScheme.surface),
-			finished = !isLoading,
-			onRefresh = { viewModel.refreshRadios(true) },
-			key = state
+				.background(MaterialTheme.colorScheme.surface)
 		) {
 			ArtGrid(
 				modifier = if (!nested)

@@ -7,6 +7,7 @@
 package paige.navic.ui.screen.genre
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -19,7 +20,6 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
-import paige.navic.core.ui.component.PullToRefreshBox
 import paige.navic.core.ui.component.toolbar.NestedTopBar
 import paige.navic.database.entity.toQueueSong
 import paige.navic.domain.manager.session.DownloadManager
@@ -67,17 +67,10 @@ fun GenreDetailScreen(
 		topBar = { NestedTopBar({ Text(genreName) }) },
 		bottomBar = { RootBottomBarSpace() }
 	) { innerPadding ->
-		PullToRefreshBox(
+		Box(
 			modifier = Modifier
 				.padding(top = innerPadding.calculateTopPadding())
-				.background(MaterialTheme.colorScheme.surface),
-			finished = albumsState !is UiState.Loading &&
-				songsState !is UiState.Loading,
-			onRefresh = {
-				albumsViewModel.refreshAlbums(true)
-				songsViewModel.refreshSongs(true)
-			},
-			key = listOf(albumsState, songsState)
+				.background(MaterialTheme.colorScheme.surface)
 		) {
 			GenreDetailScreenContent(
 				genreName = genreName,

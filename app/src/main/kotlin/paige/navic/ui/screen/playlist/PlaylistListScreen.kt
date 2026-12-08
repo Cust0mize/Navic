@@ -12,6 +12,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -48,7 +49,6 @@ import org.koin.compose.viewmodel.koinViewModel
 import paige.navic.R
 import paige.navic.R.string.info_no_playlists_short
 import paige.navic.core.navigation.PersistentViewModelStoreOwner
-import paige.navic.core.ui.component.PullToRefreshBox
 import paige.navic.core.ui.component.toolbar.NestedTopBar
 import paige.navic.core.ui.util.withoutTop
 import paige.navic.di.LocalBottomBarScrollManager
@@ -169,13 +169,10 @@ fun PlaylistListScreen(
 			state is UiState.Loading || lazyPagingItems?.loadState?.refresh is LoadState.Loading
 		val itemCount = lazyPagingItems?.itemCount ?: 0
 
-		PullToRefreshBox(
+		Box(
 			modifier = Modifier
 				.padding(top = innerPadding.calculateTopPadding())
-				.background(MaterialTheme.colorScheme.surface),
-			finished = !isLoading,
-			onRefresh = { viewModel.refreshPlaylists(true) },
-			key = state
+				.background(MaterialTheme.colorScheme.surface)
 		) {
 			ArtGrid(
 				modifier = if (!nested)

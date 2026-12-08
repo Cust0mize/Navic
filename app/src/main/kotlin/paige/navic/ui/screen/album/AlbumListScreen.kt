@@ -39,7 +39,6 @@ import paige.navic.R
 import paige.navic.R.string.info_no_albums
 import paige.navic.core.navigation.PersistentViewModelStoreOwner
 import paige.navic.core.ui.component.AlphabeticalScroller
-import paige.navic.core.ui.component.PullToRefreshBox
 import paige.navic.core.ui.component.toolbar.NestedTopBar
 import paige.navic.core.ui.util.withoutTop
 import paige.navic.domain.model.DomainAlbumListType
@@ -131,13 +130,10 @@ fun AlbumListScreen(
 			state is UiState.Loading || lazyPagingItems?.loadState?.refresh is LoadState.Loading
 		val itemCount = lazyPagingItems?.itemCount ?: 0
 
-		PullToRefreshBox(
+		Box(
 			modifier = Modifier
 				.padding(top = innerPadding.calculateTopPadding())
-				.background(MaterialTheme.colorScheme.surface),
-			finished = !isLoading,
-			onRefresh = { viewModel.refreshAlbums(true) },
-			key = state
+				.background(MaterialTheme.colorScheme.surface)
 		) {
 			val headerIndices = remember(letterCounts) {
 				var gridPosition = 0

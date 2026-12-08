@@ -7,6 +7,7 @@
 package paige.navic.ui.screen.artist
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +32,6 @@ import paige.navic.R
 import paige.navic.core.navigation.LocalNavStack
 import paige.navic.core.navigation.PersistentViewModelStoreOwner
 import paige.navic.core.navigation.Screen
-import paige.navic.core.ui.component.PullToRefreshBox
 import paige.navic.core.ui.component.toolbar.NestedTopBar
 import paige.navic.domain.model.DomainArtist
 import paige.navic.domain.model.DomainArtistListType
@@ -118,13 +118,10 @@ fun ArtistListScreen(
 		val isLoading =
 			state is UiState.Loading || lazyPagingItems?.loadState?.refresh is LoadState.Loading
 
-		PullToRefreshBox(
+		Box(
 			modifier = Modifier
 				.padding(top = innerPadding.calculateTopPadding())
-				.background(MaterialTheme.colorScheme.surface),
-			finished = !isLoading,
-			onRefresh = { viewModel.refreshArtists(true) },
-			key = state
+				.background(MaterialTheme.colorScheme.surface)
 		) {
 			ArtistListScreenContent(
 				artists = lazyPagingItems,
