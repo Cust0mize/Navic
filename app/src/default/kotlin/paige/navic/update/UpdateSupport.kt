@@ -13,16 +13,21 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,7 +45,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -122,6 +129,11 @@ class ChangelogViewModel(
 
 	private val _installing = MutableStateFlow(false)
 	val installing: StateFlow<Boolean> = _installing.asStateFlow()
+
+	private val _progress = MutableStateFlow<Float?>(null)
+	val progress: StateFlow<Float?> = _progress.asStateFlow()
+
+	private var awaitingInstallPermission = false
 
 	private val updateClient = HttpClient {
 		install(ContentNegotiation) {
@@ -214,10 +226,10 @@ class ChangelogViewModel(
 		val update = release.value ?: return
 		if (_installing.value) return
 		viewModelScope.launch {
-			// user has to toggle "install unknown apps"; they tap update again afterwards
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
 				!context.packageManager.canRequestPackageInstalls()
 			) {
+				awaitingInstallPermission = true
 				context.startActivity(
 					Intent(
 						Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -226,11 +238,19 @@ class ChangelogViewModel(
 				)
 				return@launch
 			}
+			awaitingInstallPermission = false
 			_installing.value = true
+			_progress.value = 0f
+			UpdateInstaller.notifyProgress(context, 0f)
 			try {
 				withContext(Dispatchers.IO) {
-					val apk = UpdateInstaller.download(context, update.url)
+					val apk = UpdateInstaller.download(context, update.url) { progress ->
+						_progress.value = progress
+						UpdateInstaller.notifyProgress(context, progress)
+					}
 					try {
+						_progress.value = null
+						UpdateInstaller.notifyProgress(context, null, installing = true)
 						UpdateInstaller.install(context, apk)
 					} finally {
 						apk.delete()
@@ -245,8 +265,18 @@ class ChangelogViewModel(
 				).show()
 			} finally {
 				_installing.value = false
+				_progress.value = null
+				UpdateInstaller.cancelProgress(context)
 			}
 		}
+	}
+
+	fun resumePendingInstall() {
+		if (!awaitingInstallPermission) return
+		if (!context.packageManager.canRequestPackageInstalls()) return
+
+		awaitingInstallPermission = false
+		installUpdate()
 	}
 
 	fun clearRelease() {
@@ -285,7 +315,12 @@ private fun UpdateSheet() {
 	}
 	val release by viewModel.release.collectAsStateWithLifecycle()
 	val installing by viewModel.installing.collectAsStateWithLifecycle()
+	val progress by viewModel.progress.collectAsStateWithLifecycle()
 	var linkToOpen by rememberSaveable { mutableStateOf<String?>(null) }
+
+	LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+		viewModel.resumePendingInstall()
+	}
 
 	release?.let { release ->
 		ModalBottomSheet(
@@ -352,14 +387,40 @@ private fun UpdateSheet() {
 					shape = CircleShape,
 					enabled = !installing
 				) {
-					Text(
-						text = if (installing) {
-							stringResource(R.string.action_downloading)
-						} else {
-							stringResource(R.string.action_update_app)
-						},
-						fontFamily = defaultFont(100)
-					)
+					Row(
+						verticalAlignment = Alignment.CenterVertically,
+						horizontalArrangement = Arrangement.Center
+					) {
+						if (installing) {
+							val value = progress
+							if (value != null) {
+								CircularProgressIndicator(
+									progress = { value },
+									modifier = Modifier.size(18.dp),
+									strokeWidth = 2.dp,
+									color = MaterialTheme.colorScheme.onPrimary
+								)
+							} else {
+								CircularProgressIndicator(
+									modifier = Modifier.size(18.dp),
+									strokeWidth = 2.dp,
+									color = MaterialTheme.colorScheme.onPrimary
+								)
+							}
+							Spacer(Modifier.width(8.dp))
+						}
+						Text(
+							text = when {
+								!installing -> stringResource(R.string.action_update_app)
+								progress != null -> stringResource(
+									R.string.action_downloading_progress,
+									((progress ?: 0f) * 100).toInt()
+								)
+								else -> stringResource(R.string.action_downloading)
+							},
+							fontFamily = defaultFont(100)
+						)
+					}
 				}
 
 				OutlinedButton(

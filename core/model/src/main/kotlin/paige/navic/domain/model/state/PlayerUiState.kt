@@ -9,6 +9,12 @@ package paige.navic.domain.model.state
 import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongCollection
 
+enum class PlaybackSource {
+	Streaming,
+	Cached,
+	Downloaded
+}
+
 data class PlayerUiState(
 	val currentSong: DomainSong? = null,
 	val currentCollection: DomainSongCollection? = null,
@@ -23,6 +29,7 @@ data class PlayerUiState(
 	val playbackBitDepth: Int? = null,
 	val playbackSampleRate: Int? = null,
 	val playbackMimeType: String? = null,
+	val playbackSource: PlaybackSource = PlaybackSource.Streaming,
 	val isTranscode: Boolean = false,
 	val isQueueModified: Boolean = false
 )

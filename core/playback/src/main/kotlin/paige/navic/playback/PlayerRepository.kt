@@ -366,7 +366,10 @@ class PlayerRepository(
 
 			this.shuffleModeEnabled = restored.shuffleEnabled
 			this.repeatMode = savedState.repeatMode
-			this.playbackParameters = PlaybackParameters(savedState.playbackSpeed)
+			this.playbackParameters = PlaybackParameters(
+				savedState.playbackSpeed,
+				if (savedState.preservePitch) 1f else savedState.playbackSpeed
+			)
 		}
 
 		controller.seekTo(index, positionMs)

@@ -27,7 +27,7 @@ class ArtistMetadataService(
 	private val storageManager: StorageManager,
 	private val sessionManager: SessionManager,
 	private val coilSingleton: CoilSingleton
-) {
+) : ArtistMetadataProvider {
 	private val lastFmFetcher = LastFmMetadataFetcher(client)
 	private val deezerFetcher = DeezerMetadataFetcher(client)
 	private val appleMusicFetcher = AppleMusicMetadataFetcher(client)
@@ -38,10 +38,10 @@ class ArtistMetadataService(
 		const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 	}
 
-	suspend fun fetchMetadata(
-		artistId: String? = null,
+	override suspend fun fetchMetadata(
+		artistId: String?,
 		artistName: String,
-		musicBrainzId: String? = null
+		musicBrainzId: String?
 	): ArtistMetadataResult {
 		if (!preferenceManager.artistMetadataEnabled) {
 			return ArtistMetadataResult()
@@ -69,8 +69,8 @@ class ArtistMetadataService(
 					ArtistMetadataHost.MusicBrainz -> musicBrainzFetcher.fetch(artistName, musicBrainzId)
 				} ?: continue
 
-				if (imageUrl == null && !result.imageUrl.isNullOrBlank()) {
-					val fetchedUrl = result.imageUrl
+				val fetchedUrl = result.imageUrl
+				if (imageUrl == null && !fetchedUrl.isNullOrBlank()) {
 					imageUrl = if (fetchedUrl.startsWith("http://") || fetchedUrl.startsWith("https://")) {
 						downloadAndSaveCoverArt(artistName, fetchedUrl) ?: fetchedUrl
 					} else {

@@ -7,4 +7,7 @@
 <resources>
 	<string name="info_update_ci">New build from %1$s: %2$s</string>
 	<string name="action_downloading">Downloading…</string>
+	<string name="action_downloading_progress">Downloading… %1$d%%</string>
+	<string name="info_update_downloading">Downloading update… %1$d%%</string>
+	<string name="info_update_installing">Installing update…</string>
 </resources>

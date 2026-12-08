@@ -60,6 +60,22 @@ class NavidromeMusicServerFactory(
 					val id = accountStore.activeAccountId ?: return@NavidromeClient
 
 					accountStore.updateNavidromeAuthorization(id, navidromeToken)
+				},
+				onUnauthorized = {
+					val account = accountStore.activeAccount
+					val credentials = account?.credentials() as? UserCredentials.Password
+					if (account == null || credentials == null) {
+						null
+					} else {
+						// the saved jwt expired or was revoked, log in again
+						val refreshed = runCatching {
+							authenticate(account.baseUrl, credentials, ServerType.NAVIDROME)
+						}.getOrNull() as? AuthorizationData.NavidromeToken
+						refreshed?.let {
+							accountStore.updateNavidromeAuthorization(account.id, it.token)
+							it.token
+						}
+					}
 				}
 			),
 			baseUrl = baseUrl,

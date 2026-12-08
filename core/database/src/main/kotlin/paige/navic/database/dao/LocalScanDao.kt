@@ -75,6 +75,12 @@ data class ScanAlbumCoverRow(
 	val uses: Int
 )
 
+data class ScanAlbumDiscRow(
+	val albumKey: String,
+	val discNumber: Int,
+	val discSubtitle: String
+)
+
 data class ScanArtistAlbumCountRow(
 	val artistKey: String,
 	val albumCount: Int
@@ -436,6 +442,20 @@ interface LocalScanDao {
 		"""
 	)
 	suspend fun getAlbumCovers(): List<ScanAlbumCoverRow>
+
+	@Query(
+		"""
+		SELECT k.albumKey AS albumKey, s.discNumber AS discNumber, s.discSubtitle AS discSubtitle
+		FROM LocalScanSong s
+		JOIN LocalScanAlbumKey k ON k.albumOccurrenceKey = s.albumOccurrenceKey
+		WHERE s.discNumber IS NOT NULL
+			AND s.discSubtitle IS NOT NULL
+			AND TRIM(s.discSubtitle) != ''
+		GROUP BY k.albumKey, s.discNumber
+		ORDER BY k.albumKey, s.discNumber
+		"""
+	)
+	suspend fun getAlbumDiscTitles(): List<ScanAlbumDiscRow>
 
 	@Query("SELECT * FROM LocalScanArtistMap")
 	suspend fun getArtistMaps(): List<LocalScanArtistMapEntity>

@@ -43,7 +43,7 @@ import paige.navic.domain.model.DomainArtist
 import paige.navic.domain.server.EntitySyncProgress
 import paige.navic.domain.server.EntitySyncStatus
 import paige.navic.domain.server.MusicServer
-import paige.navic.domain.metadata.artist.ArtistMetadataService
+import paige.navic.domain.metadata.artist.ArtistMetadataProvider
 import paige.navic.domain.server.ServerException
 import paige.navic.domain.server.SyncProgressMessage
 import paige.navic.domain.server.SyncProgressStatus
@@ -60,7 +60,7 @@ class DbRepository(
 	private val lyricDao: LyricDao,
 	private val syncDao: SyncActionDao,
 	private val sessionManager: SessionManager,
-	private val artistMetadataService: ArtistMetadataService,
+	private val artistMetadataProvider: ArtistMetadataProvider,
 	private val preferenceManager: PreferenceManager
 ) {
 	private val syncWorkerCount = 8
@@ -660,7 +660,7 @@ class DbRepository(
 
 		if (preferenceManager.artistMetadataEnabled && (force || coverArtId.isNullOrBlank() || bio.isNullOrBlank() || lastFmUrl.isNullOrBlank() || similarIds.isEmpty())) {
 			runCatching {
-				val externalMetadata = artistMetadataService.fetchMetadata(
+				val externalMetadata = artistMetadataProvider.fetchMetadata(
 					artistId = artistId,
 					artistName = currentEntity.name,
 					musicBrainzId = currentEntity.musicBrainzId

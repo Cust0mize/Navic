@@ -143,9 +143,14 @@ class NotificationManager(
 			} else {
 				NotificationStringIds.CHANNEL_DOWNLOAD_ID
 			}
+		val icon = if (id == NotificationIds.SYNC_LIBRARY) {
+			R.drawable.ic_notification_sync
+		} else {
+			R.drawable.ic_notification_download
+		}
 		return NotificationCompat.Builder(context, channelId)
 			.setForegroundServiceBehavior(FOREGROUND_SERVICE_IMMEDIATE)
-			.setSmallIcon(R.drawable.ic_navic)
+			.setSmallIcon(icon)
 			.setContentTitle(title)
 			.setContentText(message)
 			.setPriority(NotificationCompat.PRIORITY_LOW)

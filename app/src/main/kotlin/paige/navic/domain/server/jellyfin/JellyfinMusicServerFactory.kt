@@ -7,16 +7,20 @@
 package paige.navic.domain.server.jellyfin
 
 import android.content.Context
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.exception.InvalidContentException
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
+import org.jellyfin.sdk.api.client.util.AuthorizationHeaderBuilder
 import org.jellyfin.sdk.api.okhttp.OkHttpFactory
 import org.jellyfin.sdk.api.operations.AuthenticationApi
 import org.jellyfin.sdk.createJellyfin
 import org.jellyfin.sdk.model.ClientInfo
 import paige.navic.BuildConfig
 import paige.navic.database.dao.RadioDao
+import paige.navic.domain.manager.session.account.AccountStore
 import paige.navic.domain.server.AuthorizationData
 import paige.navic.domain.server.DatabaseRadioServer
 import paige.navic.domain.server.InvalidCredentialsException
@@ -30,38 +34,84 @@ import java.util.UUID
 class JellyfinMusicServerFactory(
 	private val context: Context,
 	private val okHttpClient: OkHttpClient,
-	private val radioDao: RadioDao
+	private val radioDao: RadioDao,
+	private val accountStore: AccountStore
 ) : RemoteMusicServerFactory {
 
-	private val jellyfin by lazy {
-		createJellyfin {
-			context = this@JellyfinMusicServerFactory.context
-			clientInfo = ClientInfo(
-				name = "Navic",
-				version = BuildConfig.VERSION_NAME.removePrefix("v")
-			)
-			apiClientFactory = OkHttpFactory(okHttpClient)
-		}
+	private val clientInfo by lazy {
+		ClientInfo(
+			name = "Navic",
+			version = BuildConfig.VERSION_NAME.removePrefix("v")
+		)
 	}
+
+	private fun jellyfin(client: OkHttpClient) = createJellyfin {
+		context = this@JellyfinMusicServerFactory.context
+		clientInfo = this@JellyfinMusicServerFactory.clientInfo
+		apiClientFactory = OkHttpFactory(client)
+	}
+
+	private val jellyfin by lazy { jellyfin(okHttpClient) }
 
 	override fun create(baseUrl: String, authorization: AuthorizationData): MusicServer {
 		val jellyfinToken = authorization as? AuthorizationData.JellyfinToken
-		val accessToken = jellyfinToken?.accessToken
 		val userIdString =
 			jellyfinToken?.userId?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
 
-		val apiClient = jellyfin.createApi(
+		var api: ApiClient? = null
+		val retryingClient = okHttpClient.newBuilder()
+			.addInterceptor { chain ->
+				val response = chain.proceed(chain.request())
+				if (response.code != 401) return@addInterceptor response
+
+				// the stored token was revoked or expired: log in again and replay once
+				val freshToken = runBlocking { refreshToken() } ?: return@addInterceptor response
+				response.close()
+				api?.update(accessToken = freshToken)
+
+				val retry = chain.request().newBuilder()
+					.header(
+						"Authorization",
+						AuthorizationHeaderBuilder.buildHeader(
+							clientName = api?.clientInfo?.name ?: clientInfo.name,
+							clientVersion = api?.clientInfo?.version ?: clientInfo.version,
+							deviceId = api?.deviceInfo?.id.orEmpty(),
+							deviceName = api?.deviceInfo?.name.orEmpty(),
+							accessToken = freshToken
+						)
+					)
+					.build()
+				chain.proceed(retry)
+			}
+			.build()
+
+		val apiClient = jellyfin(retryingClient).createApi(
 			baseUrl = baseUrl,
-			accessToken = accessToken
+			accessToken = jellyfinToken?.accessToken
 		)
+		api = apiClient
 
 		return JellyfinMusicServer(
 			api = apiClient,
 			baseUrl = baseUrl,
 			userId = UUID.fromString(userIdString),
-			accessToken = accessToken ?: "",
 			radioServer = DatabaseRadioServer(radioDao)
 		)
+	}
+
+	private suspend fun refreshToken(): String? {
+		val account = accountStore.activeAccount ?: return null
+		val credentials = account.credentials() as? UserCredentials.Password ?: return null
+		val refreshed = runCatching {
+			authenticate(account.baseUrl, credentials, ServerType.JELLYFIN)
+		}.getOrNull() as? AuthorizationData.JellyfinToken ?: return null
+
+		accountStore.updateJellyfinAuthorization(
+			account.id,
+			refreshed.accessToken,
+			refreshed.userId
+		)
+		return refreshed.accessToken
 	}
 
 	override suspend fun authenticate(

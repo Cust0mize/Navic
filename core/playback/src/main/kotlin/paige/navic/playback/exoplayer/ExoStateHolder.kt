@@ -60,6 +60,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import paige.navic.core.common.util.Logger
 import paige.navic.domain.cast.CastController
 import paige.navic.domain.cast.CastPlayer
 import paige.navic.domain.cast.LocalMediaServer
@@ -136,6 +137,13 @@ class ExoStateHolder(
 	private val crossfadeDurationUs: Long
 		get() = (preferenceManager.crossfadeDuration * C.MICROS_PER_SECOND).toLong()
 
+	private val crossfadeConfiguration: ExoPlayer.CrossfadeConfiguration
+		get() = if (crossfadeDurationUs > 0) {
+			ExoPlayer.CrossfadeConfiguration(crossfadeDurationUs, crossfadePlanProvider)
+		} else {
+			ExoPlayer.CrossfadeConfiguration.OFF
+		}
+
 	// touching the player directly throws an IllegalStateException (one can't access another thread's)
 	@Volatile
 	private var shuffleEnabled = false
@@ -207,9 +215,7 @@ class ExoStateHolder(
 
 	private fun createRenderers(context: Context): RenderersFactory {
 		val audioSink = createAudioSink(context, arrayOf(gainProcessor))
-		val secondaryAudioSink = crossfadeDurationUs.takeIf { it > 0 }?.let {
-			createAudioSink(context, arrayOf(secondaryGainProcessor))
-		}
+		val secondaryAudioSink = createAudioSink(context, arrayOf(secondaryGainProcessor))
 
 		return object : RenderersFactory {
 			override fun createRenderers(
@@ -244,7 +250,7 @@ class ExoStateHolder(
 				textRendererOutput: TextOutput,
 				metadataRendererOutput: MetadataOutput
 			): Renderer? {
-				val sink = secondaryAudioSink ?: return null
+				val sink = secondaryAudioSink
 				return when (renderer) {
 					is FfmpegAudioRenderer -> FfmpegAudioRenderer(
 						eventHandler,
@@ -329,11 +335,7 @@ class ExoStateHolder(
 			setMediaSourceFactory(mediaSourceFactory)
 			setHandleAudioBecomingNoisy(true)
 			setWakeMode(C.WAKE_MODE_NETWORK)
-			if (crossfadeDurationUs > 0) {
-				setCrossfadeConfiguration(
-					ExoPlayer.CrossfadeConfiguration(crossfadeDurationUs, crossfadePlanProvider)
-				)
-			}
+			setCrossfadeConfiguration(crossfadeConfiguration)
 		}.build()
 			.apply {
 				setAudioAttributes(
@@ -508,6 +510,17 @@ class ExoStateHolder(
 		isInitialized = !isInitialized
 	}
 
+	fun applyCrossfadeConfiguration() {
+		if (!isInitialized) return
+
+		Handler(playbackThread.looper).post {
+			if (!isInitialized) return@post
+			val configuration = crossfadeConfiguration
+			player.setCrossfadeConfiguration(configuration)
+			Logger.i(TAG, "crossfade ${configuration.durationUs / 1_000_000}s")
+		}
+	}
+
 	fun reloadNetworkDataSource() {
 		if (!isInitialized) return
 
@@ -528,6 +541,7 @@ class ExoStateHolder(
 	}
 
 	companion object {
+		private const val TAG = "ExoStateHolder"
 		const val COMMAND_SHUFFLE = "COMMAND_SHUFFLE"
 		const val COMMAND_REPEAT = "COMMAND_REPEAT"
 		const val EXTRA_OPEN_NOW_PLAYING = "paige.navic.open_now_playing"

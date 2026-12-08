@@ -9,6 +9,8 @@ package paige.navic.di
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
+import paige.navic.domain.metadata.artist.ArtistMetadataProvider
+import paige.navic.domain.metadata.artist.ArtistMetadataService
 import paige.navic.domain.repository.AlbumRepository
 import paige.navic.domain.repository.ArtistRepository
 import paige.navic.domain.repository.CollectionRepository
@@ -32,6 +34,7 @@ val repositoryModule = module {
 	singleOf(::ArtistRepository)
 	singleOf(::CollectionRepository)
 	singleOf(::DbRepository)
+	single<ArtistMetadataProvider> { get<ArtistMetadataService>() }
 	singleOf(::GenreRepository)
 	singleOf(::LyricsRepository)
 	singleOf(::PlayerStateRepository)

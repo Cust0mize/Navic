@@ -50,6 +50,7 @@ import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.DomainSongArtist
 import paige.navic.domain.model.settings.ExplicitContentPlayback
 import paige.navic.domain.model.settings.ReplayGainMode
+import paige.navic.domain.model.state.PlaybackSource
 import paige.navic.domain.model.state.PlayerUiState
 import paige.navic.domain.repository.QueueRepository
 import paige.navic.domain.repository.SongRepository
@@ -151,9 +152,9 @@ class ExoControllerHandler(
 
 					scope.launch {
 						val currentSong = state.value.currentSong
-						val isTranscoded = PlaybackTranscodeTracker.isTranscode(
-							currentSong?.id ?: controller.currentMediaItem?.mediaId
-						)
+						val songId = currentSong?.id ?: controller.currentMediaItem?.mediaId
+						val isTranscoded = PlaybackTranscodeTracker.isTranscode(songId)
+						val playbackSource = resolvePlaybackSource(songId)
 
 						state.update { current ->
 							current.copy(
@@ -173,6 +174,7 @@ class ExoControllerHandler(
 								} else {
 									currentSong?.bitDepth ?: format.pcmEncoding.toBitDepth()
 								},
+								playbackSource = playbackSource,
 								isTranscode = isTranscoded
 							)
 						}
@@ -607,6 +609,25 @@ class ExoControllerHandler(
 			return@apply
 		}
 		resetGain()
+	}
+
+	private suspend fun resolvePlaybackSource(songId: String?): PlaybackSource {
+		if (songId == null) return PlaybackSource.Streaming
+		if (downloadManager.downloadedSongs.value.containsKey(songId)) {
+			return PlaybackSource.Downloaded
+		}
+
+		val (bitrateKbps, format) = NavicDataSource.getCurrentQuality(
+			preferenceManager,
+			connectivityManager
+		)
+		return withContext(Dispatchers.IO) {
+			if (streamCacheManager.isSongCached(songId, bitrateKbps, format)) {
+				PlaybackSource.Cached
+			} else {
+				PlaybackSource.Streaming
+			}
+		}
 	}
 
 	private suspend fun getEstimateBitrate(): Int? {

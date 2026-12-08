@@ -82,9 +82,12 @@ class JellyfinMusicServer(
 	private val api: ApiClient,
 	private val baseUrl: String,
 	private val userId: UUID,
-	private val accessToken: String,
 	private val radioServer: RadioServer
 ) : MusicServer, PlaylistCoverServer, CommandFlowServer, RadioServer by radioServer {
+	// read through the api client so a refreshed token is picked up immediately
+	private val accessToken: String
+		get() = api.accessToken.orEmpty()
+
 	private val commandScope = CoroutineScope(Dispatchers.Main)
 	private val _commands = MutableSharedFlow<ServerCommand>()
 	override val commands = _commands.asSharedFlow()

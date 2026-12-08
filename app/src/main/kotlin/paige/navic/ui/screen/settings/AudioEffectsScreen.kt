@@ -39,6 +39,7 @@ import paige.navic.domain.manager.ui.SnackBarManager
 import paige.navic.domain.model.settings.ReplayGainMode
 import paige.navic.icons.Icons
 import paige.navic.icons.outlined.Info
+import paige.navic.playback.exoplayer.ExoStateHolder
 import paige.navic.preferences.PreferenceManager
 import paige.navic.ui.screen.settings.component.SettingsGroup
 import paige.navic.ui.screen.settings.component.SettingsGroupDefaults
@@ -54,6 +55,7 @@ fun AudioEffectsScreen() {
 	val preferenceManager = koinInject<PreferenceManager>()
 	val audioGainManager = koinInject<AudioGainManager>()
 	val snackBarManager = koinInject<SnackBarManager>()
+	val exoStateHolder = koinInject<ExoStateHolder>()
 	val backStack = LocalNavStack.current
 
 	Scaffold(
@@ -109,7 +111,6 @@ fun AudioEffectsScreen() {
 						supportingContent = { Text(stringResource(R.string.subtitle_gapless_playback)) },
 						shapes = SegmentedListItemDefaults.segmentedShapes(index = 2, count = 5)
 					)
-					// TODO: this shouldn't really need a full app restart
 					SettingsSliderItem(
 						content = { Text(stringResource(R.string.option_crossfade)) },
 						trailingContent = {
@@ -123,7 +124,7 @@ fun AudioEffectsScreen() {
 						valueRange = 0f..10f,
 						steps = 9,
 						onValueChange = { preferenceManager.crossfadeDuration = it.round(0) },
-						onValueChangeFinished = { snackBarManager.notifyRestartRequired() },
+						onValueChangeFinished = { exoStateHolder.applyCrossfadeConfiguration() },
 						shapes = SegmentedListItemDefaults.segmentedShapes(index = 3, count = 5)
 					)
 					SettingsToggleItem(

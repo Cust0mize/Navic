@@ -10,6 +10,7 @@ import paige.navic.core.common.util.xxHash32
 import paige.navic.database.dao.ScanAlbumAggregate
 import paige.navic.database.dao.ScanAlbumArtistRow
 import paige.navic.database.entity.AlbumEntity
+import paige.navic.domain.model.DomainDiscTitle
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
@@ -17,6 +18,7 @@ fun ScanAlbumAggregate.toEntity(
 	artists: List<ScanAlbumArtistRow>,
 	genres: List<String>,
 	coverArtId: String?,
+	discTitles: List<DomainDiscTitle> = emptyList(),
 	existing: AlbumEntity? = null
 ): AlbumEntity {
 	val distinctArtists = artists.distinctBy { it.artistKey }
@@ -41,6 +43,6 @@ fun ScanAlbumAggregate.toEntity(
 		version = null,
 		musicBrainzId = null,
 		isExternal = false,
-		discTitles = listOf()
+		discTitles = discTitles
 	)
 }

@@ -71,6 +71,16 @@ class StreamCacheManager(
 	fun getTranscodeFileSize(songId: String, bitrateKbps: Int, format: String?): Long? =
 		transcodeFileFor(songId, bitrateKbps, format).length().takeIf { it > 0L }
 
+	fun isSongCached(songId: String, bitrateKbps: Int = 0, format: String? = null): Boolean {
+		if (getTranscodeFileSize(songId, bitrateKbps, format) != null) return true
+
+		val key = keyFor(songId, bitrateKbps, format)
+		val length = ContentMetadata.getContentLength(cacheInstance.getContentMetadata(key))
+		if (length == C.LENGTH_UNSET.toLong() || length <= 0L) return false
+
+		return cacheInstance.isCached(key, 0L, length)
+	}
+
 	fun keyFor(songId: String, bitrateKbps: Int = 0, format: String? = null): String {
 		val server = "${sessionManager.instanceUrl}:${sessionManager.username}"
 

@@ -30,6 +30,7 @@ import paige.navic.database.entity.LocalScanArtistRoleMapEntity
 import paige.navic.domain.server.local.mappers.ROLE_ALBUM
 import paige.navic.domain.server.local.mappers.ROLE_TRACK
 import paige.navic.domain.server.local.mappers.entityId
+import paige.navic.domain.model.DomainDiscTitle
 import paige.navic.domain.server.local.mappers.toEntity
 import paige.navic.domain.server.local.mappers.toLocalScanArtist
 import paige.navic.domain.server.local.mappers.toLocalScanGenre
@@ -306,6 +307,7 @@ class NavicLibraryWriter(
 		val artists = localScanDao.getAllAlbumArtists().groupBy { it.albumKey }
 		val genres = localScanDao.getAlbumGenres().groupBy { it.albumKey }
 		val covers = localScanDao.getAlbumCovers().groupBy { it.albumKey }
+		val discTitles = localScanDao.getAlbumDiscTitles().groupBy { it.albumKey }
 		val existingAlbums = aggregates.map { it.albumId }
 			.chunked(LOOKUP_CHUNK_SIZE)
 			.flatMap { albumDao.getAlbumEntitiesByIds(it) }
@@ -318,6 +320,9 @@ class NavicLibraryWriter(
 						.mapNotNull { it.displayName }
 						.distinct(),
 					coverArtId = covers[album.albumKey]?.firstOrNull()?.coverId,
+					discTitles = discTitles[album.albumKey].orEmpty().map {
+						DomainDiscTitle(it.discNumber, it.discSubtitle, null)
+					},
 					existing = existingAlbums[album.albumId]
 				)
 			}

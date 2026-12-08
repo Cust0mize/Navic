@@ -30,9 +30,7 @@ import paige.navic.domain.cast.LocalMediaServer
 import paige.navic.domain.dlna.DlnaManager
 import paige.navic.domain.download.DownloadProcessor
 import paige.navic.domain.fcast.FCastManager
-import paige.navic.domain.fcast.LocalMediaServer
 import paige.navic.domain.metadata.artist.ArtistMetadataService
-import paige.navic.playback.MediaUrlResolver
 import paige.navic.domain.manager.playback.AudioGainManager
 import paige.navic.domain.manager.playback.EqualizerManager
 import paige.navic.domain.manager.playback.SleepTimerManager
@@ -104,6 +102,9 @@ val managerModule = module {
 	single<CronetSupport> { CronetSupportImpl() }
 	single<OkHttpClient> {
 		Builder().apply {
+			// cold servers regularly take >10s to answer the first auth request
+			connectTimeout(30, TimeUnit.SECONDS)
+			readTimeout(30, TimeUnit.SECONDS)
 			val preferenceManager: PreferenceManager = get()
 			val accountSettings: AccountSettings = get()
 			val proxyUrl = preferenceManager.proxyUrl.getProxyUrlOrNull()

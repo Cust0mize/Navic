@@ -88,6 +88,16 @@ class AccountStore(
 		})
 	}
 
+	fun updateJellyfinAuthorization(id: String, accessToken: String, userId: String) {
+		writeAccounts(_accounts.value.map {
+			if (it.id == id) {
+				it.copy(jellyfinToken = accessToken, jellyfinUserId = userId)
+			} else {
+				it
+			}
+		})
+	}
+
 	fun updateBaseUrl(id: String, baseUrl: String) {
 		writeAccounts(_accounts.value.map {
 			if (it.id == id) it.copy(baseUrl = baseUrl) else it

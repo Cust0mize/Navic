@@ -8,7 +8,9 @@ package paige.navic.domain.server.navidrome.api
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.api.createClientPlugin
+import io.ktor.client.plugins.plugin
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.accept
 import io.ktor.client.request.forms.MultiPartFormDataContent
@@ -25,12 +27,14 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.content.PartData
 import io.ktor.http.contentType
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.utils.io.ByteReadChannel
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import java.util.concurrent.atomic.AtomicReference
 import paige.navic.domain.server.InvalidCredentialsException
 import paige.navic.domain.server.ServerException
 import paige.navic.domain.server.navidrome.api.domain.NavidromeAuthResponse
@@ -41,10 +45,11 @@ class NavidromeClient(
 	baseUrl: String,
 	engine: HttpClientEngine,
 	sessionToken: String,
-	onRefreshToken: ((String) -> Unit)? = null
+	onRefreshToken: ((String) -> Unit)? = null,
+	onUnauthorized: (suspend () -> String?)? = null
 ) {
 	private val baseUrl = baseUrl.removeSuffix("/")
-	private val client = createKtorClient(engine, sessionToken, onRefreshToken)
+	private val client = createKtorClient(engine, sessionToken, onRefreshToken, onUnauthorized)
 
 	suspend fun getSongFilePath(id: String): String {
 		val response = client.request {
@@ -147,34 +152,57 @@ class NavidromeClient(
 		fun createKtorClient(
 			engine: HttpClientEngine,
 			sessionToken: String? = null,
-			onRefreshToken: ((String) -> Unit)? = null
-		) =
-			HttpClient(engine) {
+			onRefreshToken: ((String) -> Unit)? = null,
+			onUnauthorized: (suspend () -> String?)? = null
+		): HttpClient {
+			val currentToken = AtomicReference(sessionToken)
+
+			val client = HttpClient(engine) {
 				install(ContentNegotiation) {
 					json(json)
 				}
 
 				createClientPlugin("NavidromeAuthPlugin") {
-					var currentToken: String? = sessionToken
-
 					onResponse { response ->
 						val token = response.headers["x-nd-authorization"]
 							?.removePrefix("Bearer ")
 							?: return@onResponse
 
-						currentToken = token
+						currentToken.set(token)
 						onRefreshToken?.invoke(token)
 					}
 
-					onRequest { request, content ->
-						if (!currentToken.isNullOrBlank()) {
-							request.header("x-nd-authorization", "Bearer $currentToken")
+					onRequest { request, _ ->
+						val token = currentToken.get()
+						if (!token.isNullOrBlank()) {
+							request.header("x-nd-authorization", "Bearer $token")
 						}
 					}
 				}.let {
 					install(it)
 				}
 			}
+
+			if (onUnauthorized != null) {
+				client.plugin(HttpSend).intercept { request ->
+					val call = execute(request)
+					if (call.response.status != HttpStatusCode.Unauthorized) {
+						call
+					} else {
+						val freshToken = onUnauthorized.invoke()?.takeIf(String::isNotBlank)
+						if (freshToken == null) {
+							call
+						} else {
+							currentToken.set(freshToken)
+							request.headers["x-nd-authorization"] = "Bearer $freshToken"
+							execute(request)
+						}
+					}
+				}
+			}
+
+			return client
+		}
 
 		suspend fun login(
 			client: HttpClient,

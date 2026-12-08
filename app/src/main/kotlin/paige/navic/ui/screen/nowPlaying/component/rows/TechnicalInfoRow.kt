@@ -15,9 +15,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,12 +33,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.koinInject
+import paige.navic.domain.manager.session.SessionManager
+import paige.navic.domain.manager.session.isLocal
+import paige.navic.domain.model.state.PlaybackSource
+import paige.navic.icons.Icons
+import paige.navic.icons.filled.Storage
+import paige.navic.icons.outlined.Download
+import paige.navic.icons.outlined.Globe
 import paige.navic.playback.PlayerRepository
 import paige.navic.playback.PlaybackUtils
 
 @Composable
 fun NowPlayingTechnicalInfoRow() {
 	val player = koinInject<PlayerRepository>()
+	val sessionManager = koinInject<SessionManager>()
 	val playerState by player.uiState.collectAsStateWithLifecycle()
 	val song = playerState.currentSong
 
@@ -58,13 +70,32 @@ fun NowPlayingTechnicalInfoRow() {
 			)
 
 			AnimatedContent(
-				targetState = song?.id to playerState.playbackBitrate,
+				targetState = Triple(
+					song?.id,
+					playerState.playbackBitrate,
+					playerState.playbackSource
+				),
 				transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) }
-			) { (_, _) ->
+			) { (_, _, source) ->
 				Row(
 					modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
 					verticalAlignment = Alignment.CenterVertically
 				) {
+					if (!sessionManager.isLocal()) {
+						Icon(
+							imageVector = when (source) {
+								PlaybackSource.Downloaded -> Icons.Outlined.Download
+								PlaybackSource.Cached -> Icons.Filled.Storage
+								PlaybackSource.Streaming -> Icons.Outlined.Globe
+							},
+							contentDescription = null,
+							modifier = Modifier.size(12.dp),
+							tint = color
+						)
+
+						Spacer(Modifier.width(4.dp))
+					}
+
 					val sampleRateFormatted = (playerState.playbackSampleRate)?.let {
 						if (it >= 1000) "${it / 1000.0} kHz" else "$it Hz"
 					} ?: "-- kHz"
